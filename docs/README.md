@@ -1,6 +1,6 @@
 # 文書案内
 
-[導入と依存MOD](../README.md) · [変更履歴](../CHANGELOG.md) · [開発規約](../AGENTS.md) · [デザイン指針](../DESIGN.md)
+[導入と依存MOD](../README.md) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [開発スキル（規約）](../.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](../.agents/skills/create-real-trains/references/design.md)
 
 Create: Real Trains（CRT）の操作、製法、設定値を機能別にまとめています。必須MODと任意MODは[配布案内](../dist/README.md)にあります。
 

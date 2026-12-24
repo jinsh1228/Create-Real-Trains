@@ -97,7 +97,7 @@ npm run build:mod
 
 `src/main/resources/assets/create_real_trains/screens/` の同梱HTMLは生成物です。変更は `web/screens/` 側で行ってください。
 
-CRTに同梱する液晶画面の新規制作・デザイン変更では、実ゲームで撮影したスクリーンショットを `docs/images/` に収録し、該当するGitHubの機能別文書に埋め込みます。 [開発規約](../../AGENTS.md#文書と検証)
+CRTに同梱する液晶画面の新規制作・デザイン変更では、実ゲームで撮影したスクリーンショットを `docs/images/` に収録し、該当するGitHubの機能別文書に埋め込みます。 [開発規約](../../.agents/skills/create-real-trains/references/conventions.md#文書と検証)
 
 同梱画面のNoto Sans JPは、Minecraftの液晶表示が使うJAR内のフォントを共用します。Mod向けの生成時はHTML中のフォントを参照に置き換え、描画や内蔵画面の共有用コピーを作るときに元のデータURLに戻します。通常の `npm run build` と開発サーバーは、従来どおりフォントを埋め込んだ単一HTMLを出力します。
 

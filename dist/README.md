@@ -1,6 +1,6 @@
 # Create: Real Trains 0.2.3
 
-**[最新の配布JAR（0.2.3）をダウンロード](create-real-trains-0.2.3.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../CHANGELOG.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.3）をダウンロード](create-real-trains-0.2.3.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 SHA-256 `83e01725c4be82503edd67ffcce4c3fb16e7c626ffb18fcf463ea9ec7525e6ff`
 

@@ -10,7 +10,7 @@ version = mod_version
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // Client and server checks: -P<name>[=value] becomes the system property createtraincontrol.<name>.
-// Each check is described in docs/ and AGENTS.md; implied lists the switches a check turns on with it.
+// Each check is described in docs/ and .agents/skills/create-real-trains/; implied lists the switches a check turns on with it.
 def clientChecks = [
     clientCheck: [], frontEndCheck: ["clientCheck"], trainCheck: ["clientCheck", "frontEndCheck"],
     railwayWorld: ["clientCheck", "frontEndCheck", "trainCheck"],

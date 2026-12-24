@@ -15,8 +15,8 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 
 - [配布案内](dist/README.md)：最新JAR（0.2.3）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
 - [文書案内](docs/README.md)：機能別の操作・製法・設定値
-- [変更履歴](CHANGELOG.md)
-- [開発規約](AGENTS.md) · [デザイン指針](DESIGN.md)
+- [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
+- [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)
 
 ## 対応環境
 

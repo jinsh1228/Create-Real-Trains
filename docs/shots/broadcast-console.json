@@ -1,0 +1,270 @@
+{
+ "guiScale": 2,
+ "setup": [
+  "clear @p",
+  "give @p create_real_trains:broadcast_console",
+  "setblock 0 -59 3 create_real_trains:platform_speaker{Station:\"東京\",Platform:\"1番線\"}"
+ ],
+ "shots": [
+  {
+   "name": "broadcast-synth",
+   "slot": 0,
+   "camera": [
+    0.5,
+    -59,
+    0.5,
+    0,
+    0
+   ],
+   "useItem": true,
+   "openWait": 40,
+   "clicks": [
+    [
+     252,
+     54
+    ]
+   ],
+   "wait": 40,
+   "output": "docs/images/broadcast-synth.png"
+  },
+  {
+   "name": "broadcast-sounds",
+   "keepScreen": true,
+   "clicks": [
+    [
+     320,
+     116
+    ]
+   ],
+   "wait": 40,
+   "output": "docs/images/broadcast-sounds.png"
+  },
+  {
+   "name": "broadcast-sounds-pick",
+   "keepScreen": true,
+   "clicks": [
+    [
+     300,
+     86
+    ],
+    [
+     210,
+     342
+    ]
+   ],
+   "wait": 20
+  },
+  {
+   "name": "broadcast-script-open",
+   "keepScreen": true,
+   "clicks": [
+    [
+     292,
+     188
+    ]
+   ],
+   "wait": 20
+  },
+  {
+   "name": "broadcast-script-line1",
+   "keepScreen": true,
+   "type": "まもなく、{番線}に、{種別}、{行き先}行きが参ります。",
+   "keys": [
+    257
+   ],
+   "wait": 20
+  },
+  {
+   "name": "broadcast-script",
+   "keepScreen": true,
+   "type": "黄色い線の内側まで、お下がりください。",
+   "wait": 40,
+   "output": "docs/images/broadcast-script.png"
+  },
+  {
+   "name": "broadcast-script-done",
+   "keepScreen": true,
+   "clicks": [
+    [
+     238,
+     342
+    ]
+   ],
+   "wait": 20
+  },
+  {
+   "name": "broadcast-interior",
+   "keepScreen": true,
+   "clicks": [
+    [
+     411,
+     30
+    ],
+    [
+     252,
+     54
+    ]
+   ],
+   "wait": 40,
+   "output": "docs/images/broadcast-interior.png"
+  },
+  {
+   "name": "broadcast-recorded",
+   "keepScreen": true,
+   "clicks": [
+    [
+     181,
+     30
+    ],
+    [
+     336,
+     54
+    ]
+   ],
+   "wait": 40,
+   "output": "docs/images/broadcast-recorded.png"
+  },
+  {
+   "name": "broadcast-terminal",
+   "keepScreen": true,
+   "clicks": [
+    [
+     273,
+     30
+    ],
+    [
+     252,
+     54
+    ],
+    [
+     320,
+     92
+    ]
+   ],
+   "wait": 40,
+   "output": "docs/images/broadcast-terminal.png"
+  },
+  {
+   "name": "broadcast-departure",
+   "keepScreen": true,
+   "clicks": [
+    [
+     319,
+     30
+    ],
+    [
+     252,
+     54
+    ]
+   ],
+   "wait": 40,
+   "output": "docs/images/broadcast-departure.png"
+  },
+  {
+   "name": "broadcast-save",
+   "keepScreen": true,
+   "clicks": [
+    [
+     181,
+     30
+    ],
+    [
+     170,
+     54
+    ],
+    [
+     170,
+     54
+    ],
+    [
+     238,
+     304
+    ]
+   ],
+   "wait": 20
+  },
+  {
+   "name": "broadcast-assign",
+   "slot": 0,
+   "camera": [
+    0.5,
+    -59,
+    0.5,
+    0,
+    0
+   ],
+   "use": [
+    0,
+    -59,
+    3,
+    "north"
+   ],
+   "wait": 20,
+   "output": "docs/images/broadcast-assign.png",
+   "hud": true
+  },
+  {
+   "name": "platform-speaker",
+   "slot": 1,
+   "camera": [
+    0.5,
+    -59,
+    0.5,
+    0,
+    0
+   ],
+   "use": [
+    0,
+    -59,
+    3,
+    "north"
+   ],
+   "openWait": 40,
+   "wait": 20,
+   "output": "docs/images/platform-speaker.png"
+  },
+  {
+   "name": "platform-speaker-remove",
+   "keepScreen": true,
+   "clicks": [
+    [
+     447,
+     265
+    ]
+   ],
+   "wait": 20
+  },
+  {
+   "name": "platform-speaker-after",
+   "slot": 1,
+   "camera": [
+    0.5,
+    -59,
+    0.5,
+    0,
+    0
+   ],
+   "use": [
+    0,
+    -59,
+    3,
+    "north"
+   ],
+   "openWait": 40,
+   "wait": 20,
+   "output": "docs/images/platform-speaker-removed.png"
+  },
+  {
+   "name": "platform-speaker-picker",
+   "keepScreen": true,
+   "clicks": [
+    [
+     320,
+     150
+    ]
+   ],
+   "wait": 20,
+   "output": "docs/images/platform-speaker-picker.png"
+  }
+ ]
+}

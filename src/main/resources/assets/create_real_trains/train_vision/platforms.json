@@ -1,0 +1,29 @@
+[
+  {
+    "station": "西日暮里", "code": "JY08", "cars": 11, "matchPlainName": true,
+    "exits": [
+      { "ja": "出口", "en": "Exit · Tokyo Metro Chiyoda Line Transfer Gate", "escalator": 3.25, "lift": 4, "stairs": 5.45 }
+    ]
+  },
+  {
+    "station": "田端", "code": "JY09", "cars": 11, "matchPlainName": true,
+    "exits": [
+      { "ja": "南口", "en": "South Exit", "stairs": 3.9, "stairs2": 5.55 },
+      { "ja": "北口", "en": "North Exit", "escalator": 10.13, "stairs": 10.85, "lift": 11.38 }
+    ]
+  },
+  {
+    "station": "駒込", "code": "JY10", "cars": 11, "matchPlainName": true,
+    "exits": [
+      { "ja": "東口", "en": "East Exit", "lift": 2.85, "stairs": 4.1 },
+      { "ja": "南口・北口", "en": "South Exit · North Exit", "escalator": 9.88, "lift": 10.9 }
+    ]
+  },
+  {
+    "station": "神田", "code": "JY02", "cars": 11,
+    "exits": [
+      { "ja": "東口・北口", "en": "East Exit · North Exit", "stairs": 10.65, "lift": 9.7, "escalator": 8.7 },
+      { "ja": "西口・南口", "en": "West Exit · South Exit", "stairs": 5.3, "lift": 4.55, "escalator": 3.65 }
+    ]
+  }
+]

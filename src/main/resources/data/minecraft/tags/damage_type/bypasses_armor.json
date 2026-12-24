@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "create_real_trains:electrical_contact",
+    "create_real_trains:mob_strike"
+  ]
+}

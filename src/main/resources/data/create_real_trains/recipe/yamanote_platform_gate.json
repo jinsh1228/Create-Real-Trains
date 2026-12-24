@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": ["IGI", "RPR"],
+  "key": {
+    "I": {"item": "create:iron_sheet"},
+    "G": {"item": "minecraft:glass_pane"},
+    "R": {"item": "minecraft:redstone"},
+    "P": {"item": "minecraft:piston"}
+  },
+  "result": {"id": "create_real_trains:yamanote_platform_gate", "count": 1}
+}

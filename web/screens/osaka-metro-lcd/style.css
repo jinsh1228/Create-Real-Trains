@@ -1,0 +1,92 @@
+@import "../shared/fonts.css";
+
+* { box-sizing: border-box; }
+body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #000; color: #fff;
+       font-family: "trainlcd-rows", "LCD Sans JP", "Meiryo UI", "Yu Gothic UI", "Hiragino Sans", sans-serif; font-weight: 700; }
+#app { position: relative; width: 100%; height: 100%; }
+.sign { position: absolute; left: 6px; top: 6px; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 5px; }
+.blank { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #ffd400; }
+.top { display: flex; gap: 5px; flex-shrink: 0; }
+
+/* Every panel is black glass in a thin pale outline */
+.clock, .destination, .strip, .marquee, .notice { border: 1.5px solid #c9d2ff; background: #050505; overflow: hidden; position: relative; }
+
+/* The clock: ticks and hands in SVG, the four numerals over it */
+.face-box { position: absolute; }
+.clock svg { position: absolute; left: 0; top: 0; }
+.numeral { position: absolute; transform: translate(-50%, -50%); line-height: 1; color: #f2f4ff; }
+
+/* The destination: 行先 over Destination, the reading, the name with its station number, the English */
+.destination { padding: 4px 12px 4px 12px; display: flex; flex-direction: column; justify-content: space-between; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; line-height: 1; }
+.label { display: flex; flex-direction: column; color: #e8ecff; }
+.label small { margin-top: 1px; }
+.kana { line-height: 1; color: #e8ecff; white-space: nowrap; letter-spacing: .12em; }
+.name { display: flex; align-items: center; line-height: 1; white-space: nowrap; }
+.name span { letter-spacing: .02em; }
+.badge { font-style: normal; margin-left: 10px; padding: 2px 6px; color: #fff; line-height: 1.05; }
+.english { line-height: 1; color: #f2f4ff; white-space: nowrap; }
+
+/* 次の電車: the stations the train still has to pass; its place blinks, the arrow and the car taking turns */
+.strip { display: flex; align-items: center; }
+.next { flex-shrink: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: #8b8eb6; color: #fff; line-height: 1.1; }
+.next small { color: #eceeff; }
+.link { flex-shrink: 0; height: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
+.icon { position: absolute; left: 14%; top: 16%; width: 72%; height: 68%; }
+.station { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           line-height: 1.1; white-space: nowrap; overflow: hidden; }
+.station small { display: flex; align-items: center; margin-top: 2px; color: #e8ecff; }
+.station em { font-style: normal; margin-left: 4px; padding: 0 3px; color: #fff; }
+.fill { position: absolute; left: 1px; right: 1px; top: 3px; bottom: 3px; background: #ffa217; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.fill small { color: #111; }
+.mark { position: absolute; left: 1px; right: 1px; top: 3px; bottom: 3px; border: 2px solid #ffa217; }
+
+/* the scrolling notice */
+.marquee { display: flex; align-items: center; }
+.marquee span { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; white-space: nowrap; color: #3ee34a; line-height: 1; }
+
+/* 電車にごちゅうい / 電車が発車します: the train rushing at you on the left (arriving only), the notice on the right */
+.notice { display: flex; }
+.picture { flex-shrink: 0; background: #8085aa; position: relative; overflow: hidden; }
+.frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
+.blinker { flex-shrink: 0; }
+.face { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.arriving .lit { background: #ffa217; color: #111; }
+.arriving .dim { background: #050505; color: #ffa217; }
+.leaving .lit { background: #3ee34a; color: #111; }
+.leaving .dim { background: #050505; color: #3ee34a; }
+.face b { letter-spacing: .06em; white-space: nowrap; }
+.sub { position: relative; flex-shrink: 0; margin-top: 3px; }
+.lang { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; opacity: 0; white-space: nowrap; line-height: 1; }
+/* English, Chinese, Korean: each two blinks (4 s) of a 12 s round */
+.l1 { animation: lang-1 12s step-end infinite; }
+.l2 { animation: lang-2 12s step-end infinite; }
+.l3 { animation: lang-3 12s step-end infinite; }
+@keyframes lang-1 { 0% { opacity: 1; } 33.3333% { opacity: 0; } }
+@keyframes lang-2 { 0% { opacity: 0; } 33.3333% { opacity: 1; } 66.6667% { opacity: 0; } }
+@keyframes lang-3 { 0% { opacity: 0; } 66.6667% { opacity: 1; } 100% { opacity: 0; } }
+.line { display: flex; align-items: flex-end; justify-content: center; }
+.seg { display: flex; flex-direction: column; align-items: center; }
+.seg u { text-decoration: none; line-height: 1.1; }
+.ruby i { font-style: normal; font-size: .3em; letter-spacing: .1em; line-height: 1.1; }
+
+/* Everything blinks in a 2 s cycle: the first second the first state, the second second the other */
+.lit, .swap-a, .mark { animation: blink-a 2s step-end infinite; }
+.dim, .swap-b, .fill { animation: blink-b 2s step-end infinite; }
+@keyframes blink-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes blink-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+
+/* The train comes nearer, a frame a second, six seconds round */
+.f1 { animation: frame-1 6s step-end infinite; }
+.f2 { animation: frame-2 6s step-end infinite; }
+.f3 { animation: frame-3 6s step-end infinite; }
+.f4 { animation: frame-4 6s step-end infinite; }
+.f5 { animation: frame-5 6s step-end infinite; }
+.f6 { animation: frame-6 6s step-end infinite; }
+@keyframes frame-1 { 0% { opacity: 1; } 16.6667% { opacity: 0; } }
+@keyframes frame-2 { 0% { opacity: 0; } 16.6667% { opacity: 1; } 33.3333% { opacity: 0; } }
+@keyframes frame-3 { 0% { opacity: 0; } 33.3333% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes frame-4 { 0% { opacity: 0; } 50% { opacity: 1; } 66.6667% { opacity: 0; } }
+@keyframes frame-5 { 0% { opacity: 0; } 66.6667% { opacity: 1; } 83.3333% { opacity: 0; } }
+@keyframes frame-6 { 0% { opacity: 0; } 83.3333% { opacity: 1; } 100% { opacity: 0; } }

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "create_real_trains:item/broadcast_console" },
+  "display": {
+    "gui": { "rotation": [0, 0, -12], "scale": [0.94, 0.94, 0.94] }
+  }
+}

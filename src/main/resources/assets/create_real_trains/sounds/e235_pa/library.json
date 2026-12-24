@@ -1,0 +1,1303 @@
+{
+  "version": 4,
+  "credit": "VOICEVOX:四国めたん",
+  "clips": {
+    "ja_sway": "この先、電車が揺れますので、ご注意ください。",
+    "ja_hold": "お立ちのお客様は、つり革や手すりにおつかまりください。",
+    "en_switch": "We will be changing to another track.",
+    "en_hold": "If you're standing, please hold on to a hand strap or rail.",
+    "en_after": "The stop after",
+    "en_will": "will be",
+    "ja_next": "次は、",
+    "ja_left": "お出口は左側です。",
+    "ja_right": "お出口は右側です。",
+    "ja_transfer": "は、お乗り換えです。",
+    "en_next": "The next station is",
+    "en_jy": "J Y",
+    "en_transfer": "Please change here for",
+    "ja_train": "この電車は、",
+    "ja_outer": "山手線外回り、",
+    "ja_inner": "山手線内回り、",
+    "ja_bound": "方面行きです。",
+    "en_loop": "This is a Yamanote Line train bound for",
+    "en_and": "and",
+    "en_left": "The doors on the left side will open.",
+    "en_right": "The doors on the right side will open.",
+    "ja_gap": "電車とホームの間が空いているところがありますので、足元にご注意ください。",
+    "en_step": "Please watch your step when you leave the train.",
+    "en_jo": "J O",
+    "ja_info": "お客様にお知らせいたします。",
+    "ja_terminate": "この電車は、当駅止まりです。",
+    "ja_no_ride": "引き続きのご乗車はできません。",
+    "ja_exit": "お近くのドアからお降りください。",
+    "en_info": "Attention, please.",
+    "en_terminate": "This train will not be continuing beyond this station.",
+    "en_exit": "Please exit from the nearest door.",
+    "ja_halted": "この電車は、ただいま運転を見合わせております。",
+    "ja_unknown": "現在のところ、運転再開のめどは立っておりません。",
+    "ja_trouble": "ご迷惑をおかけいたします。",
+    "ja_sorry": "申し訳ございません。",
+    "en_halted": "We are sorry to inform you that the operation of this train has been stopped.",
+    "en_unknown": "At present, it is unclear when operations will resume.",
+    "en_sorry": "Please excuse the delay.",
+    "ja_now": "ただいま、",
+    "ja_signal": "信号装置点検のため、",
+    "ja_suspended": "運転を見合わせております。",
+    "en_signal": "We have stopped momentarily for signal inspection.",
+    "ja_fire": "沿線火災のため、",
+    "en_fire": "We have stopped momentarily due to a fire near the tracks.",
+    "ja_quake": "地震のため、",
+    "en_quake": "We have stopped momentarily due to an earthquake.",
+    "en_wait": "Please wait for further information.",
+    "ja_request": "お客様にお願いいたします。",
+    "ja_danger": "電車の外は大変危険です。",
+    "ja_stay": "車内でお待ちください。",
+    "en_danger": "It is extremely dangerous to leave the train while stopped.",
+    "en_stay": "Please stay inside and wait for further information.",
+    "ja_seats": "この電車には、優先席があります。",
+    "ja_offer": "優先席を必要とされるお客様がいらっしゃいましたら、席をお譲りください。",
+    "en_seats": "There are priority seats in most cars.",
+    "en_offer": "Please offer your seat to those who may need it.",
+    "ja_ask": "お客様にお願いいたします。",
+    "ja_phone": "車内では、携帯電話をマナーモードに設定の上、通話はお控えください。",
+    "ja_help": "ご協力をお願いいたします。",
+    "en_phone": "Please set your mobile phone to silent mode and refrain from talking on the phone.",
+    "ja_emergency": "急停車します。ご注意ください。",
+    "en_emergency": "Attention, please. The emergency brakes have been applied.",
+    "ja_sudden": "電車は事故防止のため、やむを得ず急停車することがありますので、",
+    "en_sudden": "It may be necessary for the train to stop suddenly to prevent an accident.",
+    "en_care": "So please be careful.",
+    "ja_soon": "まもなく、",
+    "ja_final": "終点、",
+    "ja_thank": "今日も、JR東日本をご利用くださいまして、ありがとうございました。",
+    "en_thank": "Thank you for traveling with us, and we look forward to serving you again.",
+    "ja_welcome": "JR東日本をご利用くださいまして、ありがとうございます。",
+    "ja_green": "グリーン車は、4号車と5号車です。",
+    "ja_ticket": "グリーン車をご利用の際には、グリーン券が必要です。",
+    "ja_fare": "グリーン券を車内でお買い求めの場合、駅での発売額と異なりますので、ご了承ください。",
+    "en_green": "Green cars are car number four and number five.",
+    "en_ticket": "A Green Car ticket is required in the Green Car.",
+    "ja_rapid": "快速、",
+    "ja_for": "行きです。",
+    "en_rapid": "Rapid Service train for",
+    "en_train": "This is a",
+    "ja_through": "直通、",
+    "ja_guide": "お客様にご案内いたします。",
+    "en_attention": "Your attention, please.",
+    "ja_link": "の次は、",
+    "ja_ni": "に止まります。",
+    "ja_local": "から先は各駅に停車いたします。",
+    "ja_is": "です。",
+    "ja_first": "前4両は、",
+    "ja_partway": "途中の",
+    "ja_terminate_at": "止まりです。",
+    "ja_stops": "停車駅は、",
+    "ja_each": "からの各駅です。",
+    "ja_beyond": "より先へおいでのお客様は、",
+    "ja_rear": "後ろ寄りの車両をご利用ください。",
+    "en_first": "The first four cars",
+    "en_only": "will go only to",
+    "en_at_end": "will terminate at",
+    "en_station": "Station.",
+    "en_for": "train for",
+    "ja_at": "駅では、",
+    "ja_firstcar": "一番前の車両と、",
+    "ja_secondcar": "次の車両、前寄りのドアは、",
+    "ja_tunnel": "トンネル内のため開きませんので、",
+    "ja_others": "お降りのお客様は、ほかのドアをご利用ください。",
+    "en_at": "At",
+    "en_station_in": "Station,",
+    "en_firstcar": "the doors of the first car",
+    "en_secondcar": "and the first door of the second car",
+    "en_tunnel": "will not open because of the tunnel.",
+    "en_others": "Please use other doors to get off."
+  },
+  "programs": {
+    "track": {
+      "title": "転線時の揺れに注意",
+      "steps": [
+        [
+          "ja_sway",
+          0
+        ],
+        [
+          "ja_hold",
+          400
+        ],
+        [
+          "en_switch",
+          790
+        ],
+        [
+          "en_hold",
+          470
+        ]
+      ]
+    },
+    "after": {
+      "title": "次の停車駅の、その次",
+      "steps": [
+        [
+          "@ja_A",
+          0
+        ],
+        [
+          "ja_link",
+          0
+        ],
+        [
+          "@ja_B",
+          275
+        ],
+        [
+          "ja_ni",
+          0
+        ],
+        [
+          "en_after",
+          860
+        ],
+        [
+          "@en_A",
+          155
+        ],
+        [
+          "en_will",
+          220
+        ],
+        [
+          "@en_B",
+          325
+        ]
+      ]
+    },
+    "next_left": {
+      "title": "次駅・左側",
+      "steps": [
+        [
+          "ja_next",
+          0
+        ],
+        [
+          "@ja_A",
+          295
+        ],
+        [
+          "@ja_A2",
+          380
+        ],
+        [
+          "ja_left",
+          305
+        ],
+        [
+          "en_next",
+          2180
+        ],
+        [
+          "@en_A",
+          320
+        ],
+        [
+          "en_jy",
+          965
+        ],
+        [
+          "@en_number",
+          350
+        ],
+        [
+          "en_left",
+          1040
+        ]
+      ]
+    },
+    "next_right": {
+      "title": "次駅・右側",
+      "steps": [
+        [
+          "ja_next",
+          0
+        ],
+        [
+          "@ja_A",
+          295
+        ],
+        [
+          "@ja_A2",
+          380
+        ],
+        [
+          "ja_right",
+          305
+        ],
+        [
+          "en_next",
+          2180
+        ],
+        [
+          "@en_A",
+          320
+        ],
+        [
+          "en_jy",
+          965
+        ],
+        [
+          "@en_number",
+          350
+        ],
+        [
+          "en_right",
+          1040
+        ]
+      ]
+    },
+    "next": {
+      "title": "次駅・路線番号なし",
+      "steps": [
+        [
+          "ja_next",
+          0
+        ],
+        [
+          "@ja_A",
+          295
+        ],
+        [
+          "@ja_A2",
+          380
+        ],
+        [
+          "en_next",
+          1400
+        ],
+        [
+          "@en_A",
+          320
+        ]
+      ]
+    },
+    "outer": {
+      "title": "外回り・方面案内",
+      "steps": [
+        [
+          "ja_train",
+          0
+        ],
+        [
+          "ja_outer",
+          530
+        ],
+        [
+          "@ja_A",
+          325
+        ],
+        [
+          "@ja_B",
+          305
+        ],
+        [
+          "ja_bound",
+          0
+        ],
+        [
+          "en_loop",
+          1400
+        ],
+        [
+          "@en_A",
+          205
+        ],
+        [
+          "en_and",
+          95
+        ],
+        [
+          "@en_B",
+          405
+        ]
+      ]
+    },
+    "inner": {
+      "title": "内回り・方面案内",
+      "steps": [
+        [
+          "ja_train",
+          0
+        ],
+        [
+          "ja_inner",
+          530
+        ],
+        [
+          "@ja_A",
+          240
+        ],
+        [
+          "@ja_B",
+          235
+        ],
+        [
+          "ja_bound",
+          0
+        ],
+        [
+          "en_loop",
+          1400
+        ],
+        [
+          "@en_A",
+          205
+        ],
+        [
+          "en_and",
+          95
+        ],
+        [
+          "@en_B",
+          405
+        ]
+      ]
+    },
+    "xfer": {
+      "title": "乗り換え・1路線",
+      "steps": [
+        [
+          "@ja_line",
+          0
+        ],
+        [
+          "ja_transfer",
+          0
+        ],
+        [
+          "en_transfer",
+          1400
+        ],
+        [
+          "@en_line",
+          95
+        ]
+      ]
+    },
+    "xfer2": {
+      "title": "乗り換え・複数路線",
+      "steps": [
+        [
+          "@ja_line",
+          0
+        ],
+        [
+          "@ja_line2",
+          295
+        ],
+        [
+          "ja_transfer",
+          0
+        ],
+        [
+          "en_transfer",
+          1400
+        ],
+        [
+          "@en_line",
+          95
+        ],
+        [
+          "en_and",
+          155
+        ],
+        [
+          "@en_line2",
+          165
+        ]
+      ]
+    },
+    "gap": {
+      "title": "ホームとの隙間に注意",
+      "steps": [
+        [
+          "ja_gap",
+          0
+        ],
+        [
+          "en_step",
+          1400
+        ]
+      ]
+    },
+    "full": {
+      "title": "次駅・乗り換え・足元注意",
+      "steps": [
+        [
+          "ja_next",
+          0
+        ],
+        [
+          "@ja_A",
+          295
+        ],
+        [
+          "@ja_A2",
+          380
+        ],
+        [
+          "ja_left",
+          305
+        ],
+        [
+          "@ja_line",
+          1000
+        ],
+        [
+          "ja_transfer",
+          0
+        ],
+        [
+          "ja_gap",
+          1010
+        ],
+        [
+          "en_next",
+          2300
+        ],
+        [
+          "@en_A",
+          320
+        ],
+        [
+          "en_jy",
+          965
+        ],
+        [
+          "@en_number",
+          350
+        ],
+        [
+          "en_left",
+          1040
+        ],
+        [
+          "en_transfer",
+          1030
+        ],
+        [
+          "@en_line",
+          95
+        ],
+        [
+          "en_step",
+          1000
+        ]
+      ]
+    },
+    "seats": {
+      "title": "優先席",
+      "steps": [
+        [
+          "ja_seats",
+          0
+        ],
+        [
+          "ja_offer",
+          985
+        ],
+        [
+          "en_seats",
+          1400
+        ],
+        [
+          "en_offer",
+          840
+        ]
+      ]
+    },
+    "phone": {
+      "title": "携帯電話",
+      "steps": [
+        [
+          "ja_ask",
+          0
+        ],
+        [
+          "ja_phone",
+          1055
+        ],
+        [
+          "ja_help",
+          890
+        ],
+        [
+          "en_phone",
+          1400
+        ]
+      ]
+    },
+    "sudden": {
+      "title": "急停車に備えるお願い",
+      "steps": [
+        [
+          "ja_ask",
+          0
+        ],
+        [
+          "ja_sudden",
+          670
+        ],
+        [
+          "ja_hold",
+          330
+        ],
+        [
+          "en_sudden",
+          1400
+        ],
+        [
+          "en_care",
+          585
+        ]
+      ]
+    },
+    "emergency": {
+      "title": "急停車します",
+      "steps": [
+        [
+          "ja_emergency",
+          0
+        ],
+        [
+          "en_emergency",
+          220
+        ]
+      ]
+    },
+    "last": {
+      "title": "当駅止まり・降車案内",
+      "steps": [
+        [
+          "ja_info",
+          0
+        ],
+        [
+          "ja_terminate",
+          1000
+        ],
+        [
+          "ja_no_ride",
+          1130
+        ],
+        [
+          "ja_exit",
+          970
+        ],
+        [
+          "en_info",
+          2200
+        ],
+        [
+          "en_terminate",
+          825
+        ],
+        [
+          "en_exit",
+          875
+        ]
+      ]
+    },
+    "halted": {
+      "title": "運転見合わせ・再開未定",
+      "steps": [
+        [
+          "ja_info",
+          0
+        ],
+        [
+          "ja_halted",
+          1010
+        ],
+        [
+          "ja_unknown",
+          1025
+        ],
+        [
+          "ja_trouble",
+          905
+        ],
+        [
+          "ja_sorry",
+          790
+        ],
+        [
+          "en_info",
+          2185
+        ],
+        [
+          "en_halted",
+          815
+        ],
+        [
+          "en_unknown",
+          920
+        ],
+        [
+          "en_sorry",
+          700
+        ]
+      ]
+    },
+    "signal": {
+      "title": "運転見合わせ・信号装置点検",
+      "steps": [
+        [
+          "ja_info",
+          0
+        ],
+        [
+          "ja_now",
+          1000
+        ],
+        [
+          "ja_signal",
+          240
+        ],
+        [
+          "ja_suspended",
+          370
+        ],
+        [
+          "ja_trouble",
+          1030
+        ],
+        [
+          "ja_sorry",
+          810
+        ],
+        [
+          "en_info",
+          2150
+        ],
+        [
+          "en_signal",
+          820
+        ],
+        [
+          "en_sorry",
+          1220
+        ]
+      ]
+    },
+    "fire": {
+      "title": "運転見合わせ・沿線火災",
+      "steps": [
+        [
+          "ja_info",
+          0
+        ],
+        [
+          "ja_now",
+          1000
+        ],
+        [
+          "ja_fire",
+          240
+        ],
+        [
+          "ja_suspended",
+          370
+        ],
+        [
+          "ja_trouble",
+          1030
+        ],
+        [
+          "ja_sorry",
+          810
+        ],
+        [
+          "en_info",
+          2190
+        ],
+        [
+          "en_fire",
+          820
+        ],
+        [
+          "en_sorry",
+          1220
+        ]
+      ]
+    },
+    "quake": {
+      "title": "運転見合わせ・地震",
+      "steps": [
+        [
+          "ja_info",
+          0
+        ],
+        [
+          "ja_now",
+          1000
+        ],
+        [
+          "ja_quake",
+          240
+        ],
+        [
+          "ja_suspended",
+          370
+        ],
+        [
+          "en_info",
+          2330
+        ],
+        [
+          "en_quake",
+          820
+        ],
+        [
+          "en_wait",
+          1170
+        ]
+      ]
+    },
+    "stay": {
+      "title": "車内待機のお願い",
+      "steps": [
+        [
+          "ja_request",
+          0
+        ],
+        [
+          "ja_danger",
+          1060
+        ],
+        [
+          "ja_stay",
+          870
+        ],
+        [
+          "ja_trouble",
+          1020
+        ],
+        [
+          "ja_sorry",
+          795
+        ],
+        [
+          "en_info",
+          2210
+        ],
+        [
+          "en_danger",
+          820
+        ],
+        [
+          "en_stay",
+          700
+        ],
+        [
+          "en_sorry",
+          1225
+        ]
+      ]
+    },
+    "rapid": {
+      "title": "快速・行き先",
+      "steps": [
+        [
+          "ja_train",
+          0
+        ],
+        [
+          "@ja_line",
+          265
+        ],
+        [
+          "ja_through",
+          0
+        ],
+        [
+          "ja_rapid",
+          225
+        ],
+        [
+          "@ja_A",
+          240
+        ],
+        [
+          "ja_for",
+          0
+        ],
+        [
+          "en_train",
+          1400
+        ],
+        [
+          "@en_line",
+          0
+        ],
+        [
+          "en_rapid",
+          0
+        ],
+        [
+          "@en_A",
+          230
+        ]
+      ]
+    },
+    "welcome": {
+      "title": "乗車のお礼・行き先",
+      "steps": [
+        [
+          "ja_welcome",
+          0
+        ],
+        [
+          "ja_train",
+          930
+        ],
+        [
+          "@ja_line",
+          280
+        ],
+        [
+          "@ja_A",
+          240
+        ],
+        [
+          "ja_for",
+          0
+        ],
+        [
+          "en_train",
+          1400
+        ],
+        [
+          "@en_line",
+          0
+        ],
+        [
+          "en_for",
+          0
+        ],
+        [
+          "@en_A",
+          225
+        ]
+      ]
+    },
+    "near": {
+      "title": "まもなく・右側",
+      "steps": [
+        [
+          "ja_soon",
+          0
+        ],
+        [
+          "@ja_A",
+          225
+        ],
+        [
+          "@ja_A2",
+          440
+        ],
+        [
+          "ja_right",
+          680
+        ],
+        [
+          "en_next",
+          865
+        ],
+        [
+          "@en_A",
+          295
+        ],
+        [
+          "en_jo",
+          335
+        ],
+        [
+          "@en_number",
+          170
+        ],
+        [
+          "en_right",
+          775
+        ]
+      ]
+    },
+    "next_rapid": {
+      "title": "快速・次駅と次々駅",
+      "steps": [
+        [
+          "ja_soon",
+          0
+        ],
+        [
+          "@ja_A",
+          225
+        ],
+        [
+          "@ja_A2",
+          440
+        ],
+        [
+          "ja_left",
+          680
+        ],
+        [
+          "@ja_A",
+          910
+        ],
+        [
+          "ja_link",
+          0
+        ],
+        [
+          "@ja_B",
+          275
+        ],
+        [
+          "ja_ni",
+          0
+        ],
+        [
+          "en_next",
+          865
+        ],
+        [
+          "@en_A",
+          295
+        ],
+        [
+          "en_jo",
+          335
+        ],
+        [
+          "@en_number",
+          170
+        ],
+        [
+          "en_left",
+          775
+        ],
+        [
+          "en_after",
+          920
+        ],
+        [
+          "@en_A",
+          155
+        ],
+        [
+          "en_will",
+          220
+        ],
+        [
+          "@en_B",
+          325
+        ]
+      ]
+    },
+    "green": {
+      "title": "グリーン車・グリーン券",
+      "steps": [
+        [
+          "ja_green",
+          0
+        ],
+        [
+          "ja_ticket",
+          940
+        ],
+        [
+          "ja_fare",
+          925
+        ],
+        [
+          "en_green",
+          1400
+        ],
+        [
+          "en_ticket",
+          650
+        ]
+      ]
+    },
+    "split": {
+      "title": "前4両の行き先",
+      "steps": [
+        [
+          "ja_first",
+          0
+        ],
+        [
+          "ja_partway",
+          240
+        ],
+        [
+          "@ja_A",
+          170
+        ],
+        [
+          "ja_terminate_at",
+          0
+        ],
+        [
+          "en_first",
+          1400
+        ],
+        [
+          "en_only",
+          360
+        ],
+        [
+          "@en_A",
+          265
+        ]
+      ]
+    },
+    "detach": {
+      "title": "前4両の切り離し",
+      "steps": [
+        [
+          "ja_first",
+          0
+        ],
+        [
+          "@ja_A",
+          210
+        ],
+        [
+          "ja_terminate_at",
+          0
+        ],
+        [
+          "@ja_A",
+          540
+        ],
+        [
+          "ja_beyond",
+          0
+        ],
+        [
+          "ja_rear",
+          170
+        ],
+        [
+          "en_first",
+          1400
+        ],
+        [
+          "en_at_end",
+          395
+        ],
+        [
+          "@en_A",
+          295
+        ],
+        [
+          "en_station",
+          0
+        ]
+      ]
+    },
+    "short": {
+      "title": "トンネル内のドア扱い",
+      "steps": [
+        [
+          "@ja_A",
+          0
+        ],
+        [
+          "ja_at",
+          0
+        ],
+        [
+          "ja_firstcar",
+          330
+        ],
+        [
+          "ja_secondcar",
+          305
+        ],
+        [
+          "ja_tunnel",
+          240
+        ],
+        [
+          "ja_others",
+          340
+        ],
+        [
+          "en_at",
+          1400
+        ],
+        [
+          "@en_A",
+          210
+        ],
+        [
+          "en_station_in",
+          0
+        ],
+        [
+          "en_firstcar",
+          435
+        ],
+        [
+          "en_secondcar",
+          220
+        ],
+        [
+          "en_tunnel",
+          245
+        ],
+        [
+          "en_others",
+          580
+        ]
+      ]
+    },
+    "end": {
+      "title": "終点・ご利用のお礼",
+      "steps": [
+        [
+          "ja_next",
+          0
+        ],
+        [
+          "ja_final",
+          265
+        ],
+        [
+          "@ja_A",
+          335
+        ],
+        [
+          "@ja_A2",
+          430
+        ],
+        [
+          "ja_left",
+          775
+        ],
+        [
+          "ja_thank",
+          1130
+        ],
+        [
+          "en_next",
+          995
+        ],
+        [
+          "@en_A",
+          275
+        ],
+        [
+          "en_jo",
+          500
+        ],
+        [
+          "@en_number",
+          215
+        ],
+        [
+          "en_left",
+          690
+        ],
+        [
+          "en_thank",
+          855
+        ]
+      ]
+    },
+    "single": {
+      "title": "次駅・駅名1回",
+      "steps": [
+        [
+          "ja_next",
+          0
+        ],
+        [
+          "@ja_A",
+          280
+        ],
+        [
+          "ja_is",
+          0
+        ],
+        [
+          "en_next",
+          1400
+        ],
+        [
+          "@en_A",
+          310
+        ],
+        [
+          "en_jo",
+          345
+        ],
+        [
+          "@en_number",
+          190
+        ]
+      ]
+    },
+    "list": {
+      "title": "停車駅の列挙",
+      "steps": [
+        [
+          "ja_stops",
+          0
+        ],
+        [
+          "@ja_A",
+          340
+        ],
+        [
+          "@ja_B",
+          290
+        ],
+        [
+          "@ja_B",
+          410
+        ],
+        [
+          "ja_each",
+          0
+        ]
+      ]
+    },
+    "local": {
+      "title": "ここから各駅停車",
+      "steps": [
+        [
+          "@ja_A",
+          0
+        ],
+        [
+          "ja_local",
+          0
+        ]
+      ]
+    },
+    "notice": {
+      "title": "お知らせの前置き",
+      "steps": [
+        [
+          "ja_guide",
+          0
+        ],
+        [
+          "en_attention",
+          950
+        ]
+      ]
+    }
+  }
+}

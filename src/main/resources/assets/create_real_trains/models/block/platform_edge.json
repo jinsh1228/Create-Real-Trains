@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"stone": "minecraft:block/smooth_stone", "particle": "minecraft:block/smooth_stone"},
+  "elements": [{
+    "from": [0, 0, 7],
+    "to": [16, 16, 16],
+    "faces": {
+      "down": {"texture": "#stone"}, "up": {"texture": "#stone"},
+      "north": {"texture": "#stone"}, "south": {"texture": "#stone", "cullface": "south"},
+      "west": {"texture": "#stone"}, "east": {"texture": "#stone"}
+    }
+  }]
+}

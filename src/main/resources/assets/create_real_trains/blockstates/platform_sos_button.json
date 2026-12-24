@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "create_real_trains:block/platform_sos_button",
+      "y": 0
+    },
+    "facing=east,lit=false": {
+      "model": "create_real_trains:block/platform_sos_button",
+      "y": 90
+    },
+    "facing=south,lit=false": {
+      "model": "create_real_trains:block/platform_sos_button",
+      "y": 180
+    },
+    "facing=west,lit=false": {
+      "model": "create_real_trains:block/platform_sos_button",
+      "y": 270
+    },
+    "facing=north,lit=true": {
+      "model": "create_real_trains:block/platform_sos_button_on",
+      "y": 0
+    },
+    "facing=east,lit=true": {
+      "model": "create_real_trains:block/platform_sos_button_on",
+      "y": 90
+    },
+    "facing=south,lit=true": {
+      "model": "create_real_trains:block/platform_sos_button_on",
+      "y": 180
+    },
+    "facing=west,lit=true": {
+      "model": "create_real_trains:block/platform_sos_button_on",
+      "y": 270
+    }
+  }
+}

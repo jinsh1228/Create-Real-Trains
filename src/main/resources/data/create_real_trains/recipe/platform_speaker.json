@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:note_block" },
+    { "item": "create:andesite_casing" }
+  ],
+  "result": { "id": "create_real_trains:platform_speaker", "count": 1 }
+}

@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "create_real_trains:models/block/diy_seats/rail_item.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "textures": {
+    "particle": "create_real_trains:block/diy_seats/saloon"
+  },
+  "render_type": "minecraft:cutout"
+}

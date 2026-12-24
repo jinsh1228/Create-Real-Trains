@@ -1,0 +1,69 @@
+e235_pa/ (E235 onboard announcements, including emergency.ogg)
+Japanese speech: VOICEVOX:四国めたん（ノーマル） ©SSS
+English speech: Kokoro-82M (af_sky, af_sarah, af_bella) + Seed-VC with synthesized 四国めたん reference.
+Local timing and pitch analysis for the Japanese studio edits used Japanese HuBERT and FCPE.
+https://huggingface.co/air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX
+https://huggingface.co/Scicom-intl/fcpe-onnx
+https://voicevox.hiroshiba.jp/
+https://zunko.jp/con_ongen_kiyaku.html
+https://huggingface.co/hexgrad/Kokoro-82M
+https://github.com/Plachtaa/seed-vc
+Only synthesized speech is distributed.
+
+e235_departure_ja.ogg
+VOICEVOX:四国めたん（ノーマル）。乗降促進の文をモーラごとに調整し、車外スピーカーの響きを加えました。
+e235_departure_metan.ogg
+English TTS by Kokoro-82M v1.0 (hexgrad, Apache-2.0), af_alloy, af_sarah and af_sky.
+Seed-VC v1 SVC via audio.cpp, with separately synthesized reference speech.
+VOICEVOX:四国めたん（ノーマル） ©SSS
+https://voicevox.hiroshiba.jp/
+https://zunko.jp/con_ongen_kiyaku.html
+https://github.com/VOICEVOX/voicevox_vvm/blob/main/README.md
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+https://github.com/Plachtaa/seed-vc
+https://github.com/0xShug0/audio.cpp
+No station recordings, model weights or source voice samples are distributed.
+
+platform_stand_back.ogg
+VOICEVOX:四国めたん（ノーマル）
+「お下がりください」新規音声合成。発話タイミング、抑揚、音量と反響を調整。
+https://voicevox.hiroshiba.jp/
+https://zunko.jp/con_ongen_kiyaku.html
+https://github.com/VOICEVOX/voicevox_vvm/blob/main/README.md
+音声を利用する際には音声ライブラリの利用規約に従い、クレジットを記載してください。第三者にも同じ利用条件を引き継いでください。録音素材・モデルは含みません。
+
+e235_emergency.ogg is a newly synthesized bilingual announcement.
+Japanese: VOICEVOX:ずんだもん (Normal). Custom mora timing and intonation.
+https://voicevox.hiroshiba.jp/
+https://zunko.jp/con_ongen_kiyaku.html
+English: Kokoro-82M v1.0 (hexgrad, Apache-2.0), voice data af_sky, af_sarah,
+af_bella from the onnx-community package. Converted using Seed-VC v1 SVC
+with 四国めたん (metan_ita_083). Local inference via PyTorch and audio.cpp.
+Characters and ITA reference ©SSS.
+https://zunko.jp/multimodal_dev/login.php
+https://huggingface.co/hexgrad/Kokoro-82M
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+https://github.com/Plachtaa/seed-vc
+https://github.com/0xShug0/audio.cpp
+Custom timing, pitch contours and levels. Only the rendered sound is included.
+No reference recordings or speech models are included.
+
+atos/ (platform announcements)
+Japanese — VOICEVOX:波音リツ / VOICEVOX:玄野武宏(CV:ガロ)
+https://voicevox.hiroshiba.jp/
+https://www.canon-voice.com/
+https://virvoxproject.wixsite.com/official
+English — Kokoro-82M + Seed-VC v1 SVC
+Female voice — VOICEVOX:四国めたん ©SSS (synthetic reference, normal style)
+Kokoro English input — af_sarah 48%, af_sky 39%, af_bella 13%
+Male voice — Irodori Multi9 (mhike, synthetic reference) with Kokoro am_liam
+Dry speech with no added speaker noise or reverberation.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://github.com/Plachtaa/seed-vc
+https://github.com/0xShug0/audio.cpp
+Pitch and time edits — Praat / Parselmouth. Synthesized speech, synthesized approach signal, original departure cue.
+The studio comparison voices, model files and source recordings are not distributed.
+
+platform_sos_loop.ogg / platform_sos_end.ogg
+Synthesized buzzer and station reflections. Timing and spectral reference: https://youtube.com/shorts/BnpgfKrDfYE
+No field recording is included.

@@ -1,0 +1,190 @@
+package net.createrealtrain;
+
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.Create;
+import com.simibubi.create.content.trains.bogey.AbstractBogeyBlockEntity;
+import com.simibubi.create.content.trains.entity.AddTrainPacket;
+import com.simibubi.create.content.trains.entity.Carriage;
+import com.simibubi.create.content.trains.entity.CarriageBogey;
+import com.simibubi.create.content.trains.entity.Train;
+import com.simibubi.create.content.trains.entity.TravellingPoint;
+import com.simibubi.create.content.trains.graph.TrackGraph;
+import com.simibubi.create.content.trains.graph.TrackGraphHelper;
+import com.simibubi.create.content.trains.track.ITrackBlock;
+import com.simibubi.create.content.trains.track.TrackMaterial;
+import net.createmod.catnip.platform.CatnipServices;
+import net.createrealtrain.integration.MediaLink;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+final class E235CarItem extends Item {
+    final boolean seibu;
+    E235CarItem(Properties properties) { this(properties,false); }
+    E235CarItem(Properties properties, boolean seibu) { super(properties); this.seibu=seibu; }
+
+    static boolean isMotor(ItemStack item) { return item.is(E235Stock.MOTOR.get()) || item.is(E235Stock.SEIBU_MOTOR.get()); }
+    static boolean isTrailer(ItemStack item) { return item.is(E235Stock.TRAILER.get()); }
+    static boolean isIntermediate(ItemStack item) { return isMotor(item) || isTrailer(item); }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        InteractionResult link = MediaLink.bind(context);
+        if (link.consumesAction()) return link;
+        Level level = context.getLevel();
+        BlockPos center = context.getClickedPos();
+        if (!(level.getBlockState(center).getBlock() instanceof ITrackBlock)) return InteractionResult.PASS;
+        if (!(level instanceof ServerLevel world)) return InteractionResult.SUCCESS;
+        Player owner = context.getPlayer();
+        if (owner == null || !owner.mayBuild() || !world.mayInteract(owner, center)) return InteractionResult.FAIL;
+        if (isIntermediate(context.getItemInHand())) return fail(owner,"cab_first");
+        Direction axis = straightAxis(world, center);
+        if (axis == null) return fail(owner, "straight");
+        Vec3 along = Vec3.atLowerCornerOf(axis.getNormal());
+        Direction front = owner.getLookAngle().dot(along) < 0 ? axis.getOpposite() : axis;
+        return place(world, center, front, owner, context.getItemInHand(), null, 0);
+    }
+
+    static InteractionResult place(ServerLevel world, BlockPos center, Direction front, Player owner, ItemStack item,
+                                   Carriage previous, double drift) {
+        Direction axis = front.getAxis() == Direction.Axis.Z ? Direction.SOUTH : Direction.EAST;
+        if (!world.mayInteract(owner,center)) return InteractionResult.FAIL;
+        // Require a continuous clear straight at dispatch. After dispatch Create handles
+        // the normal curves, slopes, signals and train scheduling.
+        int inspection = E235Layout.CAR_PITCH / 2;
+        int inspectTo = previous == null ? inspection : inspection + 6;
+        for (int offset = -inspection; offset <= inspectTo; offset++) {
+            BlockPos pos = center.relative(front, offset);
+            if (!world.hasChunkAt(pos) || straightAxis(world, pos) != axis) return fail(owner, "straight");
+        }
+
+        Vec3 shift = Vec3.atLowerCornerOf(front.getNormal()).scale(drift);
+        Vec3 rail = Vec3.atBottomCenterOf(center).add(shift);
+        boolean northSouth = axis.getAxis() == Direction.Axis.Z;
+        double scale = E235Layout.COMPACT_SCALE;
+        double dx = (northSouth ? 2.63 : 17.78) * scale, dz = (northSouth ? 17.78 : 2.63) * scale;
+        AABB body = new AABB(rail.x-dx, rail.y+E235Layout.RAIL_HEAD+.02, rail.z-dz, rail.x+dx,
+            rail.y+E235Layout.RAIL_HEAD+E235Layout.COMPACT_HEIGHT, rail.z+dz);
+        double deckTop = rail.y + 2;
+        double underframeHalfWidth = 2.49 * scale;
+        AABB underframe = new AABB(rail.x-(northSouth ? underframeHalfWidth : dx),body.minY,rail.z-(northSouth ? dz : underframeHalfWidth),
+            rail.x+(northSouth ? underframeHalfWidth : dx),deckTop,rail.z+(northSouth ? dz : underframeHalfWidth));
+        AABB upperBody = new AABB(body.minX,deckTop,body.minZ,body.maxX,body.maxY,body.maxZ);
+        if (world.isOutsideBuildHeight((int)Math.floor(body.maxY-.001)) ||
+            !world.getWorldBorder().isWithinBounds(body) ||
+            !world.hasChunksAt(BlockPos.containing(body.minX, body.minY, body.minZ), BlockPos.containing(body.maxX, body.maxY, body.maxZ)) ||
+            world.getBlockCollisions(null,underframe).iterator().hasNext() || world.getBlockCollisions(null,upperBody).iterator().hasNext() ||
+            occupied(world, body, previous, rail, front)) return fail(owner, "clear");
+
+        int half = E235Layout.BOGEY_SPACING / 2;
+        TrackGraph graph = null;
+        List<TravellingPoint> wheels = new ArrayList<>(4);
+        Vec3 rearDirection = Vec3.atLowerCornerOf(front.getOpposite().getNormal());
+        for (int offset : new int[]{half+1, half-1, -half+1, -half-1}) {
+            BlockPos wheel = center.relative(front, offset);
+            var location = TrackGraphHelper.getGraphLocationAt(world, wheel, Direction.AxisDirection.POSITIVE, rearDirection);
+            if (location == null || (graph != null && location.graph != graph)) return fail(owner, "graph");
+            graph = location.graph;
+            var start = graph.locateNode(location.edge.getFirst());
+            var end = graph.locateNode(location.edge.getSecond());
+            if (start == null || end == null) return fail(owner, "graph");
+            var edge = graph.getConnectionsFrom(start).get(end);
+            if (edge == null || edge.isTurn() || edge.getDirection(true).dot(rearDirection) > -.999) return fail(owner, "graph");
+            var wheelPoint = new TravellingPoint(start, end, edge, location.position, false);
+            if (wheelPoint.getPosition(graph).distanceToSqr(Vec3.atBottomCenterOf(wheel).add(0, 1, 0)) > .01) return fail(owner, "graph");
+            if (drift != 0) {
+                wheelPoint.travel(graph,drift,wheelPoint.random());
+                if (wheelPoint.getPosition(graph).distanceToSqr(Vec3.atBottomCenterOf(wheel).add(shift).add(0,1,0)) > .0001)
+                    return fail(owner,"graph");
+            }
+            wheels.add(wheelPoint);
+        }
+        boolean motor = isMotor(item);
+        boolean trailer = isTrailer(item);
+        int number = ((E235CarItem)item.getItem()).seibu ? Seibu2071.NUMBERS.get(previous==null ? 0 : previous.train.carriages.size()) : 0;
+        var carriage = new Carriage(bogey(wheels,0,motor,trailer,number),bogey(wheels,2,motor,trailer,number),E235Layout.BOGEY_SPACING);
+        net.createrealtrain.integration.PosterAds.copyToBogey(item,carriage.leadingBogey().bogeyData);
+        if (previous == null) {
+            if (number==0) E235Variant.restore(item,carriage.leadingBogey().bogeyData);
+            var train = new Train(UUID.randomUUID(), owner.getUUID(), graph, List.of(carriage), List.of(), false, 5);
+            train.name = item.has(DataComponents.CUSTOM_NAME) ? item.getHoverName().copy()
+                : Component.literal(number!=0 ? "西武 2071F 清瀬駅開業100周年" : "E235-12 山手線");
+            carriage.setContraption(world,new E235Prefab(world,item,false,false,number));
+            train.collectInitiallyOccupiedSignalBlocks();
+            Create.RAILWAYS.addTrain(train);
+            Create.RAILWAYS.markTracksDirty();
+            CatnipServices.NETWORK.sendToAllClients(new AddTrainPacket(train));
+        } else {
+            if (previous.train.graph != graph) return fail(owner,"graph");
+            E235Formation.append(world,previous.train,carriage,item);
+        }
+        if (!owner.getAbilities().instabuild) item.shrink(1);
+        return InteractionResult.CONSUME;
+    }
+
+    private static CarriageBogey bogey(List<TravellingPoint> wheels, int index, boolean motor, boolean trailer, int number) {
+        var tag = new CompoundTag();
+        var style = number == 0 ? (trailer ? E235Stock.TRAILER_BOGEY : motor ? E235Stock.MOTOR_BOGEY : E235Stock.BOGEY)
+            : (motor ? E235Stock.SEIBU_MOTOR_BOGEY : E235Stock.SEIBU_BOGEY);
+        tag.putString(AbstractBogeyBlockEntity.BOGEY_STYLE_KEY,style.toString());
+        if (motor) tag.putBoolean("E235MotorCoach",true);
+        if (number != 0) tag.putInt(Seibu2071.CAR_NUMBER,number);
+        return new CarriageBogey(AllBlocks.SMALL_BOGEY.get(), false, tag, wheels.get(index), wheels.get(index+1));
+    }
+
+    private static Direction straightAxis(Level world, BlockPos pos) {
+        var state = world.getBlockState(pos);
+        if (!(state.getBlock() instanceof ITrackBlock track) || track.getMaterial().trackType != TrackMaterial.TrackType.STANDARD) return null;
+        var axes = track.getTrackAxes(world, pos, state);
+        if (axes.size() != 1) return null;
+        Vec3 vector = axes.getFirst();
+        if (vector.y != 0) return null;
+        if (vector.x == 0 && Math.abs(vector.z) == 1) return Direction.SOUTH;
+        if (vector.z == 0 && Math.abs(vector.x) == 1) return Direction.EAST;
+        return null;
+    }
+
+    private static boolean occupied(ServerLevel level, AABB body, Carriage previous, Vec3 rail, Direction heading) {
+        var frame=E235Clearance.Frame.at(rail.add(0,E235Layout.RAIL_HEAD,0),Vec3.atLowerCornerOf(heading.getNormal()),
+            E235Layout.COMPACT_SCALE,E235Layout.COMPACT_SCALE);
+        AABB clearance = body.inflate(1.25, .5, 1.25);
+        for (var existing : Create.RAILWAYS.trains.values()) {
+            for (var carriage : existing.carriages) {
+                if (carriage == previous) continue;
+                if (E235Formation.isStock(existing)) {
+                    if (E235Clearance.conflicts(frame,E235Clearance.at(carriage,level.dimension()),0)) return true;
+                    continue;
+                }
+                var dim = carriage.getDimensionalIfPresent(level.dimension());
+                if (dim == null || dim.positionAnchor == null) continue;
+                Vec3 a = dim.rotationAnchors.getFirst(), b = dim.rotationAnchors.getSecond();
+                if (a == null || b == null) continue;
+                Vec3 extension = a.subtract(b).normalize().scale(5.3);
+                Vec3 front = a.add(extension), rear = b.subtract(extension);
+                if (clearance.contains(front) || clearance.contains(rear) || clearance.clip(front, rear).isPresent()) return true;
+            }
+        }
+        return false;
+    }
+
+    static InteractionResult fail(Player player, String reason) {
+        player.displayClientMessage(Component.translatable("message.create_real_trains." + reason), true);
+        return InteractionResult.FAIL;
+    }
+}
+

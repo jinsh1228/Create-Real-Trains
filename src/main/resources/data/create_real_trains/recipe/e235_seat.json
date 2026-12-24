@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_seat_fittings",
+  "pattern": [
+    "L",
+    "B",
+    "I"
+  ],
+  "key": {
+    "L": {
+      "item": "minecraft:lime_wool"
+    },
+    "B": {
+      "item": "minecraft:light_blue_wool"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:e235_seat",
+    "count": 2
+  }
+}

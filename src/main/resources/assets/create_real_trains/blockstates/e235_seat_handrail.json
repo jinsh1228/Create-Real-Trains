@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,half=lower,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_lower"
+    },
+    "facing=north,half=lower,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_lower"
+    },
+    "facing=north,half=upper,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_upper"
+    },
+    "facing=north,half=upper,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_upper"
+    },
+    "facing=east,half=lower,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_lower",
+      "y": 90
+    },
+    "facing=east,half=lower,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_lower",
+      "y": 90
+    },
+    "facing=east,half=upper,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_upper",
+      "y": 90
+    },
+    "facing=east,half=upper,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_upper",
+      "y": 90
+    },
+    "facing=south,half=lower,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_lower",
+      "y": 180
+    },
+    "facing=south,half=lower,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_lower",
+      "y": 180
+    },
+    "facing=south,half=upper,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_upper",
+      "y": 180
+    },
+    "facing=south,half=upper,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_upper",
+      "y": 180
+    },
+    "facing=west,half=lower,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_lower",
+      "y": 270
+    },
+    "facing=west,half=lower,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_lower",
+      "y": 270
+    },
+    "facing=west,half=upper,hinge=left": {
+      "model": "create_real_trains:block/diy_seats/rail_left_upper",
+      "y": 270
+    },
+    "facing=west,half=upper,hinge=right": {
+      "model": "create_real_trains:block/diy_seats/rail_right_upper",
+      "y": 270
+    }
+  }
+}

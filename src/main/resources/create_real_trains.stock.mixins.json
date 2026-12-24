@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.createrealtrain.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "E235CellStateMixin",
+    "E235PassengerMixin",
+    "E235ColliderMixin",
+    "E235TrainMixin",
+    "E235StressAccess",
+    "E235CarriageAccess",
+    "E235ContraptionWorldAccess",
+    "E235ArrowMixin",
+    "E235MobVisionMixin",
+    "E235RainMixin",
+    "E235GangwayFloorMixin",
+    "E235EquipmentMixin",
+    "E235CatenaryMixin",
+    "CatenaryCircuitMixin",
+    "CatenaryMatrixMixin"
+  ],
+  "client": [
+    "CarriageRendererMixin",
+    "E235WeatherRendererMixin",
+    "E235RollingMixin",
+    "DragonImpactMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

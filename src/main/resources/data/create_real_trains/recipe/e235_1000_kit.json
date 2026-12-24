@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": [
+    "IBI",
+    "CRC",
+    "IGI"
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "B": {
+      "item": "minecraft:blue_dye"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "G": {
+      "item": "create:railway_casing"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:e235_1000_kit",
+    "count": 1
+  }
+}

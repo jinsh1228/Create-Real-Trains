@@ -1,0 +1,405 @@
+newmtl steel
+Kd 0.7059 0.7412 0.7608
+d 1.000
+
+newmtl steel_light
+Kd 0.8157 0.8353 0.8431
+d 1.000
+
+newmtl steel_band
+Kd 0.6824 0.7333 0.7569
+d 1.000
+
+newmtl steel_dark
+Kd 0.4627 0.5098 0.5451
+d 1.000
+
+newmtl chrome
+Kd 0.7647 0.8039 0.8157
+d 1.000
+
+newmtl roof
+Kd 0.5804 0.6039 0.6039
+d 1.000
+
+newmtl roof_edge
+Kd 0.6510 0.6824 0.6902
+d 1.000
+
+newmtl bogie
+Kd 0.2392 0.2588 0.2667
+d 1.000
+
+newmtl underbody
+Kd 0.2824 0.3020 0.3020
+d 1.000
+
+newmtl rubber
+Kd 0.1333 0.1529 0.1647
+d 1.000
+
+newmtl tyre
+Kd 0.4000 0.4118 0.4039
+d 1.000
+
+newmtl black
+Kd 0.0902 0.1098 0.1255
+d 1.000
+
+newmtl cab_black
+Kd 0.0706 0.0980 0.1333
+d 1.000
+
+newmtl lime
+Kd 0.6196 0.8392 0.2588
+d 1.000
+
+newmtl door_green
+Kd 0.6275 0.8275 0.2667
+d 1.000
+
+newmtl cab_chin
+Kd 0.6000 0.8353 0.2392
+d 1.000
+
+newmtl door_header
+Kd 0.6235 0.8078 0.2824
+d 1.000
+
+newmtl destination_front
+Kd 0.0824 0.1255 0.1490
+d 1.000
+
+newmtl destination_side
+Kd 0.0784 0.1059 0.1255
+d 1.000
+
+newmtl seat_green
+Kd 0.5961 0.8039 0.2706
+d 1.000
+
+newmtl priority_seat
+Kd 0.6392 0.5137 0.5804
+d 1.000
+
+newmtl seat_base
+Kd 0.2784 0.3647 0.4078
+d 1.000
+
+newmtl floor
+Kd 0.4118 0.5020 0.5569
+d 1.000
+
+newmtl floor_priority
+Kd 0.6000 0.3451 0.3961
+d 1.000
+
+newmtl lcd_route
+Kd 0.8078 0.8706 0.8745
+d 1.000
+
+newmtl lcd_ad
+Kd 0.7765 0.8667 0.8941
+d 1.000
+
+newmtl car_number
+Kd 0.4431 0.5059 0.5451
+d 1.000
+
+newmtl wheelchair_decal
+Kd 0.1294 0.5373 0.7804
+d 1.000
+
+newmtl stroller_decal
+Kd 0.1294 0.5373 0.7804
+d 1.000
+
+newmtl cab_instruments
+Kd 0.2078 0.2784 0.3137
+d 1.000
+
+newmtl equipment_grille
+Kd 0.3922 0.4314 0.4471
+d 1.000
+
+newmtl saloon
+Kd 0.8824 0.8863 0.8745
+d 1.000
+
+newmtl ceiling
+Kd 0.9451 0.9451 0.9176
+d 1.000
+
+newmtl pink
+Kd 0.8627 0.7059 0.7294
+d 1.000
+
+newmtl yellow
+Kd 0.9373 0.7412 0.2157
+d 1.000
+
+newmtl strap
+Kd 0.6275 0.8314 0.2745
+d 1.000
+
+newmtl strap_web
+Kd 0.6510 0.8471 0.3608
+d 1.000
+
+newmtl strap_priority
+Kd 0.9294 0.6706 0.2510
+d 1.000
+
+newmtl lamp
+Kd 0.9490 0.9569 0.8745
+d 1.000
+
+newmtl cab_floor
+Kd 0.3843 0.4196 0.4471
+d 1.000
+
+newmtl cab_dash
+Kd 0.3451 0.4157 0.4392
+d 1.000
+
+newmtl driver_seat
+Kd 0.2078 0.3373 0.5373
+d 1.000
+
+newmtl red
+Kd 0.7412 0.3255 0.3020
+d 1.000
+
+newmtl glass
+Kd 0.5098 0.6196 0.6000
+d 0.260
+
+newmtl windshield
+Kd 0.3216 0.4275 0.4549
+d 0.360
+
+newmtl divider_clear
+Kd 0.6627 0.7765 0.7490
+d 0.480
+
+newmtl ac_shell
+Kd 0.7686 0.7804 0.7725
+d 1.000
+
+newmtl bellows
+Kd 0.3333 0.3412 0.3529
+d 1.000
+
+newmtl amber
+Kd 0.9843 0.6745 0.2235
+d 1.000
+
+newmtl fleet_mark
+Kd 0.6980 0.7451 0.7686
+d 1.000
+
+newmtl fleet_number
+Kd 0.1255 0.2078 0.2235
+d 1.000
+
+newmtl seat_cushion
+Kd 0.4431 0.5333 0.6000
+d 1.000
+
+newmtl floor_access
+Kd 0.6000 0.3451 0.3961
+d 1.000
+
+newmtl cab_jr
+Kd 0.5098 0.5529 0.5686
+d 1.000
+
+newmtl door_warning
+Kd 0.9412 0.9529 0.8706
+d 1.000
+
+newmtl door_safety
+Kd 0.9569 0.9569 0.9098
+d 1.000
+
+newmtl car_number_rear
+Kd 0.8980 0.9216 0.9333
+d 1.000
+
+newmtl car_number_motor
+Kd 0.8980 0.9216 0.9333
+d 1.000
+
+newmtl fleet_mark_rear
+Kd 0.6980 0.7451 0.7686
+d 1.000
+
+newmtl fleet_mark_motor
+Kd 0.6980 0.7451 0.7686
+d 1.000
+
+newmtl hanging_ad
+Kd 0.9098 0.9333 0.9020
+d 1.000
+
+newmtl hanging_ad_2
+Kd 0.8667 0.8980 0.9176
+d 1.000
+
+newmtl hanging_ad_3
+Kd 0.8941 0.8627 0.8118
+d 1.000
+
+newmtl door_side_poster
+Kd 0.8784 0.9020 0.8745
+d 1.000
+
+newmtl door_side_poster_2
+Kd 0.8784 0.9059 0.9176
+d 1.000
+
+newmtl door_side_poster_3
+Kd 0.8980 0.8588 0.8118
+d 1.000
+
+newmtl priority_panel
+Kd 0.8510 0.6706 0.6941
+d 1.000
+
+newmtl ceiling_diffuser
+Kd 0.7843 0.7882 0.7686
+d 1.000
+
+newmtl priority_back
+Kd 0.6980 0.5176 0.5608
+d 1.000
+
+newmtl saloon_lower
+Kd 0.8078 0.8235 0.7961
+d 1.000
+
+newmtl saloon_reveal
+Kd 0.7490 0.7765 0.7647
+d 1.000
+
+newmtl saloon_seam
+Kd 0.6667 0.7020 0.6902
+d 1.000
+
+newmtl steel_skirt
+Kd 0.7529 0.7961 0.8118
+d 1.000
+
+newmtl steel_cant
+Kd 0.8078 0.8510 0.8549
+d 1.000
+
+newmtl door_tread
+Kd 0.8431 0.6706 0.1882
+d 1.000
+
+newmtl door_liner
+Kd 0.8941 0.8824 0.8627
+d 1.000
+
+newmtl door_pillar
+Kd 0.9333 0.9176 0.9020
+d 1.000
+
+newmtl door_toe
+Kd 0.7412 0.7529 0.7373
+d 1.000
+
+newmtl door_guidance
+Kd 0.9490 0.7255 0.2588
+d 1.000
+
+newmtl floor_border
+Kd 0.2824 0.3490 0.3922
+d 1.000
+
+newmtl access_floor
+Kd 0.7294 0.5765 0.6078
+d 1.000
+
+newmtl equipment_case
+Kd 0.3373 0.3686 0.3765
+d 1.000
+
+newmtl equipment_cast
+Kd 0.4549 0.4980 0.5059
+d 1.000
+
+newmtl equipment_mount
+Kd 0.2118 0.2392 0.2471
+d 1.000
+
+newmtl led_diffuser
+Kd 1.0000 0.9765 0.9137
+d 1.000
+
+newmtl vent_well
+Kd 0.1882 0.2118 0.2078
+d 1.000
+
+newmtl vent_blade
+Kd 0.6667 0.7020 0.6941
+d 1.000
+
+newmtl ceiling_rail
+Kd 0.8431 0.8745 0.8627
+d 1.000
+
+newmtl ceiling_speaker
+Kd 0.8275 0.8392 0.8078
+d 1.000
+
+newmtl cock_cover
+Kd 0.9255 0.9216 0.8863
+d 1.000
+
+newmtl cock_gasket
+Kd 0.4549 0.4627 0.4471
+d 1.000
+
+newmtl cock_hatch_sign
+Kd 0.9647 0.9608 0.9216
+d 1.000
+
+newmtl cock_end_sign
+Kd 0.8863 0.8980 0.8627
+d 1.000
+
+newmtl cock_end_border
+Kd 0.8627 0.2471 0.1333
+d 1.000
+
+newmtl cock_status_lens
+Kd 0.4471 0.9294 0.2118
+d 1.000
+
+newmtl camera_notice
+Kd 0.7725 0.7882 0.7608
+d 1.000
+
+newmtl door_fascia_notice
+Kd 0.8667 0.8627 0.8235
+d 1.000
+
+newmtl fleet_mark_trailer
+Kd 0.6980 0.7451 0.7569
+d 1.000
+
+newmtl gap_mark
+Kd 0.9647 0.7412 0.0863
+d 1.000
+
+newmtl gap_notice
+Kd 0.2039 0.2039 0.2078
+d 1.000
+
+newmtl cab_poster
+Kd 1.0000 1.0000 1.0000
+d 1.000
+map_Kd ../textures/car/cab_poster.png
+

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": ["IDI", "CSC", "RAR"],
+  "key": {
+    "I": {"item": "create:iron_sheet"},
+    "D": {"item": "create:display_board"},
+    "C": {"item": "create:railway_casing"},
+    "S": {"item": "create:lime_seat"},
+    "R": {"item": "minecraft:iron_block"},
+    "A": {"item": "create:andesite_alloy"}
+  },
+  "result": {"id": "create_real_trains:e235_saha_4611", "count": 1}
+}

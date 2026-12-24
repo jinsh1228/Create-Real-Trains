@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "create_real_trains:monorail_feed",
+      "required": false
+    }
+  ]
+}

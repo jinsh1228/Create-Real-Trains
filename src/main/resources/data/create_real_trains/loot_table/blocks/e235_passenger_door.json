@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [{
+    "rolls": 1,
+    "conditions": [
+      { "condition": "minecraft:survives_explosion" },
+      {
+        "condition": "minecraft:block_state_property",
+        "block": "create_real_trains:e235_passenger_door",
+        "properties": { "section": "0", "row": "0" }
+      }
+    ],
+    "entries": [{ "type": "minecraft:item", "name": "create_real_trains:e235_passenger_door" }]
+  }]
+}

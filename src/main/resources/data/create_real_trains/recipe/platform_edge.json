@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": ["###"],
+  "key": {"#": {"item": "minecraft:smooth_stone"}},
+  "result": {"id": "create_real_trains:platform_edge", "count": 6}
+}

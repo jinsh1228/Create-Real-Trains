@@ -1,0 +1,27 @@
+newmtl chrome
+Kd 1 1 1
+map_Kd create_real_trains:block/diy_seats/chrome
+
+newmtl divider_clear
+Kd 1 1 1
+map_Kd create_real_trains:block/diy_seats/divider_clear
+
+newmtl saloon
+Kd 1 1 1
+map_Kd create_real_trains:block/diy_seats/saloon
+
+newmtl seat_base
+Kd 1 1 1
+map_Kd create_real_trains:block/diy_seats/seat_base
+
+newmtl seat_cushion
+Kd 1 1 1
+map_Kd create_real_trains:block/diy_seats/seat_cushion
+
+newmtl seat_green
+Kd 1 1 1
+map_Kd create_real_trains:block/diy_seats/seat_green
+
+newmtl steel_light
+Kd 1 1 1
+map_Kd create_real_trains:block/diy_seats/steel_light

@@ -1,0 +1,4 @@
+{
+  "parent":"minecraft:item/generated",
+  "textures":{"layer0":"create_real_trains:item/seibu_2071_motor"}
+}

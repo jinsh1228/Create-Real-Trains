@@ -1,0 +1,969 @@
+{
+  "vvvf_synth": {
+    "subtitle": "subtitle.create_real_trains.vvvf",
+    "sounds": []
+  },
+  "brake_release": {
+    "subtitle": "subtitle.create_real_trains.brake_release",
+    "sounds": [
+      "create_real_trains:train/brake_release"
+    ]
+  },
+  "brake_release_e235": {
+    "subtitle": "subtitle.create_real_trains.brake_release",
+    "sounds": [
+      "create_real_trains:train/brake_release_e235"
+    ]
+  },
+  "ats_bell": {
+    "subtitle": "subtitle.create_real_trains.ats_bell",
+    "sounds": [
+      "create_real_trains:train/ats_bell"
+    ]
+  },
+  "handle_power_up": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/power_up"
+    ]
+  },
+  "handle_power_down": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/power_down"
+    ]
+  },
+  "handle_power_max": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/power_max"
+    ]
+  },
+  "handle_power_min": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/power_min"
+    ]
+  },
+  "handle_brake_apply": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/brake_apply"
+    ]
+  },
+  "handle_brake_release": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/brake_release"
+    ]
+  },
+  "handle_brake_max": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/brake_max"
+    ]
+  },
+  "handle_brake_min": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/brake_min"
+    ]
+  },
+  "handle_reverser": {
+    "subtitle": "subtitle.create_real_trains.handle",
+    "sounds": [
+      "create_real_trains:train/handle/reverser"
+    ]
+  },
+  "rail_joint": {
+    "subtitle": "subtitle.create_real_trains.rail_joint",
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/joint_1",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/joint_2",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/joint_3",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/joint_4",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/joint_5",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/joint_6",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/joint_7",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/joint_8",
+        "attenuation_distance": 40,
+        "volume": 1.0
+      }
+    ]
+  },
+  "rail_switch": {
+    "subtitle": "subtitle.create_real_trains.rail_switch",
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/switch_1",
+        "attenuation_distance": 56,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/switch_2",
+        "attenuation_distance": 56,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/switch_3",
+        "attenuation_distance": 56,
+        "volume": 1.0
+      }
+    ]
+  },
+  "rail_frog": {
+    "subtitle": "subtitle.create_real_trains.rail_switch",
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/frog_1",
+        "attenuation_distance": 56,
+        "volume": 1.0
+      },
+      {
+        "name": "create_real_trains:train/rail/frog_2",
+        "attenuation_distance": 56,
+        "volume": 1.0
+      }
+    ]
+  },
+  "rail_rolling": {
+    "subtitle": "subtitle.create_real_trains.rail_rolling",
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/rolling",
+        "attenuation_distance": 64,
+        "volume": 1.0
+      }
+    ]
+  },
+  "rail_rolling_inside": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/rolling_inside",
+        "attenuation_distance": 16,
+        "volume": 1.0
+      }
+    ]
+  },
+  "rail_roar": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/roar",
+        "attenuation_distance": 64,
+        "volume": 1.0
+      }
+    ]
+  },
+  "rail_flange": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/flange",
+        "attenuation_distance": 64,
+        "volume": 1.0
+      }
+    ]
+  },
+  "rail_brake_squeal": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/rail/brake_squeal",
+        "attenuation_distance": 56,
+        "volume": 1.0
+      }
+    ]
+  },
+  "running.rolling_low": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/rolling_low",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.rolling_city": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/rolling_city",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.rolling_fast": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/rolling_fast",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.motor_city": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/motor_city",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.motor_fast": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/motor_fast",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.bogie": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/bogie",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.nose": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/nose",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.wind": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/wind",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "running.brake_apply": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/brake_apply",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "running.stop": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/stop",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "running.compressor_start": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/compressor_start",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "running.compressor_loop": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/compressor_loop",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "running.compressor_end": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/compressor_end",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "running.aux_idle": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/aux_idle",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "running.brake_rub": {
+    "sounds": [
+      {
+        "name": "create_real_trains:train/running/brake_rub",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "announce_stream": {
+    "sounds": [
+      {
+        "name": "minecraft:music_disc.13",
+        "type": "event",
+        "stream": true
+      }
+    ]
+  },
+  "computer_rack_startup": {
+    "sounds": [
+      "create_real_trains:computer/rack_startup"
+    ]
+  },
+  "computer_rack_idle": {
+    "sounds": [
+      "create_real_trains:computer/rack_idle"
+    ]
+  },
+  "computer_rack_medium": {
+    "sounds": [
+      "create_real_trains:computer/rack_medium"
+    ]
+  },
+  "computer_rack_high": {
+    "sounds": [
+      "create_real_trains:computer/rack_high"
+    ]
+  },
+  "computer_rack_shutdown": {
+    "sounds": [
+      "create_real_trains:computer/rack_shutdown"
+    ]
+  },
+  "computer_rack_idle_to_medium": {
+    "sounds": [
+      "create_real_trains:computer/rack_idle_to_medium"
+    ]
+  },
+  "computer_rack_idle_to_high": {
+    "sounds": [
+      "create_real_trains:computer/rack_idle_to_high"
+    ]
+  },
+  "computer_rack_medium_to_idle": {
+    "sounds": [
+      "create_real_trains:computer/rack_medium_to_idle"
+    ]
+  },
+  "computer_rack_medium_to_high": {
+    "sounds": [
+      "create_real_trains:computer/rack_medium_to_high"
+    ]
+  },
+  "computer_rack_high_to_idle": {
+    "sounds": [
+      "create_real_trains:computer/rack_high_to_idle"
+    ]
+  },
+  "computer_rack_high_to_medium": {
+    "sounds": [
+      "create_real_trains:computer/rack_high_to_medium"
+    ]
+  },
+  "platform_sos_loop": {
+    "subtitle": "subtitles.create_real_trains.sos_loop",
+    "sounds": [
+      {
+        "name": "create_real_trains:platform_sos_loop",
+        "preload": true,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "platform_sos_end": {
+    "subtitle": "subtitles.create_real_trains.sos_end",
+    "sounds": [
+      {
+        "name": "create_real_trains:platform_sos_end",
+        "preload": true,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "e235_departure_ja": {
+    "subtitle": "subtitles.create_real_trains.e235_departure_ja",
+    "sounds": [
+      "create_real_trains:e235_departure_ja"
+    ]
+  },
+  "e235_departure_metan": {
+    "subtitle": "subtitles.create_real_trains.e235_departure_en",
+    "sounds": [
+      "create_real_trains:e235_departure_metan"
+    ]
+  },
+  "e235_info_update": {
+    "subtitle": "subtitles.create_real_trains.e235_info_update",
+    "sounds": [
+      {
+        "name": "create_real_trains:e235_pa/info_update",
+        "preload": true
+      }
+    ]
+  },
+  "e235_emergency": {
+    "subtitle": "subtitles.create_real_trains.e235_emergency",
+    "sounds": [
+      {
+        "name": "create_real_trains:e235_pa/emergency",
+        "preload": true
+      }
+    ]
+  },
+  "platform_stand_back": {
+    "subtitle": "subtitles.create_real_trains.platform_stand_back",
+    "sounds": [
+      {
+        "name": "create_real_trains:platform_stand_back",
+        "preload": true
+      }
+    ]
+  },
+  "platform_stand_back_loop": {
+    "subtitle": "subtitles.create_real_trains.platform_stand_back",
+    "sounds": [
+      {
+        "name": "create_real_trains:platform_stand_back_loop",
+        "preload": true
+      }
+    ]
+  },
+  "e235_brake_release": {
+    "subtitle": "subtitles.create_real_trains.e235_brake_release",
+    "sounds": [
+      "create_real_trains:e235_brake_release"
+    ]
+  },
+  "platform_open": {
+    "subtitle": "subtitles.create_real_trains.platform_open",
+    "sounds": [
+      "create_real_trains:platform_open"
+    ]
+  },
+  "platform_close": {
+    "subtitle": "subtitles.create_real_trains.platform_close",
+    "sounds": [
+      {
+        "name": "create_real_trains:platform_close",
+        "preload": true
+      }
+    ]
+  },
+  "platform_open_wide": {
+    "subtitle": "subtitles.create_real_trains.platform_open",
+    "sounds": [
+      "create_real_trains:platform_open_wide"
+    ]
+  },
+  "platform_close_wide": {
+    "subtitle": "subtitles.create_real_trains.platform_close",
+    "sounds": [
+      {
+        "name": "create_real_trains:platform_close_wide",
+        "preload": true
+      }
+    ]
+  },
+  "car_door_open": {
+    "subtitle": "subtitles.create_real_trains.car_door_open",
+    "sounds": [
+      "create_real_trains:car_door_open"
+    ]
+  },
+  "car_door_close": {
+    "subtitle": "subtitles.create_real_trains.car_door_close",
+    "sounds": [
+      {
+        "name": "create_real_trains:car_door_close",
+        "preload": true
+      }
+    ]
+  },
+  "seibu_door_open": {
+    "subtitle": "subtitles.create_real_trains.seibu_door_open",
+    "sounds": [
+      "create_real_trains:seibu_door_open"
+    ]
+  },
+  "seibu_door_close": {
+    "subtitle": "subtitles.create_real_trains.seibu_door_close",
+    "sounds": [
+      "create_real_trains:seibu_door_close"
+    ]
+  },
+  "e235.horn_normal": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_normal",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_normal_start": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_normal_start",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_normal_loop": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_normal_loop",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_normal_end": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_normal_end",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_emergency": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_emergency",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_emergency_start": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_emergency_start",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_emergency_loop": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_emergency_loop",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_emergency_end": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_emergency_end",
+        "stream": false
+      }
+    ]
+  },
+  "e235.horn_air": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/horn_air",
+        "stream": false
+      }
+    ]
+  },
+  "e235.brake_release_long": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/brake_release_long",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.brake_apply": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/brake_apply",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.stop": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/stop",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.brake_rub": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/brake_rub",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.aux_idle": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/aux_idle",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.compressor_start": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/compressor_start",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.compressor_loop": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/compressor_loop",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.compressor_end": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/compressor_end",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.pantograph_up": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pantograph_up",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.pantograph_down": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pantograph_down",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "e235.rolling_low": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/rolling_low",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.rolling_city": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/rolling_city",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.motor_city": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/motor_city",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.rolling_fast": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/rolling_fast",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.motor_fast": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/motor_fast",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.wind": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/wind",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.nose": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/nose",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.bogie": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/bogie",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "e235.joint": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint",
+        "stream": false
+      }
+    ]
+  },
+  "e235.pass_rapid": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_rapid",
+        "stream": true
+      }
+    ]
+  },
+  "e235.pass_yamanote": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_yamanote",
+        "stream": true
+      }
+    ]
+  },
+  "e235.pass_0_fast": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_0_fast",
+        "stream": true
+      }
+    ]
+  },
+  "e235.departure": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/departure",
+        "stream": true
+      }
+    ]
+  },
+  "e235.arrival": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/arrival",
+        "stream": true
+      }
+    ]
+  },
+  "e235.drive_v3": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/drive_v3",
+        "stream": true
+      }
+    ]
+  },
+  "e235.drive_dry": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/drive_dry",
+        "stream": true
+      }
+    ]
+  },
+  "e235.pass_rapid_11": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_rapid_11",
+        "stream": true
+      }
+    ]
+  },
+  "e235.joint_balanced": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_balanced_1",
+        "attenuation_distance": 30
+      },
+      {
+        "name": "create_real_trains:e235/joint_balanced_2",
+        "attenuation_distance": 30
+      },
+      {
+        "name": "create_real_trains:e235/joint_balanced_3",
+        "attenuation_distance": 30
+      }
+    ]
+  },
+  "e235.joint_shibuya_1": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_shibuya_1",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_shibuya_2": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_shibuya_2",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_shibuya_3": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_shibuya_3",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_shinjuku_1": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_shinjuku_1",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_shinjuku_2": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_shinjuku_2",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_shinjuku_3": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_shinjuku_3",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_tokyo_1": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_tokyo_1",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_tokyo_2": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_tokyo_2",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.joint_tokyo_3": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/joint_tokyo_3",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "e235.pass_11_joint_hard": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_11_joint_hard",
+        "stream": true
+      }
+    ]
+  },
+  "e235.pass_11_joint_deep": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_11_joint_deep",
+        "stream": true
+      }
+    ]
+  },
+  "e235.pass_11_joint_ring": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_11_joint_ring",
+        "stream": true
+      }
+    ]
+  },
+  "e235.pass_11_joint_city": {
+    "sounds": [
+      {
+        "name": "create_real_trains:e235/pass_11_joint_city",
+        "stream": true
+      }
+    ]
+  }
+}

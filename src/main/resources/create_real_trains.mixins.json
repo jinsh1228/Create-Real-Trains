@@ -1,0 +1,33 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.createtraincontrol.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TrainTractionMixin",
+    "CatenaryInfrastructureMixin",
+    "WireSimulationStateAccessor",
+    "TrainDepartureMixin",
+    "TrainDisassemblyMixin",
+    "TrainDispatchScheduleMixin",
+    "DispatchDestinationInstructionMixin",
+    "DispatchSignalGroupMixin",
+    "TrainDoorMixin",
+    "CarriageControlMixin",
+    "LegacyScheduleInstructionMixin",
+    "LegacyEdgePointMixin",
+    "LegacyEdgeAttachMixin",
+    "EntityWideCollisionMixin"
+  ],
+  "client": [
+    "TrackCantMixin",
+    "MasconControlsHandlerMixin",
+    "MasconKeyboardMixin",
+    "CarriageSteamSoundMixin",
+    "CarriageRailSoundMixin",
+    "StationScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

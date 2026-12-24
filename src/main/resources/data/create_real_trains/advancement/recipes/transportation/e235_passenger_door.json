@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_iron_sheet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "create:iron_sheet" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "create_real_trains:e235_passenger_door" }
+    }
+  },
+  "requirements": [["has_iron_sheet", "has_the_recipe"]],
+  "rewards": { "recipes": ["create_real_trains:e235_passenger_door"] }
+}

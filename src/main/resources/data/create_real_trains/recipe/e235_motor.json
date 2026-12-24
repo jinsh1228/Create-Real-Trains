@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": [
+    "IDI",
+    "CSC",
+    "RVR"
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "D": {
+      "item": "create:display_board"
+    },
+    "C": {
+      "item": "create:railway_casing"
+    },
+    "S": {
+      "item": "create:lime_seat"
+    },
+    "R": {
+      "item": "minecraft:iron_block"
+    },
+    "V": {
+      "item": "create_real_trains:underfloor_sic_vvvf"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:e235_motor",
+    "count": 1
+  }
+}

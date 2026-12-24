@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["IGI", "PDP", "IRI"],
+  "key": {
+    "I": { "item": "create:iron_sheet" },
+    "G": { "item": "minecraft:glass_pane" },
+    "P": { "item": "minecraft:piston" },
+    "D": { "item": "minecraft:lime_dye" },
+    "R": { "item": "minecraft:redstone_torch" }
+  },
+  "result": { "id": "create_real_trains:e235_passenger_door", "count": 1 }
+}

@@ -1,6 +1,11 @@
 """Journey search command and platform labels."""
 
 TEXT = {
+    "create_real_trains.route.choose_from": ("Choose origin", "出発駅を選ぶ"),
+    "create_real_trains.route.choose_to": ("From %s · Choose destination", "%sからの到着駅を選ぶ"),
+    "create_real_trains.route.no_stations": ("No public stations yet.", "公開されている駅はまだありません。"),
+    "create_real_trains.route.update": ("Refresh", "再検索"),
+    "create_real_trains.route.return": ("Return journey", "逆方向を検索"),
     "create_real_trains.route.usage": (
         '/crtroute <from> <to> [transfer seconds, 0–3600, default 30]. Quote names containing spaces.',
         '/crtroute <出発駅> <到着駅> [乗換余裕秒数 0～3600、既定30]　空白を含む駅名は " " で囲んでください。',

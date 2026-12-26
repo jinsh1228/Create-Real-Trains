@@ -9,6 +9,9 @@ import com.simibubi.create.content.trains.schedule.condition.TimedWaitCondition;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import java.util.*;
+import java.util.regex.Pattern;
+import net.createmod.catnip.data.Glob;
+import net.createtraincontrol.train.TrainPerformance;
 import net.createtraincontrol.timetable.Timetable.*;
 import net.createtraincontrol.train.dispatch.DispatchPlans;
 import net.minecraft.resources.ResourceLocation;
@@ -37,7 +40,7 @@ final class RunningTimes {
         return Optional.of(times.shift(start));
     }
 
-    private static int dwell(ScheduleEntry entry) {
+    static int dwell(ScheduleEntry entry) {
         int minimum=Integer.MAX_VALUE;
         for (var group:entry.conditions) {
             int ticks=0;
@@ -48,27 +51,36 @@ final class RunningTimes {
         return minimum==Integer.MAX_VALUE?0:minimum;
     }
 
-    private static Station station(Train train,int entry,DestinationInstruction instruction) {
+    static String matchStation(String selector, Set<String> stations) {
+        if (!selector.contains("*")) return stations.contains(selector) ? selector : null;
+        var pattern=Pattern.compile(Glob.toRegexPattern(selector,""));
+        String found=null;
+        for (String name:stations) {
+            if (!pattern.matcher(name).matches()) continue;
+            if (found!=null) return ""; // ambiguous until Create selects a platform
+            found=name;
+        }
+        return found;
+    }
+
+    private static Station station(Train train,int entry,DestinationInstruction instruction,Set<String> stations) {
         UUID id=DispatchPlans.stopAt(train,entry);
         if (id!=null && train.graph!=null) {
             GlobalStation scheduled=train.graph.getPoint(EdgePointType.STATION,id);
             if (scheduled!=null) return Station.of(scheduled.name);
         }
-        String name=instruction.getFilter();
-        if (name.contains("*") && train.graph!=null) {
-            String prefix=name.substring(0,name.indexOf('*')), suffix=name.substring(name.lastIndexOf('*')+1);
-            String found=null;
-            for (GlobalStation s:train.graph.getPoints(EdgePointType.STATION)) {
-                if (!s.name.startsWith(prefix) || !s.name.endsWith(suffix)) continue;
-                if (found!=null) return Station.NONE; // ambiguous until Create has selected the platform
-                found=s.name;
+        if (instruction instanceof PrioritizedDestinationInstruction priority) {
+            for (String filter:priority.getFilters()) {
+                var found=matchStation(filter,stations);
+                if (found!=null) return Station.of(found);
             }
-            return Station.of(found);
         }
+        String name=instruction.getFilter();
+        if (name.contains("*")) return Station.of(matchStation(name,stations));
         return Station.of(name);
     }
 
-    private static List<Call> calls(Train train,ServiceBook book,ServiceBook.Assignment assignment) {
+    private static List<Call> calls(Train train,ServiceBook book,ServiceBook.Assignment assignment,Set<String> stations) {
         var schedule=train.runtime.schedule;
         if (schedule==null || schedule.entries.isEmpty()) return List.of();
         Line line=book.lines.getOrDefault(assignment.line(),Line.NONE);
@@ -87,7 +99,7 @@ final class RunningTimes {
                         hidden || DispatchPlans.technicalStop(train,last.entry),last.waitTicks));
                 }
             } else if (entry.instruction instanceof DestinationInstruction d) {
-                calls.add(new Call(i,d.getFilter(),station(train,i,d),line,category,
+                calls.add(new Call(i,d.getFilter(),station(train,i,d,stations),line,category,
                         hidden || DispatchPlans.technicalStop(train,i),dwell(entry)));
             }
         }
@@ -118,23 +130,50 @@ final class RunningTimes {
                 train.navigation.destination==null?-1:train.navigation.distanceToDestination);
     }
 
-    // Motion from rest with a cruise phase if the leg is long enough. A block is a metre,
-    // a tick is 50 ms. Until a run has been recorded, assume a suburban service profile.
+    // Metres, ticks and blocks/tick. Measured times always take priority. If CRT has
+    // assembled the train, integrate its existing acceleration curve over 32 speed bands.
+    // Stop in the band where the remaining distance is just enough for service braking.
     static int estimate(double distance,double speed) {
-        double acceleration=.85/400, brake=.95/400;
-        double peak=Math.min(Math.max(.1,speed),Math.sqrt(2*distance/(1/acceleration+1/brake)));
-        if (!(peak>0)) return 0;
-        double ramp=peak*(1/acceleration+1/brake);
-        return Math.max(1,(int)Math.ceil(ramp+Math.max(0,distance-peak*ramp/2)/peak));
+        return estimate(distance,speed,null);
     }
 
-    private static int duration(Train train,int entry,boolean current,BlockPos from,BlockPos to,double cruise){
+    static int estimate(double distance,double speed,TrainPerformance performance) {
+        if (!(distance>0)) return 0;
+        double brake=.95/400;
+        double limit=Math.max(.1,speed);
+        if (performance==null || performance.ratedWatts()<=0 || performance.nominalSpeed()<=0) {
+            double acceleration=.85/400;
+            double peak=Math.min(limit,Math.sqrt(2*distance/(1/acceleration+1/brake)));
+            double ramp=peak*(1/acceleration+1/brake);
+            return Math.max(1,(int)Math.ceil(ramp+Math.max(0,distance-peak*ramp/2)/peak));
+        }
+        limit=Math.min(limit,performance.nominalSpeed());
+        double v=0, elapsed=0, remaining=distance;
+        for (int step=1;step<=32;step++) {
+            double next=step*limit/32;
+            double a=performance.accelerationAt(performance.ratedWatts(),(v+next)*.5);
+            if (!(a>0)) break;
+            double duration=(next-v)/a;
+            double length=duration*(next+v)*.5;
+            if (length+next*next/(2*brake)>=remaining) {
+                double peak=Math.sqrt((2*remaining+v*v/a)/(1/a+1/brake));
+                return Math.max(1,(int)Math.ceil(elapsed+(peak-v)/a+peak/brake));
+            }
+            remaining-=length;
+            elapsed+=duration;
+            v=next;
+        }
+        if (v==0) return estimate(distance,speed);
+        return Math.max(1,(int)Math.ceil(elapsed+remaining/v+v/(2*brake)));
+    }
+
+    private static int duration(Train train,int entry,boolean current,BlockPos from,BlockPos to,double cruise,TrainPerformance performance){
         var runtime=train.runtime;
         int measured=runtime.predictionTicks!=null && entry<runtime.predictionTicks.size()?runtime.predictionTicks.get(entry):-1;
         if (measured>0) return measured;
         if (current && train.navigation.distanceStartedAt>0 && train.navigation.destination!=null)
-            return estimate(train.navigation.distanceStartedAt,cruise);
-        if (from!=null && to!=null && !from.equals(to)) return estimate(Math.sqrt(from.distSqr(to)),cruise);
+            return estimate(train.navigation.distanceStartedAt,cruise,performance);
+        if (from!=null && to!=null && !from.equals(to)) return estimate(Math.sqrt(from.distSqr(to)),cruise,performance);
         return 600; // Unknown destination or unloaded graph. First measured trip supersedes this.
 
     }
@@ -155,7 +194,7 @@ final class RunningTimes {
         var schedule=rt.schedule;
         var assignment=book.assignment(train.id);
         var plan=book.plans.get(train.id);
-        var calls=calls(train,book,assignment);
+        var calls=calls(train,book,assignment,locations.keySet());
         int n=calls.size(), cursor=0;
         while(cursor<n && calls.get(cursor).entry<rt.currentEntry) cursor++;
         boolean cyclic=schedule!=null && schedule.cyclic;
@@ -213,12 +252,14 @@ final class RunningTimes {
             if (!c.hidden && !c.station.hidden()) {terminal=c.station;break;}
         }
         double cruise=train.carriages.isEmpty()?1.0:TrainTraction.speed(train,1f);
-        if (cruise<=0) cruise=1.0;
+        var traction=train.carriages.isEmpty()?null:TrainTraction.state(train);
+        var performance=traction==null || !traction.managed || traction.assembly==null?null:traction.assembly.performance();
+        if (cruise<=0) cruise=performance==null?1.0:performance.nominalSpeed();
         for(int j=0;j<n;j++) {
             int i=(cursor+j)%n;
             var call=calls.get(i);
             String from=i==0 && !cyclic ? current.name() : calls.get((i+n-1)%n).station.name();
-            int duration=duration(train,call.entry,j==0,locations.get(from),locations.get(call.station.name()),cruise);
+            int duration=duration(train,call.entry,j==0,locations.get(from),locations.get(call.station.name()),cruise,performance);
             Station station=call.station;
             if(j==0) {
                 if(docked) station=current;

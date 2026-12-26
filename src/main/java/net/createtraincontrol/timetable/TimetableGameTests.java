@@ -50,6 +50,8 @@ public final class TimetableGameTests {
             Timetable.refresh(server);
             h.assertTrue(Timetable.timed(id) && Timetable.line(line).orElseThrow().trainIds().contains(id),
                 "Explicit assignment missing");
+            h.assertTrue(!Timetable.knownStations().contains(a),
+                "Platform metadata without a physical station must not create a route suggestion");
             h.assertTrue(Timetable.visits(a).size()==2 && Timetable.visits(a).getFirst().stop().entryIndex()==0,
                 "Two calls at one station must remain separate");
             var stored=Timetable.book.save(new CompoundTag(),server.registryAccess());

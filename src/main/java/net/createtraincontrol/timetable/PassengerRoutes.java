@@ -2,14 +2,16 @@ package net.createtraincontrol.timetable;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.simibubi.create.Create;
+import com.simibubi.create.content.trains.graph.EdgePointType;
+import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.IntPredicate;
-import java.util.function.ToLongFunction;
+import java.util.function.Function;
 import net.createtraincontrol.timetable.Timetable.*;
 import net.createtraincontrol.train.dispatch.DispatchPlans;
 import net.createtraincontrol.train.dispatch.LineDispatch;
@@ -18,6 +20,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
@@ -98,9 +101,40 @@ public final class PassengerRoutes {
             || candidate.leg.to.arrival == old.leg.to.arrival && candidate.rides < old.rides;
     }
 
-    /** Only publicly served stops make endpoints. A non-passenger section also breaks a through ride. */
+    /** Per graph and per search snapshot. Only ambiguous selectors require scanning platform names. */
+    static final class Platforms {
+        private final Set<String> names;
+        private final Map<String, Boolean> wildcards = new HashMap<>();
+
+        Platforms(Set<String> names) {
+            this.names = names;
+        }
+
+        private boolean matches(String filter) {
+            if (!filter.contains("*")) return names.contains(filter);
+            return wildcards.computeIfAbsent(filter, key -> RunningTimes.matchStation(key, names) != null);
+        }
+
+        // NONE means a reachable stop with no confirmed platform. Null means the train cannot proceed.
+        Station resolve(Stop stop, List<String> alternatives) {
+            var station = stop.station();
+            if (station.isKnown() && names.contains(station.name())) return station;
+            if (matches(stop.stationFilter()) || alternatives.stream().anyMatch(this::matches)) return Station.NONE;
+            return null;
+        }
+    }
+
+    record ServiceCall(Station station, boolean passenger, boolean arrivalOnly, int minimumDwell) {
+        boolean carriesOnward() { return passenger && !arrivalOnly; }
+    }
+    @FunctionalInterface
+    interface Departure {
+        long at(Stop stop, long arrival, long earliest);
+    }
+
+    /** Even a non-public stop consumes running time and can terminate a through ride. */
     static void append(List<Segment> out, TrainView train, Journey journey, UUID graph,
-                       IntPredicate passenger, IntPredicate arrivalOnly, ToLongFunction<Stop> departure) {
+                       Function<Stop, ServiceCall> service, Departure departure) {
         if (!train.isOperating()) return;
         var stops = journey.stops();
         int first = 0;
@@ -115,38 +149,43 @@ public final class PassengerRoutes {
         for (int i = 0; i < stops.size(); i++) {
             var stop = stops.get((first + i) % stops.size());
             if (stop.state() == State.PASSED) continue;
-            boolean carries = passenger.test(stop.entryIndex());
-            if (stop.station().hidden() || !stop.station().isKnown()) {
-                if (!carries) last = null;
-                continue;
-            }
+            var visit = service.apply(stop);
+            if (visit == null || visit.station() == null) break;
             long arrival = stop.realtime().arrival();
-            long leave = departure.applyAsLong(stop);
-            if (arrival < 0) {
-                last = null;
-                continue;
-            }
-            // A dispatch hold shifts all subsequent calls until a scheduled dwell absorbs the delay.
+            if (arrival < 0) break;
+            // Extra timetable slack may absorb a hold. Minimum dwell always starts at the shifted arrival.
             arrival += shift;
             long scheduled = stop.realtime().departure();
+            long earliest = scheduled < 0 ? scheduled : Math.max(scheduled, arrival + visit.minimumDwell());
+            long leave = departure.at(stop, arrival, earliest);
             if (leave >= 0) leave = Math.max(arrival, leave);
             shift = leave < 0 || scheduled < 0 ? 0 : Math.max(0, leave - scheduled);
-            var call = new Call(stop.station(), arrival, leave, stop.line().name(), stop.category().name());
+            if (visit.station().hidden() || !visit.station().isKnown()) {
+                if (!visit.carriesOnward() || leave < 0) last = null;
+                continue;
+            }
+            var call = new Call(visit.station(), arrival, leave, stop.line().name(), stop.category().name());
             if (last != null && last.departure < arrival) {
                 out.add(new Segment(train.trainId(), graph, train.trainName(), last, call));
             }
-            last = carries && !arrivalOnly.test(stop.entryIndex()) && leave >= 0 ? call : null;
+            last = visit.carriesOnward() && leave >= 0 ? call : null;
         }
     }
 
     private static List<Segment> connections(long tick) {
         if (tick == cachedTick) return cached;
         var all = new ArrayList<Segment>();
+        var byGraph = new HashMap<UUID, Platforms>();
         for (var service : Timetable.trains()) {
             if (!service.isOperating() || Timetable.hiddenTrain(service.trainName())) continue;
             var journey = Timetable.journey(service.trainId()).orElse(null);
             var train = Create.RAILWAYS.trains.get(service.trainId());
             if (journey == null || train == null || train.graph == null || train.runtime.getSchedule() == null) continue;
+            var platforms = byGraph.computeIfAbsent(train.graph.id, id -> {
+                var names = new HashSet<String>();
+                for (var station : train.graph.getPoints(EdgePointType.STATION)) names.add(station.name);
+                return new Platforms(names);
+            });
             // A technical stop and an out-of-service section can both be hidden from the board.
             // Stay on board past the former only. IncludePreviousStation attaches to the shared boundary.
             var entries = train.runtime.getSchedule().entries;
@@ -158,15 +197,20 @@ public final class PassengerRoutes {
                 if (instruction instanceof TravelSectionInstruction section) {
                     usable = section.usable();
                     if (previous >= 0 && section.includePreviousStation()) empty.set(previous, !usable);
-                } else if (instruction instanceof com.simibubi.create.content.trains.schedule.destination.DestinationInstruction) {
+                } else if (instruction instanceof DestinationInstruction) {
                     previous = i;
                     if (!usable) empty.set(i);
                 }
             }
-            append(all, service, journey, train.graph.id,
-                i -> !empty.get(i) && RailServices.passenger(service.trainId(), i),
-                i -> DispatchPlans.arrivalOnly(train, i),
-                s -> LineDispatch.boardDeparture(train, s.entryIndex(), s.realtime().arrival(), s.realtime().departure(), true, tick));
+            append(all, service, journey, train.graph.id, stop -> {
+                int i = stop.entryIndex();
+                if (i < 0 || i >= entries.size() || !(entries.get(i).instruction instanceof DestinationInstruction)) return null;
+                var entry = entries.get(i);
+                var station = platforms.resolve(stop, entry.instruction instanceof PrioritizedDestinationInstruction priority
+                    ? priority.getFilters() : List.of());
+                boolean passenger = !empty.get(i) && RailServices.passenger(service.trainId(), i);
+                return new ServiceCall(station, passenger, DispatchPlans.arrivalOnly(train, i), RunningTimes.dwell(entry));
+            }, (s, arrival, earliest) -> LineDispatch.boardDeparture(train, s.entryIndex(), arrival, earliest, true, tick));
         }
         all.sort(ORDER);
         cached = List.copyOf(all);
@@ -182,8 +226,15 @@ public final class PassengerRoutes {
         names = List.of();
         // Brigadier's unquoted "string" parser rejects Japanese. Tokenise a greedy argument
         // so /crtroute 新宿 品川 and /crtroute "West Yard" Midtown both work.
+        event.getDispatcher().register(Commands.literal("crtstations")
+            .executes(ctx -> menu(ctx.getSource(), 1, ""))
+            .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                .executes(ctx -> menu(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "page"), ""))
+                .then(Commands.argument("from", StringArgumentType.string())
+                    .executes(ctx -> menu(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "page"),
+                        StringArgumentType.getString(ctx, "from"))))));
         event.getDispatcher().register(Commands.literal("crtroute")
-            .executes(ctx -> error(ctx.getSource(), "usage"))
+            .executes(ctx -> menu(ctx.getSource(), 1, ""))
             .then(Commands.argument("stations", StringArgumentType.greedyString())
                 .suggests((ctx, builder) -> suggest(builder))
                 .executes(ctx -> search(ctx.getSource(), StringArgumentType.getString(ctx, "stations")))));
@@ -256,9 +307,61 @@ public final class PassengerRoutes {
         return result.buildFuture();
     }
 
+    private static final int PAGE_SIZE = 8;
+
+    static String routeCommand(String from, String to, int seconds) {
+        return "/crtroute " + StringArgumentType.escapeIfRequired(from) + " "
+            + StringArgumentType.escapeIfRequired(to) + " " + seconds;
+    }
+
+    private static String pageCommand(int page, String from) {
+        return "/crtstations " + page + (from.isEmpty() ? "" : " " + StringArgumentType.escapeIfRequired(from));
+    }
+
+    private static Component button(Component label, String command) {
+        // Always encode the names themselves in the link. Reordering live platforms
+        // while a player reads the menu must never turn an old button into a different trip.
+        if (command.length() > 256 || command.codePoints().anyMatch(Character::isISOControl))
+            return label.copy().withStyle(ChatFormatting.GRAY);
+        return label.copy().withStyle(style -> style.withColor(ChatFormatting.AQUA).withUnderlined(true)
+            .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command)));
+    }
+
+    private static int menu(CommandSourceStack source, int page, String from) throws CommandSyntaxException {
+        source.getPlayerOrException();
+        var choices = stations();
+        if (choices.isEmpty()) return error(source, "no_stations");
+        if (!from.isEmpty() && Collections.binarySearch(choices, from, String.CASE_INSENSITIVE_ORDER) < 0)
+            return error(source, "unknown", from);
+        int pages = Math.ceilDiv(choices.size(), PAGE_SIZE);
+        page = Math.min(page, pages);
+        var heading = from.isEmpty() ? Component.translatable(KEY + "choose_from")
+            : Component.translatable(KEY + "choose_to", from);
+        source.sendSystemMessage(heading.withStyle(ChatFormatting.GOLD).append("  " + page + "/" + pages));
+        int first = (page - 1) * PAGE_SIZE;
+        var row = Component.empty();
+        for (int i = first; i < Math.min(first + PAGE_SIZE, choices.size()); i++) {
+            String name = choices.get(i);
+            var label = Component.literal("[" + name + "]");
+            row.append(from.equalsIgnoreCase(name) ? label.withStyle(ChatFormatting.GRAY)
+                : button(label, from.isEmpty() ? pageCommand(1, name) : routeCommand(from, name, DEFAULT_SECONDS)));
+            if ((i - first) % 2 == 1 || i + 1 == choices.size()) {
+                source.sendSystemMessage(row);
+                row = Component.empty();
+            } else row.append("  ");
+        }
+        var navigation = Component.empty();
+        if (page > 1) navigation.append(button(Component.literal("◀"), pageCommand(page - 1, from))).append("   ");
+        if (!from.isEmpty()) navigation.append(button(Component.translatable(KEY + "choose_from"), "/crtroute")).append("   ");
+        if (page < pages) navigation.append(button(Component.literal("▶"), pageCommand(page + 1, from)));
+        if (!navigation.getSiblings().isEmpty()) source.sendSystemMessage(navigation);
+        return 1;
+    }
+
     private static int search(CommandSourceStack source, String input) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         var tokens = words(input);
+        if (tokens.size() == 1) return menu(source, 1, tokens.getFirst());
         if (tokens.size() < 2) return error(source, "usage");
         int seconds = DEFAULT_SECONDS;
         if (tokens.size() == 3) {
@@ -291,6 +394,10 @@ public final class PassengerRoutes {
                 stopLabel(leg.from.station), service, Timetable.clock(leg.to.arrival), stopLabel(leg.to.station)));
         }
         if (plan.size() > 12) source.sendSystemMessage(Component.translatable(KEY + "more", plan.size() - 12));
+        source.sendSystemMessage(Component.empty()
+            .append(button(Component.translatable(KEY + "update"), routeCommand(origin, goal, seconds))).append("   ")
+            .append(button(Component.translatable(KEY + "return"), routeCommand(goal, origin, seconds))).append("   ")
+            .append(button(Component.translatable(KEY + "choose_from"), "/crtroute")));
         return plan.size();
     }
 

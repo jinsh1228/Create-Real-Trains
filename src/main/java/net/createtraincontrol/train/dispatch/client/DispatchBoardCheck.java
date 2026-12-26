@@ -29,7 +29,7 @@ public final class DispatchBoardCheck {
     private record Sample(String name, int width, int height, DispatchLayout.View view, DispatchPanel panel) {}
 
     private static List<Sample> samples;
-    private static int index, waited;
+    private static int index, waited, readyFrames;
 
     private DispatchBoardCheck() { }
 
@@ -100,12 +100,11 @@ public final class DispatchBoardCheck {
         String list = DispatchBoardRenderer.displayList(layout, true);
         var texture = DispatchBoardRenderer.texture("dispatch/check/" + sample.name(), list, sample.width(), sample.height(), 3);
         // Let the uploaded frame settle for a few ticks before reading it back.
-        if (texture == null || ++waited < 5) {
-            if (waited > 600) {
-                throw new IllegalStateException("No HTML frame for dispatch board " + sample.name());
-            }
-            return;
+        if (++waited > 600) {
+            throw new IllegalStateException("No HTML frame for dispatch board " + sample.name());
         }
+        readyFrames = texture == null ? 0 : readyFrames + 1;
+        if (readyFrames < 5) return;
         mc.getTextureManager().getTexture(texture).bind();
         int w = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
         int h = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
@@ -121,7 +120,7 @@ public final class DispatchBoardCheck {
             throw new IllegalStateException(exception);
         }
         index++;
-        waited = 0;
+        waited = readyFrames = 0;
     }
 
     /** Opens the dispatch Ponder scene at each shot's time and saves the window once the board has been drawn. */
@@ -171,11 +170,12 @@ public final class DispatchBoardCheck {
             stops.add(new Stop(names[column], names[column], gaps[i], i == 1 ? 35 : -1, i == stop));
         }
         var trains = new ArrayList<Train>();
+        // At 15:42, ETA +24 s and departure +18 s correspond to 16:11 and 16:04 on the world clock.
         trains.add(new Train("強羅", 1.3f, "running", "240, 72, 0", 68, "塔ノ沢", false, 24, 0, false, true, train == 0,
             new Protection(Protection.ATS_READY, 75, 45, 1, 96, false), 3, DispatchPanel.Run.NONE, "",
-            new DispatchPanel.Timing("08:12", "08:13", 0, true, false)));
+            new DispatchPanel.Timing("16:11", "16:35", 0, true, false)));
         trains.add(new Train("強羅", 4, "station", "520, 140, 0", 0, "宮ノ下", true, 18, 0, false, true, train == 1, Protection.NONE, 3, DispatchPanel.Run.NONE, "",
-            new DispatchPanel.Timing("08:08", "08:10", 0, false, true)));
+            new DispatchPanel.Timing("15:40", "16:04", 0, false, true)));
         trains.add(new Train("小田原", 16.6f, "signal", "880, 160, 0", 0, "小涌谷", false, 40, 75, false, true, train == 2,
             new Protection(Protection.ATS_READY, 40, Protection.LIFTED, 3, 12, true), 3));
         trains.add(new Train("小田原", 19, "waiting", "300, 96, 0", 0, "大平台", true, 47, 0, false, true, train == 3, Protection.NONE, 2));

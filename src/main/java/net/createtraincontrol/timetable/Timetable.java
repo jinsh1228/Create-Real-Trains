@@ -201,7 +201,7 @@ public final class Timetable {
         var trains=new LinkedHashMap<UUID,TrainView>();
         var members=new HashMap<UUID,List<UUID>>();
         var byStation=new HashMap<String,List<Visit>>();
-        var known=new TreeSet<>(aliases.keySet());
+        var known=new TreeSet<String>();
         // This table is also the cold-start distance hint. Never search the track graph
         // per train or per leg just to generate a display prediction.
         var locations=new HashMap<UUID,Map<String,BlockPos>>();
@@ -210,7 +210,7 @@ public final class Timetable {
             for (var station:graph.getPoints(EdgePointType.STATION)) {
                 known.add(station.name);
                 var pos=station.getBlockEntityPos();
-                if (pos!=null) points.putIfAbsent(station.name,pos);
+                points.putIfAbsent(station.name,pos);
             }
             locations.put(graph.id,points);
         }

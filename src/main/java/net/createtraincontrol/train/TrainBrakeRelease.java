@@ -1,6 +1,10 @@
 package net.createtraincontrol.train;
 
 import net.createtraincontrol.train.dispatch.DispatchPlans;
+import net.createrealtrain.E235DoorCycle;
+import net.createrealtrain.E235Formation;
+import net.createrealtrain.E235Interaction;
+import net.createrealtrain.Seibu2071;
 
 import java.util.UUID;
 import com.simibubi.create.content.trains.entity.Train;
@@ -30,6 +34,7 @@ public final class TrainBrakeRelease {
     /** Ticks this departure waits before the brake release: the door time, or none if the doors never opened. */
     private volatile int doors;
     private boolean released;
+    private volatile boolean waitingForLock;
     private long lastSound = -100;
     private int releases;
     private UUID standingAt;
@@ -103,14 +108,26 @@ public final class TrainBrakeRelease {
         return byKey > 0;
     }
 
+    /** The stock electric door drive locks later than a Create sliding door.
+     * Pneumatic stock retains its existing sequence. */
+    private static int closingTicks(Train train) {
+        return E235Formation.isStock(train) && !Seibu2071.is(train) ? E235DoorCycle.LOCK_TICKS : DOOR_CLOSE_TICKS;
+    }
+
     public static boolean beforeDeparture(Train train) {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        return beforeDeparture(train, server == null ? TrainTraction.currentTick() : server.overworld().getGameTime());
+    }
+
+    /** Door and platform deadlines are in level time, not the traction controller's clock. */
+    public static boolean beforeDeparture(Train train, long gameTime) {
         var state = TrainTraction.state(train);
         if (!TrainTraction.managed(train) || state == null || state.assembly == null || !state.assembly.valid()
             || train.runtime.getSchedule() == null || train.runtime.paused || train.derailed
             || train.navigation.destination == null || train.getCurrentStation() == null || Math.abs(train.speed) > 1e-4) {
             return false;
         }
-        return state.release.waitForRelease(train);
+        return state.release.waitForRelease(train, gameTime);
     }
 
     /** Countdown the dispatcher can budget before Create has started navigation. */
@@ -119,14 +136,14 @@ public final class TrainBrakeRelease {
         if (!TrainTraction.managed(train) || state == null || state.assembly == null || !state.assembly.valid()) {
             return 0;
         }
-        int full = DOOR_CLOSE_TICKS + DEPARTURE_TICKS;
+        int full = closingTicks(train) + DEPARTURE_TICKS;
         if (dwellTicks >= DOOR_OPEN_TICKS + full || TrainTraction.currentTick() - state.release.standing(train) >= DOOR_OPEN_TICKS) {
             return full;
         }
         return DEPARTURE_TICKS;
     }
 
-    private boolean waitForRelease(Train train) {
+    private boolean waitForRelease(Train train, long gameTime) {
         var state = TrainTraction.state(train);
         long now = TrainTraction.currentTick();
         if (state.potentialWatts <= 0 || train.carriageWaitingForChunks != -1 || train.carriages.stream().anyMatch(car -> car.stalled)) {
@@ -140,20 +157,25 @@ public final class TrainBrakeRelease {
             destination = to;
             started = now;
             released = false;
+            waitingForLock = false;
             // A stop too short for the doors to open leaves as it always has, without the door time.
             boolean opened = DispatchPlans.atTechnicalStop(train) ? byKey > 0 : now - standing(train) >= DOOR_OPEN_TICKS;
             // A departure forced from the operation panel leaves without its melody.
             int melody = net.createtraincontrol.train.dispatch.LineDispatch.forced(train) ? 0
                 : net.createtraincontrol.announce.TrainBroadcasts.departure(train);
             melodyUntil = opened ? now + melody : LONG_AGO;
-            doors = opened ? melody + DOOR_CLOSE_TICKS : 0;
+            doors = opened ? melody + closingTicks(train) : 0;
         }
         checked = now;
         if (!released && now - started >= doors) {
             released = true;
             sound(train, 1);
         }
-        if (now - started < doors + DEPARTURE_TICKS) {
+        // Platform gates can hold longer. The auxiliary system also queues one brake release
+        // when a late door locks. Never start a second countdown or report a departure early.
+        boolean sequenceDone = now - started >= doors + DEPARTURE_TICKS;
+        waitingForLock = sequenceDone && E235Formation.isStock(train) && E235Interaction.interlocked(train, gameTime);
+        if (!sequenceDone || waitingForLock) {
             state.demandUntil = now - 1;
             return true;
         }
@@ -180,7 +202,7 @@ public final class TrainBrakeRelease {
             : TrainTraction.currentTick() - state.release.standing(train) >= DOOR_OPEN_TICKS;
         int melody = net.createtraincontrol.train.dispatch.LineDispatch.forced(train) ? 0
             : net.createtraincontrol.announce.TrainBroadcasts.departureTicks(train);
-        return (opened ? melody + DOOR_CLOSE_TICKS : 0) + DEPARTURE_TICKS;
+        return (opened ? melody + closingTicks(train) : 0) + DEPARTURE_TICKS;
     }
 
     /** A departure forced from the operation panel: a melody that is playing ends now and the doors close. */
@@ -192,20 +214,20 @@ public final class TrainBrakeRelease {
         var release = state.release;
         long now = TrainTraction.currentTick();
         if (release.holding() && now < release.melodyUntil) {
-            release.doors = (int) Math.min(release.doors, now - release.started + DOOR_CLOSE_TICKS);
+            release.doors = (int) Math.min(release.doors, now - release.started + closingTicks(train));
         }
         release.melodyUntil = Math.min(release.melodyUntil, now);
     }
 
     public boolean holding() {
         long now = TrainTraction.currentTick();
-        return now - checked <= 1 && now - started < doors + DEPARTURE_TICKS;
+        return now - checked <= 1 && (waitingForLock || now - started < doors + DEPARTURE_TICKS);
     }
 
     public static void manual(Train train, int previous, int next) {
         var state = TrainTraction.state(train);
         if (state != null && (previous < 0 && next == 0 || previous == MasconNotch.EMERGENCY && next == -8)
-                && (next == 0 || !net.createrealtrain.E235Formation.isE235(train))) {
+                && (next == 0 || !E235Formation.isE235(train))) {
             state.release.sound(train, Math.min(8, -previous) / 8d);
         }
     }
@@ -217,7 +239,7 @@ public final class TrainBrakeRelease {
         }
         lastSound = now;
         releases++;
-        if (net.createrealtrain.E235Formation.isStock(train) && !net.createrealtrain.Seibu2071.is(train)) {
+        if (E235Formation.isStock(train) && !Seibu2071.is(train)) {
             net.createrealtrain.E235Auxiliary.vent(train, pressure);
             return;
         }

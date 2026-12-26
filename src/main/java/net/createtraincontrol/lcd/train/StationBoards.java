@@ -331,6 +331,7 @@ public final class StationBoards {
     }
 
     private static boolean passengerDeparture(Visit entry) {
+        if (!entry.train().cancelled() && entry.train().status() == Timetable.Status.IDLE) return false;
         var train = Create.RAILWAYS.trains.get(entry.train().trainId());
         int index = entry.stop().entryIndex();
         return !DispatchPlans.technicalStop(train, index) && !DispatchPlans.arrivalOnly(train, index)

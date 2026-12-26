@@ -17,7 +17,8 @@ public class TrainDepartureMixin {
 
     @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/entity/Train;leaveStation()V"), cancellable = true)
     private void crt$releaseBeforeDeparture(Level level, CallbackInfo callback) {
-        if (TrainBrakeRelease.beforeDeparture(train) || ScheduledDriving.beforeLeaving(train, level.getGameTime())) {
+        long now = level.getGameTime();
+        if (TrainBrakeRelease.beforeDeparture(train, now) || ScheduledDriving.beforeLeaving(train, now)) {
             callback.cancel();
         } else {
             TrainSeparationCondition.departed(train, level);

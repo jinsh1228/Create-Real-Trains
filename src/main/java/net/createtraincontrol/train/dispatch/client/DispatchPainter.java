@@ -785,12 +785,12 @@ final class DispatchPainter {
                     String delay = timing.delaySeconds() > 0 ? label("alert_delay", duration(timing.delaySeconds())) : label("booked_on_time");
                     if (timing.waiting()) delay = joined(label("booked_wait"), delay);
                     else if (timing.coasting()) delay = joined(label("booked_coast"), delay);
-                    var strip = new BoardBox(info.x(), info.y() + row * 4, info.w(), row * .95f);
-                    float split = strip.w() * .51f;
-                    text(times, WHITE, new BoardBox(strip.x(), strip.y(), split, strip.h()), BoardCanvas.Align.LEFT, .78f);
+                    // Each line gets the full column even on the 5×2 console.
+                    text(times, WHITE, new BoardBox(info.x(), info.y() + row * 3.96f, info.w(), row * .50f),
+                        BoardCanvas.Align.LEFT, .8f);
                     text(delay, timing.delaySeconds() > 0 ? ORANGE : timing.waiting() ? YELLOW : GREEN,
-                        new BoardBox(strip.x() + split + strip.w() * .02f, strip.y(), strip.w() * .47f, strip.h()),
-                        BoardCanvas.Align.RIGHT, .78f);
+                        new BoardBox(info.x(), info.y() + row * 4.48f, info.w(), row * .50f),
+                        BoardCanvas.Align.LEFT, .8f);
                 }
                 boolean usable = data.enabled() && train.controllable();
                 button(layout.primary, label(train.held() ? "train_resume" : "train_hold"), usable, train.held() ? 0 : 1);

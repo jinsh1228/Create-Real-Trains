@@ -60,7 +60,10 @@ public class RailwayNavigationGameTests {
 
     /** A straight 120-block track that ends this many blocks higher; the train faces up it. */
     private static TrackRig track(GameTestHelper h, double rise, BlockState... equipment) {
-        var rig = TrainTractionGameTests.rig(h, 1, equipment);
+        return placeRig(h, rise, TrainTractionGameTests.rig(h, 1, equipment));
+    }
+
+    private static TrackRig placeRig(GameTestHelper h, double rise, TrainTractionGameTests.Rig rig) {
         var graph = place(h, rig.train(), rise);
         var car = rig.train().carriages.getFirst();
         ((CarriageContraption)rig.entities().getFirst().getContraption()).blockConductors.replace(side -> true);
@@ -775,20 +778,33 @@ public class RailwayNavigationGameTests {
     /** The door behaviour of Create on a train door of the carriage, at a station block that opens every door. */
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void trainDoorsOpenAfterTheStopAndCloseBeforeTheDeparture(GameTestHelper h) {
-        exerciseDeparture(h, false);
+        exerciseDeparture(h, false, false);
     }
 
     @GameTest(template = "test_empty", batch = "crt_timed_departure", timeoutTicks = 240)
     public static void scheduledTrainWaitsWithDoorsOpenAndLeavesOnTime(GameTestHelper h) {
-        exerciseDeparture(h, true);
+        exerciseDeparture(h, true, false);
     }
 
-    private static void exerciseDeparture(GameTestHelper h, boolean timed) {
+    @GameTest(template = "test_empty", batch = "crt_timed_stock_departure", timeoutTicks = 240)
+    public static void electricStockWaitsForDoorLockAndExtendedPlatformInterlock(GameTestHelper h) {
+        exerciseDeparture(h, true, true);
+    }
+
+    private static void exerciseDeparture(GameTestHelper h, boolean timed, boolean electricStock) {
         final int open = net.createtraincontrol.train.TrainBrakeRelease.DOOR_OPEN_TICKS;
-        final int close = net.createtraincontrol.train.TrainBrakeRelease.DOOR_CLOSE_TICKS;
+        final int close = electricStock ? net.createrealtrain.E235DoorCycle.LOCK_TICKS
+            : net.createtraincontrol.train.TrainBrakeRelease.DOOR_CLOSE_TICKS;
         final int leave = close + net.createtraincontrol.train.TrainBrakeRelease.DEPARTURE_TICKS;
+        final int extraLock = electricStock ? 9 : 0;
         var motor = RailBlocks.MOTOR.get().defaultBlockState();
-        var fixture = track(h, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor);
+        var controller = CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState();
+        var fixture = electricStock ? placeRig(h, 0, TrainTractionGameTests.rigWithBogey(h, 1, () -> {
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.putString(com.simibubi.create.content.trains.bogey.AbstractBogeyBlockEntity.BOGEY_STYLE_KEY,
+                "create_real_trains:tr264");
+            return new com.simibubi.create.content.trains.entity.CarriageBogey(AllBlocks.SMALL_BOGEY.get(), false, tag);
+        }, controller, motor)) : track(h, controller, motor);
         var train = fixture.rig().train();
         BlockPos block = new BlockPos(1, 2, 1);
         h.setBlock(block, AllBlocks.TRACK_STATION.get());
@@ -848,6 +864,9 @@ public class RailwayNavigationGameTests {
                                 1, new Timetable.Times(leave + 220, leave + 300)));
                             Timetable.refresh(server);
                             due = start + leave + 20;
+                            h.assertTrue(net.createtraincontrol.train.TrainBrakeRelease.sequenceTicks(train) == leave
+                                && net.createtraincontrol.train.TrainBrakeRelease.dispatchDelay(train, 200) == leave,
+                                "Departure prediction and dispatcher budget both include the correct lock time");
                             var timing = ScheduledDriving.timing(train, start, false);
                             h.assertTrue(timing.waiting() && timing.departure().equals(Timetable.clock(due))
                                 && !ScheduledDriving.timing(train, start, true).waiting(),
@@ -864,9 +883,17 @@ public class RailwayNavigationGameTests {
                         train.navigation.destination = fixture.station();
                         train.navigation.distanceToDestination = 80;
                         leaving = now;
+                        if (electricStock) {
+                            net.createrealtrain.E235Interaction.holdDepartureUntil(train, h.getLevel().getGameTime() + close);
+                        }
                     }
                     TrainTraction.update(h.getLevel(), train);
                     if (leaving >= 0) {
+                        if (electricStock && now - leaving == leave - 1) {
+                            // The gate is obstructed after the brake release. The train must retain the
+                            // platform until that lock clears, without replaying the release or melody.
+                            net.createrealtrain.E235Interaction.holdDepartureUntil(train, due + extraLock);
+                        }
                         train.navigation.tick(h.getLevel());
                     }
                     // Create reads the motion of the block; on a carriage that is the speed of the train.
@@ -877,15 +904,15 @@ public class RailwayNavigationGameTests {
                     int releases = TrainTraction.state(train).release.releases();
                     if (leaving < 0) {
                         h.assertTrue(opened == now - arrived >= open, "The doors open " + open + " ticks after the stop, at " + (now - arrived));
-                    } else if (now - leaving < leave) {
+                    } else if (now - leaving < leave + extraLock) {
                         h.assertTrue(!opened, "The doors close when the departure begins");
                         h.assertTrue(train.speed == 0 && train.getCurrentStation() == origin, "The train stands while its doors close");
                         h.assertTrue(releases == (now - leaving < close ? 0 : 1), "The brake releases once the doors have closed");
-                    } else if (train.speed > 0 || now - leaving >= leave + 3) {
+                    } else if (train.speed > 0 || now - leaving >= leave + extraLock + 3) {
                         h.assertTrue(train.getCurrentStation() == null && train.speed > 0, "The train leaves once the brake has released");
                         h.assertTrue(!opened && releases == 1, "The train leaves with its doors shut, after one release");
                         if (timed) {
-                            long delay = h.getLevel().getGameTime() - due;
+                            long delay = h.getLevel().getGameTime() - due - extraLock;
                             h.assertTrue(delay >= 0 && delay <= 3, "Scheduled departure must not run early, delay " + delay);
                             Timetable.clearTimes(train.id);
                         }

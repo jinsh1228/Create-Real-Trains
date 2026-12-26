@@ -104,6 +104,7 @@ public final class TrainMascon {
     public static boolean authorized(Player player, CarriageContraptionEntity entity, BlockPos controls) {
         if (!player.isAlive() || player.isSpectator() || entity.isRemoved()
             || player.level() != entity.level() || entity.getCarriage() == null || entity.getContraption() == null
+            || net.createrealtrain.E5Coupling.linked(entity.getCarriage())
             || !TrainTraction.managed(entity.getCarriage().train)
             || !entity.getControllingPlayer().filter(player.getUUID()::equals).isPresent()
             || !entity.canInteractWithBlock(player, controls, 8)) {
@@ -331,8 +332,10 @@ public final class TrainMascon {
         double hold;
         if (driving) {
             push += direction * TrainTraction.drive(train, before);
-            // The drive table already carries the running resistance.
+            // The table subtracts running resistance down to zero acceleration.
             hold = TrainBraking.curveDrag(train, before);
+            if (state != null && state.assembly != null)
+                hold += state.assembly.performance().shinkansenDrag(state.mechanicalWatts, before);
         } else {
             hold = effort < 0 ? 0 : TrainBraking.running(train, before);
             if (effort < 0 && state != null && magnitude > 1e-4) {

@@ -64,7 +64,7 @@ public final class WireRenderer {
         double shortest=.88*.88;
         Vec3 hit=null;
         for (var span : near(centre)) {
-            if (span.flags()>=64) continue;
+            if (span.flags() == 64 || span.flags() == 128) continue;
             var a=span.a();
             var b=span.b();
             if (Math.min(a.x,b.x)>centre.x+1 || Math.max(a.x,b.x)<centre.x-1 ||
@@ -171,7 +171,7 @@ public final class WireRenderer {
         view=snapshot;
         strips.clear();
         for (var span:snapshot.lines()) {
-            if (span.flags()>=64) continue;
+            if (span.flags() == 64 || span.flags() == 128) continue;
             var a=span.a();
             var b=span.b();
             // Contact wire is piecewise linear. Neighbouring tiles include the strip width.
@@ -185,7 +185,7 @@ public final class WireRenderer {
         Map<Vec3,Vec3> poles=new LinkedHashMap<>();
         Set<Vec3> signs=new HashSet<>();
         for (var span:snapshot.lines()) {
-            if (span.flags()>=64) continue;
+            if (span.flags() == 64 || span.flags() == 128) continue;
             Vec3 dir=span.b().subtract(span.a()).multiply(1,0,1).normalize();
             if ((span.flags()&1)!=0) poles.put(span.a(),dir);
             if ((span.flags()&2)!=0) poles.put(span.b(),dir);
@@ -222,6 +222,23 @@ public final class WireRenderer {
                 continue;
             }
             Vec3 a=s.a(), b=s.b(), x=a.add(0,s.liftA()*.01,0), y=b.add(0,s.liftB()*.01,0);
+            if ((s.flags() & 192) == 192) {
+                // Heavy compound catenary. The contact wire stays on the sampled server curve.
+                Vec3 auxA = a.lerp(x, .38);
+                Vec3 auxB = b.lerp(y, .38);
+                rod(a, b, .044, CONTACT);
+                rod(auxA, auxB, .032, 0xff977154);
+                rod(x, y, .041, MESSENGER);
+                if ((s.flags() & 17) != 0 && hangers.add(a)) {
+                    hanger(a, auxA);
+                    rod(auxA, x, .024, 0xff474541);
+                }
+                if ((s.flags() & 34) != 0 && hangers.add(b)) {
+                    hanger(b, auxB);
+                    rod(auxB, y, .024, 0xff474541);
+                }
+                continue;
+            }
             rod(a,b,.037,CONTACT);
             rod(x,y,.033,MESSENGER);
             if ((s.flags()&16)!=0 && hangers.add(a)) hanger(a,x);

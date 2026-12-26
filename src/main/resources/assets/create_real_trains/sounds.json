@@ -1067,5 +1067,29 @@
         "attenuation_distance": 84
       }
     ]
+  },
+  "e5_open": {
+    "subtitle": "subtitle.create_real_trains.e5_open",
+    "sounds": [
+      "create_real_trains:e5/open"
+    ]
+  },
+  "e5_close": {
+    "subtitle": "subtitle.create_real_trains.e5_close",
+    "sounds": [
+      "create_real_trains:e5/close"
+    ]
+  },
+  "e5_release": {
+    "subtitle": "subtitle.create_real_trains.e5_release",
+    "sounds": [
+      "create_real_trains:e5/release"
+    ]
+  },
+  "e5_couple": {
+    "subtitle": "subtitle.create_real_trains.e5_couple",
+    "sounds": [
+      "create_real_trains:e5/couple"
+    ]
   }
 }

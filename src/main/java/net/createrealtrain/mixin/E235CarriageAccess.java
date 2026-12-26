@@ -7,5 +7,6 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(value=Carriage.class,remap=false)
 public interface E235CarriageAccess {
+    @Accessor("serialisedPassengers") java.util.Map<Integer, CompoundTag> createrealtrain$savedPassengers();
     @Accessor("serialisedEntity") CompoundTag createrealtrain$savedEntity();
 }

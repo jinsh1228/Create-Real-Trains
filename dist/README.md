@@ -1,12 +1,14 @@
-# Create: Real Trains 0.2.5
+# Create: Real Trains 0.2.6
 
-**[最新の配布JAR（0.2.5）をダウンロード](create-real-trains-0.2.5.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
-
-SHA-256 `e4b24300b8fe6913b36ee10d796634cce09e07cf792c52c1de5fd61b683029d6`
+**[最新の配布JAR（0.2.6）をダウンロード](create-real-trains-0.2.6.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
 
-0.2.5からは[CRT独自の架線と変電所](../docs/power.md)を使用します。以前の配線は自動変換されません。移行前にワールドのコピーを残してください。
+## 0.2.6で追加した車両と架線
+
+[E5系新幹線](../docs/e5.md)の10両編成と新幹線用コンパウンド架線キットを同梱しています。高架区間にも、線路の両端を指定して専用架線を敷けます。給電には[交流25 kV・50 Hzの変電所](../docs/power.md#e5系への給電)を使います。
+
+0.2.5の通常架線は在来線用として使えます。0.2.4以前の外部MODの配線はCRTの設備へ自動変換されません。移行前にワールドのコピーを残してください。
 
 ## 対応環境
 

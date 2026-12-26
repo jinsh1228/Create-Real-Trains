@@ -42,7 +42,8 @@ public final class SurvivalRecipeGameTests {
     private static final Set<String> CREATE_MATERIALS = Set.of(
         "andesite_alloy", "andesite_casing", "brass_casing", "brass_sheet", "cogwheel", "controls",
         "copper_nugget", "copper_sheet", "display_board", "electron_tube", "fluid_pipe", "fluid_tank",
-        "golden_sheet", "iron_sheet", "lime_seat", "mechanical_pump", "precision_mechanism", "railway_casing",
+        "golden_sheet", "iron_sheet", "lime_seat", "blue_seat", "brown_seat", "white_seat",
+        "mechanical_pump", "precision_mechanism", "railway_casing",
         "redstone_link", "shaft", "steam_engine", "track", "track_observer");
     private static final Set<String> VANILLA_MATERIALS = Set.of(
         "black_dye", "blue_dye", "brown_dye", "coal", "charcoal", "copper_ingot", "glass", "glass_pane",

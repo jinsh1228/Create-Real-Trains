@@ -61,7 +61,8 @@ public final class PassengerDoorAudio {
         Voice(CarriageContraptionEntity vehicle,int door,boolean open) {
             super(sound(vehicle,open),SoundSource.BLOCKS,SoundInstance.createUnseededRandom());
             car=new WeakReference<>(vehicle);
-            source=E235Layout.point(vehicle.getContraption(),door<4 ? -2.45 : 2.45,4.8,
+            double side = net.createrealtrain.E5.number(vehicle.getContraption()) != 0 ? 2.93 : 2.45;
+            source=E235Layout.point(vehicle.getContraption(),door<4 ? -side : side,4.8,
                 E235Layout.passengerDoorZ(vehicle.getContraption(),door));
             volume=.85f;
             tick();
@@ -78,6 +79,9 @@ public final class PassengerDoorAudio {
         }
     }
     private static net.minecraft.sounds.SoundEvent sound(CarriageContraptionEntity car,boolean open) {
+        if (net.createrealtrain.E5.number(car.getContraption()) != 0) {
+            return (open ? E235Sounds.E5_OPEN : E235Sounds.E5_CLOSE).get();
+        }
         if (Seibu2071.number(car.getContraption())!=0) return (open ? E235Sounds.SEIBU_OPEN : E235Sounds.SEIBU_CLOSE).get();
         return (open ? E235Sounds.CAR_OPEN : E235Sounds.CAR_CLOSE).get();
     }

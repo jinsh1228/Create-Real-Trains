@@ -74,7 +74,7 @@ record CabReading(int notch,int flags,int mr,int bc,int voltage,int amps,int pat
         for (int i=0;i<Math.min(train.carriages.size(),32);i++) {
             var unit=train.carriages.get(i);
             int count=train.carriages.size();
-            if (motorPosition(count-i,count,E235Formation.isE235Motor(unit))) motors|=1<<i;
+            if (net.createrealtrain.E5.motor(net.createrealtrain.E5.number(unit)) || motorPosition(count-i,count,E235Formation.isE235Motor(unit))) motors|=1<<i;
             int doors=CabDoors.state(unit,now);
             if (doors==CabDoors.OPEN) open|=1<<i;
             locking|=doors==CabDoors.LOCKING;

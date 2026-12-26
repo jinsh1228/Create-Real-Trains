@@ -14,6 +14,8 @@ public class RailwayPonderPlugin implements PonderPlugin {
 
     @Override
     public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
+        helper.forComponents(ids("e5_cab", "e5_motor", "e5_green", "e5_granclass", "shinkansen_catenary"))
+                .addStoryBoard("overhead_line", RailwayEquipmentScenes::e5);
         helper.forComponents(ids("electrified_track", "high_capacity_wire_spool", "catenary_mast"))
                 .addStoryBoard("overhead_line", RailwayEquipmentScenes::wiring);
         helper.forComponents(ids("railway_substation", "relay_substation", "feeder_wire", "pantograph", "traction_motor", "e235_motor"))
@@ -93,6 +95,10 @@ public class RailwayPonderPlugin implements PonderPlugin {
         helper.forComponents(ids("underfloor_diesel_engine", "underfloor_gto_vvvf", "underfloor_igbt_vvvf", "underfloor_sic_vvvf",
                         "underfloor_fuel_tank", "underfloor_motor"))
                 .addStoryBoard("underfloor_traction", TrainPonderScenes::traction);
+
+        helper.forComponents(ids("shinkansen_catenary"))
+                .addStoryBoard("overhead_line", RailwayEquipmentScenes::wiring)
+                .addStoryBoard("traction_substation", RailwayEquipmentScenes::feed);
 
         // Preserve the original tutorial indices used by the computer and rolling stock guides.
         helper.forComponents(ids("high_capacity_wire"))

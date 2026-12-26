@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "create_real_trains:e5_cab",
+    "create_real_trains:e5_motor",
+    "create_real_trains:e5_green",
+    "create_real_trains:e5_granclass"
+  ]
+}

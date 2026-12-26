@@ -15,7 +15,7 @@ final class GangwayRenderer {
     private static final RenderType STEEL = RenderType.entityCutoutNoCull(
             ResourceLocation.fromNamespaceAndPath("create_real_trains","textures/car/gangway_tread.png"));
 
-    static void draw(CarriageContraptionEntity car, float tick, PoseStack pose, MultiBufferSource buffers, int light) {
+    static void draw(CarriageContraptionEntity car, float tick, PoseStack pose, MultiBufferSource buffers, int light, Vec3 shift) {
         var carriage = car.getCarriage();
         if (carriage == null || carriage.train == null || carriage.train.carriages.size() < 2) return;
         var consist = carriage.train.carriages;
@@ -39,14 +39,53 @@ final class GangwayRenderer {
             double flip = right.dot(otherRight) >= 0 ? 1 : -1;
             double scale = E235Layout.heightScale(car.getContraption());
             double horizontal = E235Layout.horizontalScale(car.getContraption());
-            Vec3 otherSill = car.toLocalVector(mate.toGlobalVector(E235Layout.point(mate.getContraption(),0,2,mateEnd*17.50),tick),tick).subtract(origin);
-            if (otherSill.distanceToSqr(new Vec3(0,2*scale,end*17.50*horizontal)) > 25) continue;
+            double extra = net.createrealtrain.E5.number(carriage) != 0 ? 4.5 : 0;
+            Vec3 sill = E235Layout.point(mate.getContraption(),0,2,mateEnd*(17.50 + extra));
+            if (extra > 0) {
+                if (!E5Renderer.aligned(mate)) continue;
+                Vec3 offset = E5Renderer.displayOffset(mate, tick).subtract(shift);
+                if (offset.lengthSqr() > 1e-8) {
+                    Vec3 delta = mate.toLocalVector(mate.toGlobalVector(other, tick).add(offset), tick).subtract(other);
+                    other = other.add(delta);
+                    sill = sill.add(delta);
+                }
+            }
+            Vec3 otherSill = car.toLocalVector(mate.toGlobalVector(sill,tick),tick).subtract(origin);
+            if (otherSill.distanceToSqr(new Vec3(0,2*scale,end*(17.50 + extra)*horizontal)) > 25) continue;
             var out = buffers.getBuffer(STEEL);
             // Lap the tread over each fixed sill and under the concertina side folds, including
             // at their widest part. The two halves follow the same moving midpoint on curves.
-            halfBridge(car,mate,tick,origin,other,end,mateEnd,flip,.956*horizontal,2.044*scale,.092*scale,17.19*horizontal,pose.last(),out,light,true);
-            halfBridge(car,mate,tick,origin,other,end,mateEnd,flip,.157*horizontal,1.105*scale,.235*scale,17.62*horizontal,pose.last(),out,light,false);
+            halfBridge(car,mate,tick,origin,other,end,mateEnd,flip,.956*horizontal,2.044*scale,.092*scale,(17.19 + extra)*horizontal,pose.last(),out,light,true);
+            halfBridge(car,mate,tick,origin,other,end,mateEnd,flip,.157*horizontal,1.105*scale,.235*scale,(17.62 + extra)*horizontal,pose.last(),out,light,false);
             bellows(car,mate,tick,origin,other,end,mateEnd,flip,horizontal,scale,pose.last(),out,light);
+            if (extra > 0) {
+                fairing(car, mate, tick, origin, other, end, mateEnd, flip, horizontal, pose.last(), out, light);
+            }
+        }
+    }
+
+    private static final double[][] OUTLINE = {
+        {-2.45,.29}, {-2.91,1.48}, {-2.98,3.5}, {-2.9,5.55}, {-2.55,6.05}, {-2,6.31}, {0,6.47},
+        {2,6.31}, {2.55,6.05}, {2.9,5.55}, {2.98,3.5}, {2.91,1.48}, {2.45,.29}
+    };
+
+    private static void fairing(CarriageContraptionEntity car, CarriageContraptionEntity mate, float tick,
+            Vec3 origin, Vec3 other, int end, int mateEnd, double flip, double scale,
+            PoseStack.Pose pose, VertexConsumer out, int light) {
+        Vec3[] start = new Vec3[OUTLINE.length], middle = new Vec3[OUTLINE.length];
+        for (int i = 0; i < OUTLINE.length; i++) {
+            double x = OUTLINE[i][0] * scale, y = OUTLINE[i][1] * scale;
+            start[i] = new Vec3(x, y, end * 21.77 * scale);
+            Vec3 opposite = other.add(x * flip, y, mateEnd * 21.77 * scale);
+            Vec3 target = car.toLocalVector(mate.toGlobalVector(opposite, tick), tick).subtract(origin);
+            middle[i] = start[i].lerp(target, .5);
+        }
+        for (int i = 0; i < OUTLINE.length; i++) {
+            int j = (i + 1) % OUTLINE.length;
+            int tint = OUTLINE[i][1] > 3.4 && OUTLINE[j][1] > 3.4 ? 0xff11787c : 0xffb3bdc3;
+            Vec3 a = start[i].lerp(middle[i], .87), b = start[j].lerp(middle[j], .87);
+            quad(start[i], start[j], b, a, pose, out, light, tint);
+            quad(a, b, middle[j], middle[i], pose, out, light, 0xff26333c);
         }
     }
 
@@ -58,7 +97,7 @@ final class GangwayRenderer {
             double pleat = (fold & 1) == 0 ? 0 : .055;
             double half = (.89 + pleat) * horizontal;
             double base = (2.015 - pleat) * scale, top = (5.395 + pleat) * scale;
-            double reach = 17.35 * horizontal;
+            double reach = (net.createrealtrain.E5.number(car.getContraption()) != 0 ? 21.75 : 17.35) * horizontal;
             Vec3[] ring = {new Vec3(-half,base,end*reach), new Vec3(-half,top,end*reach),
                            new Vec3(half,top,end*reach), new Vec3(half,base,end*reach)};
             for (int corner=0;corner<ring.length;corner++) {

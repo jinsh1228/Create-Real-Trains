@@ -66,6 +66,11 @@ public final class TrackWiring {
         }
     }
 
+    public static boolean hasMast(ServerLevel level, BlockPos pos) {
+        var contact = RailPower.grid(level).wires.get(pos);
+        return contact != null && contact.support;
+    }
+
     public static boolean repair(ServerLevel level, BlockPos pos) {
         var grid = RailPower.grid(level);
         var contact = grid.wires.get(pos);
@@ -90,14 +95,18 @@ public final class TrackWiring {
     }
 
     public static int connect(ServerLevel level, BlockPos from, BlockPos to, Player player, int spacing) {
-        return edit(level, from, to, player, false, Math.clamp(spacing, CatenarySettings.MIN, CatenarySettings.MAX));
+        return edit(level, from, to, player, false, false, Math.clamp(spacing, CatenarySettings.MIN, CatenarySettings.MAX));
+    }
+
+    public static int connectShinkansen(ServerLevel level, BlockPos from, BlockPos to, Player player, int spacing) {
+        return edit(level, from, to, player, false, true, Math.clamp(spacing, CatenarySettings.MIN, CatenarySettings.MAX));
     }
 
     public static int disconnect(ServerLevel level, BlockPos from, BlockPos to, Player player) {
-        return edit(level, from, to, player, true, RailBlocks.SPACING.get());
+        return edit(level, from, to, player, true, false, RailBlocks.SPACING.get());
     }
 
-    private static int edit(ServerLevel level, BlockPos from, BlockPos to, Player player, boolean removing, int spacing) {
+    private static int edit(ServerLevel level, BlockPos from, BlockPos to, Player player, boolean removing, boolean shinkansen, int spacing) {
         if (from.distSqr(to) > MAX_LENGTH * MAX_LENGTH || !allowed(level, from, player) || !allowed(level, to, player)
             || !(level.getBlockState(from).getBlock() instanceof ITrackBlock track)
             || !(level.getBlockState(to).getBlock() instanceof ITrackBlock)) {
@@ -107,7 +116,7 @@ public final class TrackWiring {
             if (removing) {
                 return remove(level, from) ? 1 : 0;
             }
-            single(level, from, track, spacing);
+            single(level, from, track, spacing, shinkansen);
             return 1;
         }
         var starts = endpoints(level, from);
@@ -182,7 +191,7 @@ public final class TrackWiring {
             if (support) nextSupport += spacing;
             var nearest = protectedStops.ceiling(sample.distance - CLEARANCE);
             boolean clear = nearest != null && nearest <= sample.distance + CLEARANCE;
-            var contact = grid.put(entry.getKey(), sample.point.add(0, .125, 0), HEIGHT, clear, support);
+            var contact = grid.lay(entry.getKey(), sample.point.add(0, .125, 0), HEIGHT, clear, support, shinkansen);
             grid.join(previous, contact);
             previous = contact;
         }
@@ -195,12 +204,12 @@ public final class TrackWiring {
     }
 
     /** Isolated block placements may have no graph yet. Join only matching rail axes. */
-    private static void single(ServerLevel level, BlockPos pos, ITrackBlock track, int spacing) {
+    private static void single(ServerLevel level, BlockPos pos, ITrackBlock track, int spacing, boolean shinkansen) {
         var state = level.getBlockState(pos);
         var grid = RailPower.grid(level);
         double y = track.getElevationAtCenter(level, pos, state);
         var point = Vec3.atBottomCenterOf(pos).add(0, y + .125, 0);
-        var contact = grid.put(pos, point, HEIGHT, false, false);
+        var contact = grid.lay(pos, point, HEIGHT, false, false, shinkansen);
         for (Vec3 axis : track.getTrackAxes(level, pos, state)) {
             int coordinate = Math.abs(axis.x) >= Math.abs(axis.z) ? pos.getX() : pos.getZ();
             contact.support |= Math.floorMod(coordinate, spacing) == 0;

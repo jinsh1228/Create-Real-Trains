@@ -95,6 +95,7 @@ final class TrainVision {
 
     static void clear() {
         CabInstruments.clear();
+        E5Instruments.clear();
         var manager=Minecraft.getInstance().getTextureManager();
         CACHE.values().forEach(panel->manager.release(panel.id));
         CACHE.clear();
@@ -209,7 +210,7 @@ final class TrainVision {
     }
     // Lay out by visible ink, not by typographic advances. CJK and Roman fonts have
     // different ascenders, and Linux installations may supply ideographs and digits separately.
-    private static void lettering(Graphics2D g,String s,double x,double y,double width,double height,
+    static void lettering(Graphics2D g,String s,double x,double y,double width,double height,
                                   int rgb,int style,int align) {
         if (s==null || s.isBlank() || width<1 || height<1) return;
         var primary=new Font(FAMILY,style,64);

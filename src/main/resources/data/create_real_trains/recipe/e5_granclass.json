@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": [
+    "IDI",
+    "CSC",
+    "RVR"
+  ],
+  "key": {
+    "I": {
+      "item": "create:brass_sheet"
+    },
+    "D": {
+      "item": "create:controls"
+    },
+    "C": {
+      "item": "create:railway_casing"
+    },
+    "S": {
+      "item": "create:white_seat"
+    },
+    "R": {
+      "item": "minecraft:iron_block"
+    },
+    "V": {
+      "item": "create:precision_mechanism"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:e5_granclass",
+    "count": 1
+  }
+}

@@ -27,6 +27,6 @@ abstract class E235RollingMixin {
     @org.spongepowered.asm.mixin.Unique
     private float createrealtrain$exterior(float level) {
         var car = entity.getCarriage();
-        return car != null && E235Formation.isE235(car.train) ? level * SpatialAudio.stockGain(car.train.id) : level;
+        return car != null && (E235Formation.isE235(car.train) || net.createrealtrain.E5.is(car.train)) ? level * SpatialAudio.stockGain(car.train.id) : level;
     }
 }

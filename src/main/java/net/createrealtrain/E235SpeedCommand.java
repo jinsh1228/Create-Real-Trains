@@ -34,47 +34,56 @@ public final class E235SpeedCommand {
     private E235SpeedCommand() {}
 
     static void register(RegisterCommandsEvent event) {
+        registerStock(event, false);
+        registerStock(event, true);
+    }
+
+    private static void registerStock(RegisterCommandsEvent event, boolean e5) {
         var ads=Commands.literal("ad");
         ads.then(Commands.literal("video").then(Commands.argument("address", StringArgumentType.greedyString())
             .executes(ctx -> select(ctx.getSource(), false, net.createrealtrain.integration.MediaLink.VIDEO,
-                StringArgumentType.getString(ctx, "address").strip()))));
+                StringArgumentType.getString(ctx, "address").strip(), false))));
         String[] options={"auto","loop","spring","coast","night"};
         for (int i=0;i<options.length;i++) {
             final int selection=i;
             ads.then(Commands.literal(options[i]).executes(context -> select(context.getSource(),false,selection)));
         }
         var delay=Commands.argument("minutes",IntegerArgumentType.integer(1,1440));
-        information(delay,Kind.DELAY);
+        information(delay,Kind.DELAY,e5);
         var suspend=Commands.literal("suspend");
-        information(suspend,Kind.SUSPEND);
+        information(suspend,Kind.SUSPEND,e5);
         var resume=Commands.literal("resume");
-        information(resume,Kind.RESUME);
+        information(resume,Kind.RESUME,e5);
         var layout=Commands.literal("lcd")
             .then(Commands.literal("info")
                 .then(Commands.literal("delay").then(delay))
                 .then(suspend).then(resume)
-                .then(Commands.literal("clear").executes(ctx -> publish(ctx.getSource(),Kind.NORMAL,"",0))))
-            .then(Commands.literal("line").executes(ctx->select(ctx.getSource(),false,-3)))
+                .then(Commands.literal("clear").executes(ctx -> publish(ctx.getSource(),Kind.NORMAL,"",0,e5))))
+            .then(Commands.literal("line").executes(ctx->select(ctx.getSource(),false,-3,"",e5)))
             .then(net.createrealtrain.integration.StationTransfers.commands())
-            .then(Commands.literal("loop").executes(ctx->select(ctx.getSource(),false,-4))
+            .then(Commands.literal("loop").executes(ctx->select(ctx.getSource(),false,-4,"",e5))
                 .then(Commands.argument("route",StringArgumentType.greedyString())
-                    .executes(ctx->select(ctx.getSource(),false,-4,StringArgumentType.getString(ctx,"route")))));
+                    .executes(ctx->select(ctx.getSource(),false,-4,StringArgumentType.getString(ctx,"route"),e5))));
         var pantograph = Commands.literal("pantograph")
             .then(Commands.argument("car", IntegerArgumentType.integer(1))
                 .then(Commands.literal("up").executes(ctx -> pantograph(ctx.getSource(),
-                    IntegerArgumentType.getInteger(ctx, "car"), true)))
+                    IntegerArgumentType.getInteger(ctx, "car"), true, e5)))
                 .then(Commands.literal("down").executes(ctx -> pantograph(ctx.getSource(),
-                    IntegerArgumentType.getInteger(ctx, "car"), false))));
+                    IntegerArgumentType.getInteger(ctx, "car"), false, e5))));
+        if (e5) {
+            event.getDispatcher().register(Commands.literal("e5").then(pantograph).then(layout));
+            return;
+        }
         event.getDispatcher().register(Commands.literal("e235").then(ads).then(layout).then(pantograph)
             .then(Commands.literal("battery").executes(context -> select(context.getSource(),false,-2))).then(Commands.literal("speed")
             .then(Commands.literal("160").executes(context -> select(context.getSource(),true,-1)))
             .then(Commands.literal("normal").executes(context -> select(context.getSource(),false,-1)))));
     }
 
-    private static int pantograph(CommandSourceStack source, int number, boolean up) {
-        var train = nearby(source);
+    private static int pantograph(CommandSourceStack source, int number, boolean up, boolean e5) {
+        var train = nearby(source, e5);
         if (train == null) {
-            return fail(source, "speed_near");
+            return fail(source, e5 ? "e5_near" : "speed_near");
         }
         if (!mayEdit(source, train)) {
             return fail(source, "speed_owner");
@@ -93,17 +102,17 @@ public final class E235SpeedCommand {
         return 1;
     }
 
-    private static void information(ArgumentBuilder<CommandSourceStack,?> node, Kind kind) {
+    private static void information(ArgumentBuilder<CommandSourceStack,?> node, Kind kind, boolean e5) {
         node.executes(ctx -> publish(ctx.getSource(),kind,"",
-            kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0));
+            kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0, e5));
         node.then(Commands.argument("line",StringArgumentType.greedyString())
             .executes(ctx -> publish(ctx.getSource(),kind,StringArgumentType.getString(ctx,"line").strip(),
-                kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0)));
+                kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0, e5)));
     }
 
-    private static int publish(CommandSourceStack source, Kind kind, String line, int minutes) {
-        var train=nearby(source);
-        if (train==null) return fail(source,"speed_near");
+    private static int publish(CommandSourceStack source, Kind kind, String line, int minutes, boolean e5) {
+        var train=nearby(source, e5);
+        if (train==null) return fail(source, e5 ? "e5_near" : "speed_near");
         if (!mayEdit(source,train)) return fail(source,"speed_owner");
         if (line.length()>96 || line.chars().anyMatch(Character::isISOControl) ||
                 line.contains("|") && !line.matches("[^|]+[|][^|]+"))
@@ -118,27 +127,28 @@ public final class E235SpeedCommand {
         return player!=null && (player.isCreative() || player.hasPermissions(2) || player.getUUID().equals(train.owner));
     }
 
-    private static Train nearby(CommandSourceStack source) {
+    private static Train nearby(CommandSourceStack source, boolean e5) {
         var player = source.getPlayer();
         if (player == null) return null;
         var world = player.serverLevel();
         var car = player.getVehicle() instanceof CarriageContraptionEntity riding ? riding
             : world.getEntitiesOfClass(CarriageContraptionEntity.class,player.getBoundingBox().inflate(16),
-                c -> c.getCarriage() != null && E235Layout.isCar(c.getContraption())).stream()
+                c -> c.getCarriage() != null && E235Layout.isCar(c.getContraption())
+                    && E5.is(c.getCarriage().train) == e5 && Seibu2071.number(c.getContraption()) == 0).stream()
                 .min(Comparator.comparingDouble(c -> c.getBoundingBox().distanceToSqr(player.position()))).orElse(null);
         if (car == null || car.getCarriage() == null || !E235Layout.isCar(car.getContraption())
-                || Seibu2071.number(car.getContraption())!=0)
+                || Seibu2071.number(car.getContraption())!=0 || E5.is(car.getCarriage().train) != e5)
             return null;
         return car.getCarriage().train;
     }
 
     private static int select(CommandSourceStack source, boolean high, int selection) {
-        return select(source,high,selection,"");
+        return select(source,high,selection,"",false);
     }
 
-    private static int select(CommandSourceStack source, boolean high, int selection,String route) {
-        var train=nearby(source);
-        if (train==null) return fail(source,"speed_near");
+    private static int select(CommandSourceStack source, boolean high, int selection, String route, boolean e5) {
+        var train=nearby(source, e5);
+        if (train==null) return fail(source, e5 ? "e5_near" : "speed_near");
         if (selection==-2) {
             if (E235Variant.rapid(train)) source.sendSuccess(()->Component.translatable(
                 E235Variant.running(train)?"message.create_real_trains.eps_on":"message.create_real_trains.eps_off",

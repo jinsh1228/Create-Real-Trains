@@ -7,17 +7,30 @@ import java.nio.*;
 public final class E235Horn {
     public static final int RATE = 44100;
     public enum Mode {OFF, NORMAL, EMERGENCY}
-    private static final short[][][] SAMPLES=new short[2][3][];
-    static {
+    private static final short[][][] SAMPLES = load("horn.bin");
+    private static final class Shinkansen {
+        static final short[][][] SAMPLES = load("e5/horn.bin");
+    }
+    private final short[][][] bank;
+
+    public E235Horn() { this(false); }
+
+    public E235Horn(boolean e5) {
+        bank = e5 ? Shinkansen.SAMPLES : SAMPLES;
+    }
+
+    private static short[][][] load(String resource) {
+        short[][][] samples = new short[2][3][];
         try(var in=new DataInputStream(new BufferedInputStream(
-                java.util.Objects.requireNonNull(E235Horn.class.getResourceAsStream("horn.bin"))))) {
-            for(short[][] horn:SAMPLES)
+                java.util.Objects.requireNonNull(E235Horn.class.getResourceAsStream(resource))))) {
+            for(short[][] horn:samples)
                 for(int j=0;j<3;j++) {
                     short[] x=new short[in.readInt()];
                     for(int k=0;k<x.length;k++)x[k]=in.readShort();
                     horn[j]=x;
                 }
         } catch(IOException e) {throw new ExceptionInInitializerError(e);}
+        return samples;
     }
     private static final class Tone {
         final short[][] bank;
@@ -51,7 +64,7 @@ public final class E235Horn {
             if(live!=null)live.released=true;
         } else {
             old=live;
-            live=new Tone(SAMPLES[target==Mode.NORMAL?0:1],mode==Mode.NORMAL && target==Mode.EMERGENCY);
+            live=new Tone(bank[target==Mode.NORMAL?0:1],mode==Mode.NORMAL && target==Mode.EMERGENCY);
             cross=0;
         }
         mode=target;

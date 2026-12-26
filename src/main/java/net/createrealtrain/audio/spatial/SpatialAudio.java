@@ -64,7 +64,7 @@ public final class SpatialAudio {
         HornSignal.client = audio.horn::receive;
         NeoForge.EVENT_BUS.addListener(audio::update);
         // CTCS 0.1.40 voices every traction train from the trackside the same way; the E235 keeps these layers.
-        net.createtraincontrol.client.sound.ExteriorRunningSound.ownedElsewhere = E235Formation::isE235;
+        net.createtraincontrol.client.sound.ExteriorRunningSound.ownedElsewhere = train -> E235Formation.isE235(train) || net.createrealtrain.E5.is(train);
     }
 
     private void keys(RegisterKeyMappingsEvent e) {
@@ -243,6 +243,25 @@ public final class SpatialAudio {
         crossings.keySet().removeIf(id -> !CreateClient.RAILWAYS.trains.containsKey(id.train()));
         speeds.keySet().retainAll(CreateClient.RAILWAYS.trains.keySet());
         for(var train:CreateClient.RAILWAYS.trains.values()) {
+            if (net.createrealtrain.E5.is(train)) {
+                // The dedicated E5 stream provides rolling noise at all speeds, including coasting.
+                // Never feed the 320 km/h train to the urban train's 67 m/s observation filter.
+                Vec3 eye = mc.cameraEntity != null ? mc.cameraEntity.getEyePosition() : ear;
+                boolean aboard = riding(train, ControlsHandler.getContraption())
+                    || (mc.cameraEntity != null && riding(train, mc.cameraEntity.getVehicle()));
+                if (!aboard) {
+                    for (var unit : train.carriages) {
+                        var entity = unit.anyAvailableEntity();
+                        if (tracked(mc,entity) && entity.position().distanceToSqr(eye) < 40*40 && inCar(entity,eye)) {
+                            aboard = true;
+                            break;
+                        }
+                    }
+                }
+                if (aboard) INSIDE.add(train.id);
+                if (enabled) STOCK.put(train.id, 0f);
+                continue;
+            }
             if (!E235Formation.isE235(train)) continue;
             if (enabled) STOCK.put(train.id, 0f);
             if (train.derailed) continue;

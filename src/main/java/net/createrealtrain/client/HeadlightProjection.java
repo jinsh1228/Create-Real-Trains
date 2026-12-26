@@ -79,7 +79,7 @@ public final class HeadlightProjection {
 
     // Wall distances in an angular grid, measured down the train axis. A ray hitting
     // the track bed is not an obstruction for the neighbouring, shallower ray.
-    private void scan(Level level,Vec3 origin,Vec3 forward,Vec3 right) {
+    private void scan(Level level,Vec3 origin,Vec3 forward,Vec3 right,int distance) {
         long tick=level.getGameTime();
         if (lastOrigin!=null && (tick==lastScan || tick-lastScan<6 && tick>=lastScan
                 && lastOrigin.distanceToSqr(origin)<.09 && lastDirection.dot(forward)>.9998)) return;
@@ -89,10 +89,10 @@ public final class HeadlightProjection {
         var up=right.cross(forward);
         for (int y=0;y<9;y++) for (int x=0;x<17;x++) {
             Vec3 ray=forward.add(right.scale((x-8)/16d)).add(up.scale((y-7)/16d));
-            var hit=level.clip(new ClipContext(origin,origin.add(ray.scale(60)),
+            var hit=level.clip(new ClipContext(origin,origin.add(ray.scale(distance)),
                 ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,CollisionContext.empty()));
             limits[y*17+x]=hit.getType()==HitResult.Type.BLOCK && hit.getDirection().getAxis()!=Direction.Axis.Y
-                ? (float)hit.getLocation().subtract(origin).dot(forward) : 60;
+                ? (float)hit.getLocation().subtract(origin).dot(forward) : distance;
         }
     }
 
@@ -111,11 +111,15 @@ public final class HeadlightProjection {
                         || car.getContraption()==null || OnboardClient.cabLights(car)!=CabLights.HEAD
                         || OnboardClient.supply(car)==E235Auxiliary.Supply.DARK || Seibu2071.number(car.getContraption())!=0) continue;
                 var body=car.getContraption();
-                var origin=car.toGlobalVector(E235Layout.point(body,0,5.826,-17.35),partial);
+                boolean e5 = net.createrealtrain.E5.number(body) != 0;
+                var origin=car.toGlobalVector(e5 ? E235Layout.point(body,0,5.35,-11.89)
+                        : E235Layout.point(body,0,5.826,-17.35),partial);
+                if (e5) origin=origin.add(E5Renderer.displayOffset(car, partial));
+                int distance=e5 ? 112 : 60, width=e5 ? 17 : 13;
                 if (origin.distanceToSqr(eye)>128*128) continue;
                 var forward=car.applyRotation(new Vec3(0,0,-1),partial).normalize();
                 var right=car.applyRotation(new Vec3(1,0,0),partial).normalize();
-                var area=new AABB(origin,origin.add(forward.scale(60))).inflate(13);
+                var area=new AABB(origin,origin.add(forward.scale(distance))).inflate(width);
                 if (!event.getFrustum().isVisible(area)) continue;
                 int sky=mc.level.getBrightness(LightLayer.SKY,BlockPos.containing(origin));
                 float strength=.11f+.95f*Mth.clamp((15-sky+darkness)/9f,0,1);
@@ -130,14 +134,15 @@ public final class HeadlightProjection {
                     RenderSystem.blendFuncSeparate(GL11.GL_ONE,GL11.GL_ONE,GL11.GL_ZERO,GL11.GL_ONE);
                 }
                 var lamp=CABS.computeIfAbsent(car,k->new HeadlightProjection());
-                lamp.scan(mc.level,origin,forward,right);
+                lamp.scan(mc.level,origin,forward,right,distance);
+                shader.safeGetUniform("Beam").set((float)distance,(float)width,e5 ? 44f : 16f);
                 var relative=origin.subtract(eye);
                 shader.safeGetUniform("Lamp").set((float)relative.x,(float)relative.y,(float)relative.z,strength);
                 shader.safeGetUniform("Right").set((float)right.x,(float)right.y,(float)right.z,
-                    (float)(1.66*E235Layout.horizontalScale(body)));
+                    (float)((e5 ? .35 : 1.66)*E235Layout.horizontalScale(body)));
                 shader.safeGetUniform("Forward").set((float)forward.x,(float)forward.y,(float)forward.z);
                 shader.safeGetUniform("Limits").set(lamp.limits);
-                rectangle(clip,relative,forward,right);
+                rectangle(clip,relative,forward,right,distance,width);
             }
         } finally {
             if (clip!=null) {
@@ -151,13 +156,13 @@ public final class HeadlightProjection {
     }
 
     // Bound fragment work by the projected near and far ends of the beam.
-    private static void rectangle(Matrix4f clip,Vec3 origin,Vec3 forward,Vec3 right) {
+    private static void rectangle(Matrix4f clip,Vec3 origin,Vec3 forward,Vec3 right,int distance,int width) {
         float l=1,b=1,r=-1,t=-1;
         var up=right.cross(forward);
         var c=new Vector4f();
         for (int i=0;i<8;i++) {
             boolean far=i>=4;
-            Vec3 p=origin.add(forward.scale(far?60:0)).add(right.scale(((i&1)==0?1:-1)*(far?13:3)))
+            Vec3 p=origin.add(forward.scale(far?distance:0)).add(right.scale(((i&1)==0?1:-1)*(far?width:3)))
                 .add(up.scale((i&2)==0?3:far?-12:-7));
             clip.transform(c.set((float)p.x,(float)p.y,(float)p.z,1));
             if (c.w<=.001f) { l=b=-1; r=t=1; break; }

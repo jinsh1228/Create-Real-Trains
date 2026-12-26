@@ -20,7 +20,7 @@ public final class E235Recovery {
         var train = car.getCarriage().train;
         if (recipient == null) return stationPack(train,drop);
         if (!(car.level() instanceof ServerLevel world) || !removable(train) || car.isVehicle()
-            || car.getCarriage().presentInMultipleDimensions() || car.getCarriage() != train.carriages.getLast()
+            || E5Coupling.linked(car.getCarriage()) || car.getCarriage().presentInMultipleDimensions() || car.getCarriage() != train.carriages.getLast()
             || !recipient.mayBuild() || (!recipient.isCreative() && !recipient.getUUID().equals(train.owner))) return false;
         var stock = stock(car);
         if (train.carriages.size()>1) {
@@ -54,10 +54,10 @@ public final class E235Recovery {
     private static boolean removable(Train train) {
         return E235Formation.isStock(train) && Math.abs(train.speed)<.001 && Create.RAILWAYS.trains.get(train.id)==train;
     }
-    private static ItemStack stock(CarriageContraptionEntity car) {
+    static ItemStack stock(CarriageContraptionEntity car) {
         var c = car.getContraption();
         boolean coach=E235Layout.isCoach(c);
-        ItemStack item = new ItemStack(Seibu2071.number(c)!=0
+        ItemStack item = new ItemStack(E5.number(c) != 0 ? E5.item(E5.number(c)) : Seibu2071.number(c)!=0
             ? (coach ? E235Stock.SEIBU_MOTOR.get() : E235Stock.SEIBU_CAB.get())
             : (E235Layout.isTrailer(c) ? E235Stock.TRAILER.get() : coach ? E235Stock.MOTOR.get() : E235Stock.CAR.get()));
         var info = E235Layout.bodyInfo(c);

@@ -1,0 +1,28 @@
+Create: Real Trains — E5 vehicle sound credits
+
+The following non-musical field recording excerpts have been adapted under
+Creative Commons Attribution 3.0 Unported (CC BY 3.0).
+https://creativecommons.org/licenses/by/3.0/
+
+1. "Shinkansen E2, E3, E4, E5, E6 and H5"
+   仙台撮り鉄 / Tohoku Railway Movies
+   https://www.youtube.com/watch?v=Yfx3D32IUzI
+   https://commons.wikimedia.org/wiki/File:Shinkansen_E2,_E3,_E4,_E5,_E6_and_H5.webm
+   E5 pass-by excerpts at 153.32–155.44 and 217.12–219.08 seconds.
+   Mono downmix, equalization, 24 kHz conversion, loop crossfade, gain and
+   playback-rate changes. Adaptations in net/createrealtrain/audio/e5/*.pcm.
+
+2. "女性車掌誘導 連結作業 東北新幹線 上り はやぶさ16号（10両編成） E5系 U14編成 秋田新幹線 こまち16号（7両編成） E6系 Z4編成 盛岡 JR東日本 2019.8.5 00681"
+   鉄撮ゲリラ映団 鉄道チャンネル
+   https://www.youtube.com/watch?v=1H25R1MLQ1M
+   https://commons.wikimedia.org/wiki/File:女性車掌誘導_連結作業_東北新幹線_上り_はやぶさ16号（10両編成）_E5系_U14編成_秋田新幹線_こまち16号（7両編成）_E6系_Z4編成_盛岡_JR東日本_2019.8.5_00681.webm
+   E5/E6 coupling near Morioka platform. Non-musical excerpts at 152.69–153.65,
+   170.66–171.28, 197.50–198.72, 198.30–200.38 and 218.26–219.61 seconds.
+   Mono downmix, spectral noise subtraction, bandpass filtering, reshaping,
+   layering, partial reversal for opening, loop crossfade, and gain changes.
+   Adaptations in net/createrealtrain/audio/e5/horn.bin and
+   assets/create_real_trains/sounds/e5/{open,close,release,couple}.ogg.
+
+Adaptations of these recordings are offered under CC BY 3.0. No endorsement
+by the original authors or any railway operator is implied.
+Source footage and complete recordings are not included.

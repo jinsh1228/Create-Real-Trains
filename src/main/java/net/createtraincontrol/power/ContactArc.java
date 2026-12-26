@@ -98,6 +98,12 @@ final class ContactArc {
         return intensity>.56 ? 1 : 0;
     }
 
+    static boolean continuousContact(double speed, double distanceSquared) {
+        // At 320 km/h the shoe advances 4.44 blocks per tick, rounded to neighbouring wire samples.
+        double limit = Math.clamp(Math.abs(speed) + 1.5, 4, 6);
+        return distanceSquared < limit * limit;
+    }
+
     static void sample(Train train,RailPower.Pickup pick,double kw) {
         if (pick==null || pick.voltage()<=0 || train.derailed
                 || MonorailPower.isMonorail(train.carriages.get(pick.car()).getLeadingPoint().edge)) {
@@ -125,7 +131,7 @@ final class ContactArc {
             boolean swept=node.swept!=Long.MIN_VALUE && now-node.swept < 20*90;
             node.swept=now;
             if (now>=last.next && amps>=28) {
-                boolean transition=same && last.amps>=28 && last.node.point.distanceToSqr(node.point)<16 &&
+                boolean transition=same && last.amps>=28 && continuousContact(speed, last.node.point.distanceToSqr(node.point)) &&
                     (node.boundary || last.node.feed!=node.feed || Math.abs(last.node.height-node.height)>.15);
                 Weather weather=weather(level,BlockPos.containing(node.wire),swept);
                 if (level.random.nextDouble()<chance(speed,amps,weather,transition)) {
@@ -153,7 +159,7 @@ final class ContactArc {
         var front=car.leadingBogey().getAnchorPosition();
         var rear=car.trailingBogey().getAnchorPosition();
         if (front==null || rear==null) return Vec3.ZERO;
-        return front.subtract(rear).normalize().scale(Math.clamp(train.speed,-3,3));
+        return front.subtract(rear).normalize().scale(Math.clamp(train.speed, -5, 5));
     }
 
     static void emit(ServerLevel level,Vec3 point,Vec3 motion,int kind,float power) {

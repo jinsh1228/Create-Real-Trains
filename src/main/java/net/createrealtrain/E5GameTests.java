@@ -1,0 +1,564 @@
+package net.createrealtrain;
+
+import com.mojang.authlib.GameProfile;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.Create;
+import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
+import com.simibubi.create.content.trains.entity.Train;
+import com.simibubi.create.content.trains.entity.TravellingPoint;
+import com.simibubi.create.content.trains.graph.EdgePointType;
+import com.simibubi.create.content.trains.schedule.Schedule;
+import com.simibubi.create.content.trains.schedule.ScheduleEntry;
+import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
+import com.simibubi.create.content.trains.station.GlobalStation;
+import com.simibubi.create.content.trains.station.StationBlockEntity;
+import com.simibubi.create.content.decoration.slidingDoor.DoorControl;
+import net.createmod.catnip.data.Couple;
+import com.simibubi.create.content.trains.track.TrackBlock;
+import com.simibubi.create.content.trains.track.TrackShape;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.createtraincontrol.power.RailBlocks;
+import net.createtraincontrol.power.RailPower;
+import net.createtraincontrol.power.TrackWiring;
+import net.createtraincontrol.train.MasconInputPacket;
+import net.createtraincontrol.train.TrainAssembly;
+import net.createtraincontrol.train.TrainBraking;
+import net.createtraincontrol.train.TrainMascon;
+import net.createtraincontrol.train.TrainPerformance;
+import net.createtraincontrol.train.TrainTraction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.slf4j.LoggerFactory;
+
+@GameTestHolder("create_real_trains")
+@PrefixGameTestTemplate(false)
+public final class E5GameTests {
+    private static final int MASS = 453_500;
+    private static final int WATTS = 9_600_000;
+
+    @GameTest(template = "test_empty")
+    public static void e5TractionCurveSurvivesReload(GameTestHelper h) {
+        var curve = TrainPerformance.assemble(MASS, WATTS, 10);
+        var saved = curve.save();
+        var restored = TrainPerformance.load(saved);
+        h.assertTrue(saved.getInt("ShinkansenCars") == 10 && restored.save().equals(saved),
+                "Restore the same E5 resistance parameters and speed tables");
+        h.assertTrue(Math.abs(restored.nominalSpeed() * 72 - 320) < .001
+                && Math.abs(restored.accelerationAt(WATTS, 0) * 1440 - 1.7) < .001,
+                "The ten-car set starts at 1.7 km/h/s and is limited to 320 km/h");
+        double at300 = 300 / 72d;
+        double demand = 9.80665 * ((1.6 + .035 * 300) * 453.5 + (.0197 + .00241 * 10) * 300 * 300) * 300 / 3.6;
+        h.assertTrue(Math.abs(restored.requestedWatts(WATTS, at300, at300) - demand) < .1
+                && restored.accelerationAt(demand * .99, at300) == 0
+                && restored.accelerationAt(WATTS, at300) > 0, "Level track holding power at 300 km/h");
+        double weak = restored.shinkansenDrag(WATTS / 5, at300);
+        h.assertTrue(weak * 1440 > .5 && weak * 1440 < .6
+                && restored.shinkansenDrag(WATTS / 5, -at300) == weak
+                && restored.shinkansenDrag(0, at300) > weak && restored.shinkansenDrag(WATTS, at300) == 0
+                && restored.shinkansenDrag(0, 0) == 0, "E5 loses speed below holding power in either direction");
+        var opening = new E235DoorCycle.Stroke(true, 0, 0);
+        h.assertTrue(opening.lit(41, false, true) && !opening.lit(51, false, true)
+                && opening.lit(51, false) && opening.position(0, 46, false, true) == 1,
+                "The interior E5 lamp stops pulsing at full opening, independently of E235 timing");
+        // Simulation only. Time and distance are integrated from the saved tables at 20 Hz.
+        int ticks = 0;
+        double speed = 0, distance = 0;
+        for (int milestone : new int[]{100, 200, 300, 320}) {
+            while (speed * 72 < milestone - .001 && ticks < 14_000) {
+                double acceleration = restored.accelerationAt(WATTS, speed);
+                h.assertTrue(acceleration > 0 && acceleration <= E5.START + 1e-9
+                        && acceleration == curve.accelerationAt(WATTS, speed), "Positive, repeatable acceleration");
+                speed = Math.min(restored.nominalSpeed(), speed + acceleration);
+                distance += speed;
+                ++ticks;
+            }
+            h.assertTrue(ticks < 14_000, "E5 reaches " + milestone + " km/h");
+            if (milestone == 300) {
+                h.assertTrue(ticks > 6700 && ticks < 7800 && distance > 19_000 && distance < 23_500,
+                        "Numerical 0-300 result is consistent with the level-track model");
+            }
+            LoggerFactory.getLogger(E5GameTests.class).info("E5 NUMERICAL 0-{} km/h: {} ticks, {} s, {} m",
+                    milestone, ticks, ticks / 20d, distance);
+        }
+        h.assertTrue(ticks > 10_000 && ticks < 12_000 && distance > 34_000 && distance < 42_000,
+                "Numerical 0-320 result is consistent with the level-track model");
+        var classic = TrainPerformance.assemble(300_000, 4_000_000);
+        var old = classic.save();
+        h.assertTrue(!old.contains("ShinkansenCars") && classic.shinkansenDrag(0, at300) == 0 && TrainPerformance.load(old).save().equals(old)
+                && old.equals(TrainPerformance.assemble(300_000, 4_000_000, 0).save()),
+                "Existing non-E5 trains keep their original tables");
+        h.succeed();
+    }
+
+    @GameTest(template = "formation_yard", batch = "e5_shinkansen", timeoutTicks = 2050 + E5Coupling.OPEN_TICKS + E5Coupling.CLOSE_TICKS)
+    public static void e5FormationDoorsContactAndBraking(GameTestHelper h) {
+        var yard = new Yard(h);
+        yard.build();
+        h.runAtTickTime(30, yard::place);
+        for (int number = 2; number <= 10; number++) {
+            int car = number;
+            h.runAtTickTime(45 + (car - 2) * 12, () -> yard.append(car));
+        }
+        h.runAtTickTime(164, yard::inspect);
+        int opening = E5Coupling.OPEN_TICKS;
+        h.runAtTickTime(164 + opening - 10, yard::opening);
+        h.runAtTickTime(188 + opening, yard::join);
+        for (int n = 12; n <= 20; n++) {
+            int car = n;
+            h.runAtTickTime(200 + opening + (n - 12) * 12, () -> yard.append(car));
+        }
+        h.runAtTickTime(318 + opening, yard::pair);
+        h.runAtTickTime(340 + opening, yard::release);
+        int delay = opening + E5Coupling.CLOSE_TICKS;
+        h.runAtTickTime(340 + delay - 10, yard::closing);
+        h.runAtTickTime(362 + delay, yard::connect);
+        h.runAtTickTime(374 + delay, yard::loseContact);
+        h.runAtTickTime(388 + delay, yard::restoreContact);
+        h.runAtTickTime(460 + delay, yard::closeDoors);
+        h.runAtTickTime(546 + delay, yard::board);
+        h.runAtTickTime(552 + delay, yard::keyOpen);
+        h.runAtTickTime(620 + delay, yard::keyClose);
+        h.runAtTickTime(699 + delay, yard::keyCheck);
+        for (int tick = 423; tick <= 749; tick++) {
+            int sample = tick;
+            h.runAtTickTime(tick + 277 + delay, () -> yard.drive(sample));
+        }
+        h.runAtTickTime(1027 + delay, yard::schedule);
+    }
+
+    private static final class Yard {
+        final GameTestHelper h;
+        final ServerLevel level;
+        final BlockPos first, from, to, split, plant;
+        final List<ChunkPos> forced = new ArrayList<>();
+        final Driver driver;
+        Train train;
+        CarriageContraptionEntity cab;
+        BlockPos desk;
+        double initialZ, maxKmh, maxRegenShare;
+        boolean regenerated, navigated;
+        GlobalStation destination;
+        int journeyTicks, dwellTicks;
+        double autoZ, peakAutoKmh, approachMark = 16;
+        Vec3 stopTarget;
+
+        Yard(GameTestHelper helper) {
+            h = helper;
+            level = h.getLevel();
+            // Keep the extra track clear of the ground-level formation and station test yards.
+            first = h.absolutePos(new BlockPos(5, 72, 22));
+            from = first.north(116);
+            split = first.south(272);
+            to = first.south(642);
+            plant = first.east(6);
+            driver = new Driver(level);
+            driver.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        }
+
+        void build() {
+            for (int z = (from.getZ() - 2) >> 4; z <= (to.getZ() + 2) >> 4; z++) {
+                var chunk = new ChunkPos(first.getX() >> 4, z);
+                if (!level.getForcedChunks().contains(chunk.toLong()) && level.setChunkForced(chunk.x, chunk.z, true)) {
+                    forced.add(chunk);
+                }
+            }
+            for (int i = -118; i <= 644; ++i) {
+                var rail = first.south(i);
+                h.assertTrue(level.isEmptyBlock(rail) && level.isEmptyBlock(rail.below()), "E5 test track obstructed at " + rail + " by " + level.getBlockState(rail) + " / " + level.getBlockState(rail.below()));
+                level.setBlockAndUpdate(rail.below(), Blocks.SMOOTH_STONE.defaultBlockState());
+                level.setBlockAndUpdate(rail, AllBlocks.TRACK.getDefaultState().setValue(TrackBlock.SHAPE, TrackShape.ZO));
+            }
+            level.setBlockAndUpdate(plant, RailBlocks.SUBSTATION.get().defaultBlockState());
+            var hit = new BlockHitResult(Vec3.atCenterOf(plant), Direction.UP, plant, false);
+            driver.setShiftKeyDown(true);
+            for (int i = 0; i < 3; i++) level.getBlockState(plant).useWithoutItem(level, driver, hit);
+            driver.setShiftKeyDown(false);
+            for (int i = 0; i < 10; i++) charge();
+        }
+
+        void charge() {
+            var port = level.getCapability(Capabilities.EnergyStorage.BLOCK, plant, Direction.WEST);
+            h.assertTrue(port != null, "Substation FE input");
+            port.receiveEnergy(50_000, false);
+        }
+
+        void place() {
+            h.assertTrue(TrackWiring.connect(level, from, split, driver, 40) > 0
+                    && TrackWiring.connect(level, split, to, driver, 40) > 0
+                    && RailPower.connectFeeder(level, plant, first), "Conventional wire for negative test");
+            driver.setPos(Vec3.atCenterOf(first.east(4)));
+            driver.setYRot(180);
+            var kit = new ItemStack(E5.item(1));
+            driver.setItemInHand(InteractionHand.MAIN_HAND, kit);
+            kit.useOn(new UseOnContext(driver, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(first), Direction.UP, first, false)));
+            train = Create.RAILWAYS.trains.values().stream()
+                    .filter(t -> driver.getUUID().equals(t.owner) && E5.is(t)).findFirst().orElseThrow();
+            h.assertTrue(kit.isEmpty() && train.carriages.size() == 1, "Survival placement consumes the E523 cab");
+        }
+
+        void append(int position) {
+            int n = (position - 1) % 10 + 1;
+            var car = train.carriages.getLast().anyAvailableEntity();
+            h.assertTrue(car != null, "Tracked tail before car " + n);
+            if (position == 2 || position == 9 || position == 10) {
+                var wrong = new ItemStack(E5.item(n == 2 ? 9 : 2));
+                E235Formation.couple(car, driver, wrong);
+                h.assertTrue(!wrong.isEmpty() && train.carriages.size() == n - 1, "Reject an out-of-order car " + n);
+            }
+            if (position == 2) {
+                var commuter = new ItemStack(E235Stock.MOTOR.get());
+                E235Formation.couple(car, driver, commuter);
+                h.assertTrue(!commuter.isEmpty() && train.carriages.size() == 1, "Reject a commuter motor coach");
+            }
+            var kit = new ItemStack(E5.item(n));
+            driver.message = "";
+            E235Formation.couple(car, driver, kit);
+            h.assertTrue(kit.isEmpty() && train.carriages.size() == position && E5.number(train.carriages.getLast()) == n,
+                    "Couple E5 car " + n + " " + driver.message);
+        }
+
+        CarriageContraptionEntity entity(int number) {
+            return train.carriages.get(number - 1).anyAvailableEntity();
+        }
+
+        void inspect() {
+            h.assertTrue(train.doubleEnded && train.carriageSpacing.size() == 9
+                    && train.carriageSpacing.stream().allMatch(gap -> gap == 10), "Ten-car reversible train, 32 m pitch");
+            for (int n = 1; n <= 10; n++) {
+                var car = train.carriages.get(n - 1);
+                h.assertTrue(entity(n) != null, "Car " + n + " must be loaded before inspecting its body");
+                var c = entity(n).getContraption();
+                h.assertTrue(E5.number(car) == n && E5.number(c) == n && car.bogeySpacing == 22
+                        && E235Layout.isReversed(c) == (n == 10), "Bogeys and marker agree on E5 car " + n);
+            }
+            int seats = train.carriages.stream().mapToInt(car ->
+                    car.anyAvailableEntity().getContraption().getSeats().size()).sum();
+            h.assertTrue(seats == 717 && entity(5).getContraption().getSeats().size() == 57,
+                    "U4 has 715 passenger seats plus the two desks");
+            var gran = entity(10).getContraption();
+            var read = Contraption.fromNBT(level, gran.writeNBT(level.registryAccess(), false), false);
+            h.assertTrue(E5.number(read) == 10 && E235Layout.isReversed(read)
+                    && read.getSeats().size() == gran.getSeats().size(), "GranClass seats and orientation survive reload");
+            var assembly = TrainTraction.state(train).assembly;
+            for (var set : List.of(assembly, TrainAssembly.load(assembly.save()))) {
+                h.assertTrue(set.valid() && set.cars().size() == 10 && set.ratedElectric() == WATTS
+                        && set.cars().stream().mapToInt(TrainAssembly.Car::motors).sum() == 32
+                        && set.cars().stream().filter(car -> car.motors() == 4).count() == 8
+                        && set.performance().kilograms() == MASS && set.performance().ratedWatts() == WATTS
+                        && Math.abs(set.performance().nominalSpeed() * 72 - 320) < .001
+                        && set.performance().save().equals(assembly.performance().save()),
+                        "8M2T mass, power and performance before and after assembly save");
+            }
+            h.assertTrue(!E235Power.energized(train) && RailPower.voltage(train) == 0,
+                    "Conventional wire must not energize the E5");
+            var closed = new ItemStack(E5.item(1));
+            E235Formation.couple(entity(10), driver, closed);
+            h.assertTrue(train.carriages.size() == 10 && !closed.isEmpty(), "Closed nose blocks a second E5");
+            var chair = entity(10);
+            for (int step = 1; step <= 3; ++step) {
+                E5Seats.adjust(chair, 17, driver);
+                h.assertTrue(Math.abs(E5Seats.recline(chair, 17, 80) - step / 3f) < .0001f,
+                        "The last GranClass seat reaches step " + step);
+            }
+            h.assertTrue(Math.abs(E5Seats.recline(chair, 17, 40) - .5f) < .0001f,
+                    "A half stroke takes 40 ticks");
+            for (int i = 0; i < 17; ++i) {
+                h.assertTrue(E5Seats.recline(chair, i, 80) == 0,
+                        "Adjusting seat 17 leaves seat " + i + " upright");
+            }
+            E5Seats.adjust(entity(9), 0, driver);
+            h.assertTrue(E5Seats.recline(entity(9), 0, 80) == 0, "The GranClass control ignores the Green car");
+            E235Interaction.setDoor(entity(10), E5Coupling.COVER, true);
+        }
+
+        void opening() {
+            var chair = entity(10);
+            h.assertTrue(E5Seats.recline(chair, 17, 0) == 1 && E5Seats.recline(chair, 16, 0) == 0,
+                    "The final GranClass seat alone reached the full recline in real elapsed ticks");
+            E5Seats.adjust(chair, 17, driver);
+            h.assertTrue(E5Seats.recline(chair, 17, 0) == 1 && E5Seats.recline(chair, 17, 80) == 0
+                    && E5Seats.recline(chair, 16, 80) == 0, "The fourth press brings the same seat back upright");
+            var kit = new ItemStack(E5.item(1));
+            h.assertTrue(E235Layout.doorOpen(entity(10).getContraption(), E5Coupling.COVER)
+                    && !E5Coupling.ready(train.carriages.getLast(), kit),
+                    "An opening coupler cover cannot accept another E5 until its stroke finishes");
+        }
+
+        void join() {
+            var kit = new ItemStack(E5.item(1));
+            driver.message = "";
+            h.assertTrue(entity(10) != null && E5Coupling.ready(train.carriages.getLast(), kit), "Open E514 coupler cover");
+            E235Formation.couple(entity(10), driver, kit);
+            h.assertTrue(kit.isEmpty() && train.carriages.size() == 11 && !train.doubleEnded
+                    && E5.number(train.carriages.getLast()) == 1 && train.carriageSpacing.get(9) == 14
+                    && E5Coupling.linked(train.carriages.get(9)) && E5Coupling.linked(train.carriages.get(10)),
+                    "Nose coupling adds the next E523 at 36 m pitch " + driver.message);
+        }
+
+        void pair() {
+            h.assertTrue(E5Seats.recline(entity(10), 17, 0) == 0 && E5Seats.recline(entity(20), 17, 0) == 0,
+                    "Both GranClass cars are upright after coupling");
+            var set = TrainTraction.state(train).assembly;
+            h.assertTrue(train.carriages.size() == 20 && train.doubleEnded && train.carriageSpacing.size() == 19
+                    && set.valid() && set.performance().kilograms() == MASS * 2 && set.ratedElectric() == WATTS * 2
+                    && TrainAssembly.load(set.save()).performance().save().equals(set.performance().save()),
+                    "Two complete E5 sets preserve their combined resistance, mass and rating");
+            h.assertTrue(train.hasForwardConductor() && train.hasBackwardConductor(),
+                    "The outside cabs can operate a schedule in both directions");
+            checkCollectors(7, 17);
+            E235Power.rememberTravel(train, -.5);
+            E235Power.rememberTravel(train, 0);
+            checkCollectors(3, 13);
+            h.assertTrue(E235Power.setCar(train, driver, 3, true), "Explicit car 3 overrides automatic selection");
+            E235Power.rememberTravel(train, .5);
+            checkCollectors(3, 17);
+            E235Power.toggle(train, driver);
+            checkCollectors();
+            E235Power.toggle(train, driver);
+            checkCollectors(7, 17);
+        }
+
+        void checkCollectors(Integer... expected) {
+            var actual = java.util.stream.IntStream.rangeClosed(1, train.carriages.size())
+                    .filter(n -> E235Power.raised(train, n - 1)).boxed().toList();
+            h.assertTrue(actual.equals(List.of(expected)), "Raised collectors " + actual + " expected " + List.of(expected));
+        }
+
+        void release() {
+            h.assertTrue(entity(11) != null && E235Layout.doorOpen(entity(11).getContraption(), E5Coupling.COVER),
+                    "The attached E523 keeps its coupler cover open");
+            E235Interaction.setDoor(entity(10), E5Coupling.COVER, false);
+            h.assertTrue(E235Layout.doorOpen(entity(10).getContraption(), E5Coupling.COVER),
+                    "A mated cover cannot close over the coupler");
+            int before = driver.getInventory().countItem(E5.item(1));
+            int motors = driver.getInventory().countItem(E5.item(2));
+            E5Coupling.release(entity(10), driver);
+            h.assertTrue(train.doubleEnded && train.carriages.size() == 10 && train.carriageSpacing.size() == 9
+                    && !E5Coupling.linked(train.carriages.getLast())
+                    && !E235Layout.doorOpen(entity(10).getContraption(), E5Coupling.COVER)
+                    && driver.getInventory().countItem(E5.item(1)) == before + 1
+                    && driver.getInventory().countItem(E5.item(2)) == motors + 7
+                    && driver.getInventory().countItem(E5.item(9)) == 1
+                    && driver.getInventory().countItem(E5.item(10)) == 1,
+                    "Uncoupling returns the entire second set and restores the original GranClass cab");
+        }
+
+        boolean wire() {
+            return TrackWiring.connectShinkansen(level, from, split, driver, 40) > 0
+                    && TrackWiring.connectShinkansen(level, split, to, driver, 40) > 0;
+        }
+
+        void closing() {
+            h.assertTrue(E5Coupling.cover(entity(10), 0) > 0 && E235Interaction.interlocked(train, level.getGameTime()),
+                    "Departure stays locked until the uncoupled E514 closes its cover");
+        }
+
+        void connect() {
+            h.assertTrue(E5Coupling.cover(entity(10), 0) == 0 && !E235Interaction.interlocked(train, level.getGameTime()),
+                    "A stowed cover releases the departure lock");
+            h.assertTrue(wire()
+                    && RailPower.connectFeeder(level, plant, first), "E5 wire and feeder");
+            h.assertTrue(E235Power.setCar(train, driver, 7, true) && E235Power.raised(train, 6)
+                    && !E235Power.raised(train, 2) && !E235Power.setCar(train, driver, 5, true),
+                    "The rear pantograph supplies the set, car 5 has none");
+        }
+
+        void loseContact() {
+            h.assertTrue(E235Power.energized(train) && RailPower.nominal(train) == 25_000
+                    && RailPower.voltage(train) > 24_000, "AC 25 kV overhead line");
+            var strip = entity(7);
+            var point = strip.toGlobalVector(E235Layout.point(strip.getContraption(), 0, 0, CatenaryContact.HEAD), 1);
+            var computed = E5.stripFromBogeys(strip.getCarriage());
+            h.assertTrue(computed != null && computed.distanceTo(point.add(0, .125 - E235Layout.RAIL_HEAD, 0)) < .25,
+                    "Unloaded bogey projection must agree with the rendered strip on straight track");
+            var rail = new BlockPos(first.getX(), first.getY(), (int)Math.floor(point.z));
+            for (int i = -2; i <= 2; ++i) TrackWiring.remove(level, rail.south(i));
+            h.assertTrue(!E235Power.energized(train) && RailPower.voltage(train) == 0,
+                    "A wire gap above the live collector disconnects the train");
+        }
+
+        void restoreContact() {
+            h.assertTrue(!TrainBraking.regenAvailable(train, TrainTraction.state(train)),
+                    "Loss of contact disables line regeneration");
+            h.assertTrue(E235Power.setCar(train, driver, 3, true) && E235Power.raised(train, 2)
+                    && !E235Power.raised(train, 6) && RailPower.voltage(train) > 24_000,
+                    "The forward collector is still on the live portion of the line");
+            h.assertTrue(wire()
+                    && E235Power.setCar(train, driver, 7, true) && RailPower.voltage(train) > 24_000,
+                    "Restore the dedicated overhead line");
+            for (int n : new int[]{1, 5, 9, 10}) {
+                var car = entity(n);
+                E235Interaction.setPassengerDoors(car, 0xff);
+                h.assertTrue(E235Interaction.passengerMask(car) == (n == 5 ? 0x33 : 0x11),
+                        "Only fitted passenger doors respond on car " + n);
+            }
+        }
+
+        void closeDoors() {
+            long now = level.getGameTime();
+            for (int n : new int[]{1, 5, 9, 10}) {
+                var car = entity(n);
+                h.assertTrue(E235DoorCycle.passageReady(car.getCarriage(), 4, now)
+                        && E235Layout.doorOpen(car.getContraption(), 4), "Clear doorway on car " + n);
+                E235Interaction.setPassengerDoors(car, 0);
+                h.assertTrue(E235Interaction.passengerMask(car) == 0, "Close car " + n);
+            }
+            h.assertTrue(E235Interaction.interlocked(train, now), "The lock holds departure during door closure");
+        }
+
+        void board() {
+            h.assertTrue(!E235Interaction.interlocked(train, level.getGameTime()) && E235Power.energized(train),
+                    "Lock released with a live supply");
+            cab = entity(1);
+            initialZ = cab.getZ();
+            desk = E235Layout.controlPosition(cab.getContraption());
+            driver.setPos(cab.toGlobalVector(desk.getCenter(), 1));
+            h.assertTrue(cab.startControlling(desk, driver), "Engage E5 driving desk");
+            cab.setControllingPlayer(driver.getUUID());
+        }
+
+        void keyOpen() {
+            driver.setPos(cab.toGlobalVector(desk.getCenter(), 1));
+            TrainMascon.doors(driver, cab, desk);
+        }
+
+        void keyClose() {
+            h.assertTrue(E235Interaction.passengerMask(cab) == 0x11
+                    && E235Interaction.passengerMask(entity(5)) == 0x33
+                    && TrainTraction.state(train).release.keptOpen(), "Driver key opens E5 doors between stations");
+            TrainMascon.doors(driver, cab, desk);
+        }
+
+        void keyCheck() {
+            h.assertTrue(E235Interaction.passengerMask(cab) == 0 && E235Interaction.passengerMask(entity(5)) == 0
+                    && !TrainTraction.state(train).release.keptOpen() && !E235Interaction.interlocked(train, level.getGameTime()),
+                    "The key closes the actual doors and releases the interlock");
+        }
+
+        void drive(int tick) {
+            charge();
+            driver.setPos(cab.toGlobalVector(desk.getCenter(), 1));
+            int notch = tick == 423 ? 0 : tick < 605 ? 5 : -8;
+            TrainMascon.receive(driver, new MasconInputPacket(cab.getId(), desk, notch, 1, false, tick, false));
+            var session = TrainMascon.session(train);
+            h.assertTrue(session != null && session.notch() == notch && !session.failsafe(), "E5 mascon at " + tick);
+            maxKmh = Math.max(maxKmh, train.speed * 72);
+            var state = TrainTraction.state(train);
+            if (tick > 605 && state.brakes.sounding() && TrainBraking.regenAvailable(train, state)) {
+                maxRegenShare = Math.max(maxRegenShare, state.air.regenShare());
+                regenerated = true;
+            }
+        }
+
+        void schedule() {
+            double distance = initialZ - cab.getZ();
+            LoggerFactory.getLogger(E5GameTests.class).info("E5 PHYSICAL peak={} km/h, travel={} m, regenShare={}",
+                    maxKmh, distance, maxRegenShare);
+            h.assertTrue(maxKmh > 10 && maxKmh < 16 && distance > 12 && !train.derailed && Math.abs(train.speed) < .001,
+                    "P5 departure, northbound movement and B8 stop");
+            h.assertTrue(regenerated && maxRegenShare > 0 && E235Power.energized(train), "Regenerative service braking");
+            TrainMascon.remove(train.id);
+            cab.setControllingPlayer(null);
+            autoZ = cab.getZ();
+            // As in RailwayNavigationGameTests, install a station point in the forward edge direction.
+            // Travel a copy to place it 32 m ahead even when a graph node splits the approach.
+            var lead = train.carriages.getFirst().getLeadingPoint();
+            var scout = new TravellingPoint(lead.node1, lead.node2, lead.edge, lead.position, lead.upsideDown);
+            double distanceAhead = scout.travel(train.graph, 32, scout.steer(train.manualSteer, new Vec3(0, 1, 0)));
+            h.assertTrue(Math.abs(distanceAhead - 32) < .001, "Room for the scheduled stopping point");
+            destination = EdgePointType.STATION.create();
+            destination.setId(UUID.randomUUID());
+            destination.name = "CRT E5 QA " + destination.id;
+            destination.blockEntityDimension = level.dimension();
+            stopTarget = scout.getPosition(train.graph);
+            destination.blockEntityPos = BlockPos.containing(stopTarget).east(5);
+            level.setBlockAndUpdate(destination.blockEntityPos, AllBlocks.TRACK_STATION.getDefaultState());
+            var block = (StationBlockEntity) level.getBlockEntity(destination.blockEntityPos);
+            block.doorControls.mode = DoorControl.ALL;
+            destination.setLocation(Couple.create(scout.node1.getLocation(), scout.node2.getLocation()), scout.position);
+            train.graph.addPoint(EdgePointType.STATION, destination);
+            var instruction = new DestinationInstruction();
+            instruction.getData().putString("Text", destination.name);
+            train.runtime.setSchedule(new Schedule(List.of(new ScheduleEntry(instruction, List.of())), false, 0), false);
+            h.runAfterDelay(1, this::automatic);
+        }
+
+        void automatic() {
+            charge();
+            ++journeyTicks;
+            navigated |= train.navigation.destination == destination;
+            var lead = train.carriages.getFirst().getLeadingPoint().getPosition(train.graph);
+            double remaining = lead.z - stopTarget.z;
+            double kmh = train.speed * 72;
+            peakAutoKmh = Math.max(peakAutoKmh, kmh);
+            if (approachMark >= .5 && remaining <= approachMark) {
+                LoggerFactory.getLogger(E5GameTests.class).info(
+                        "E5 SCHEDULE approach at {} ticks, {} km/h, remaining={} m, leading wheel={}",
+                        journeyTicks, kmh, remaining, lead);
+                approachMark /= 2;
+            }
+            if (train.getCurrentStation() == destination && Math.abs(train.speed) < .001) ++dwellTicks;
+            if (dwellTicks < 45) {
+                h.assertTrue(journeyTicks < 950, "E5 scheduled approach timed out at " + train.speed * 72
+                        + " km/h, remaining " + train.navigation.distanceToDestination);
+                h.runAfterDelay(1, this::automatic);
+                return;
+            }
+            LoggerFactory.getLogger(E5GameTests.class).info(
+                    "E5 SCHEDULE stop at {} ticks, {} km/h, peak={} km/h, target={}, leading wheel={}, error={} m",
+                    journeyTicks - dwellTicks + 1, kmh, peakAutoKmh, stopTarget, lead, lead.distanceTo(stopTarget));
+            h.assertTrue(navigated && peakAutoKmh > 0 && lead.distanceTo(stopTarget) < .5
+                    && Math.abs(autoZ - cab.getZ() - 32) < .5
+                    && TrainMascon.session(train) == null && !train.derailed,
+                    "The real timetable and navigation stop the driverless E5 on target");
+            h.assertTrue(E235Interaction.passengerMask(cab) == 0x11 && E235Interaction.passengerMask(entity(5)) == 0x33,
+                    "The station opens the fitted passenger doors after arrival");
+            LoggerFactory.getLogger(E5GameTests.class).info("E5 SCHEDULE arrived after {} ticks, travel={} m",
+                    journeyTicks - dwellTicks + 1, autoZ - cab.getZ());
+            destination.cancelReservation(train);
+            train.graph.removePoint(EdgePointType.STATION, destination.id);
+            level.removeBlock(destination.blockEntityPos, false);
+            Create.RAILWAYS.removeTrain(train.id);
+            train.carriages.forEach(car -> car.forEachPresentEntity(CarriageContraptionEntity::discard));
+            level.removeBlock(plant, false);
+            for (int i = -118; i <= 644; ++i) {
+                var rail = first.south(i);
+                TrackWiring.remove(level, rail);
+                level.removeBlock(rail, false);
+                level.removeBlock(rail.below(), false);
+            }
+            for (var chunk : forced) level.setChunkForced(chunk.x, chunk.z, false);
+            h.succeed();
+        }
+    }
+
+    private static final class Driver extends FakePlayer {
+        String message = "";
+        Driver(ServerLevel level) {
+            super(level, new GameProfile(UUID.randomUUID(), "E5-QA"));
+        }
+        @Override public void displayClientMessage(Component value, boolean actionBar) {
+            message = value.getString();
+        }
+    }
+}

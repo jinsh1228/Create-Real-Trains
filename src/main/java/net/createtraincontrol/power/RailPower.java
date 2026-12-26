@@ -3,6 +3,7 @@ package net.createtraincontrol.power;
 import com.simibubi.create.content.trains.entity.*;
 import java.util.*;
 import java.util.function.IntUnaryOperator;
+import net.createrealtrain.E5;
 import net.createrealtrain.E235Power;
 import net.createtraincontrol.train.*;
 import net.minecraft.core.BlockPos;
@@ -18,6 +19,8 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /** All power queries are server-side. There are no chunk tickets or block lookups along the route. */
 public final class RailPower {
+    /** The 25 kV mode on this grid is the 50 Hz Shinkansen supply. */
+    public static final int SHINKANSEN_VOLTS = 25_000;
     private static final Map<ServerLevel, LineGrid> GRIDS = new IdentityHashMap<>();
     private static final Set<Train> ACCOUNTED = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final SavedData.Factory<LineGrid> FACTORY = new SavedData.Factory<>(LineGrid::new, LineGrid::load);
@@ -192,14 +195,17 @@ public final class RailPower {
         g.rebuild();
         if (mount != null) return PantographPickup.sample(level, g, car, index, mount);
         Vec3 position = point.edge.getPosition(train.graph, point.position / Math.max(.001,point.edge.getLength())).add(0,.125,0);
-        // Sample the actual moving PS33H strip. In unloaded chunks only bogey data is available.
+        // Sample the moving collector strip in the shared vehicle coordinate system. In unloaded chunks only bogey data is available.
         if (E235Power.raised(train, index)) {
             var dimensional = car.getDimensionalIfPresent(dim);
             var entity = dimensional == null ? null : dimensional.entity.get();
-            if (entity != null && entity.getContraption()!=null && net.createrealtrain.E235Layout.isCar(entity.getContraption())) {
+            if (entity != null && !entity.isRemoved() && entity.getContraption()!=null && net.createrealtrain.E235Layout.isCar(entity.getContraption())) {
                 var strip = entity.toGlobalVector(net.createrealtrain.E235Layout.point(entity.getContraption(),
                     0, 0, net.createrealtrain.CatenaryContact.HEAD),1);
                 position = new Vec3(strip.x,strip.y-net.createrealtrain.E235Layout.RAIL_HEAD+.125,strip.z);
+            } else if (E5.number(car) != 0) {
+                position = E5.stripFromBogeys(car);
+                if (position == null) return null;
             }
         }
         BlockPos p = BlockPos.containing(position);
@@ -219,6 +225,10 @@ public final class RailPower {
         return node == null || node.broken ? null : new Pickup(level, g, node, index);
     }
 
+    static boolean acceptsStockVoltage(int e5Car, int nominal) {
+        return nominal == (e5Car > 0 ? SHINKANSEN_VOLTS : 1_500);
+    }
+
     private static Pickup pickup(Train train, boolean starting) {
         if (train.graph == null || train.derailed) return null;
         var electric = TrainElectric.get(train);
@@ -228,7 +238,10 @@ public final class RailPower {
             var car = train.carriages.get(i);
             if (car.leadingBogey() == null) continue;
             boolean beam = car.getLeadingPoint() != null && MonorailPower.isMonorail(car.getLeadingPoint().edge);
-            if (!beam && !electric.pantographs.contains(i) && !E235Power.raised(train, i)) continue;
+            boolean raised = E235Power.raised(train, i);
+            if (!raised && !beam && !electric.pantographs.contains(i)) continue;
+            int e5Car = E5.number(car);
+            if (e5Car > 0 && !raised) continue;
             var mounts = electric.collectors(i);
             // Stock, monorail and legacy flag-only cars retain their existing sample.
             // All independent strips on a built carriage participate in the common bus.
@@ -236,9 +249,13 @@ public final class RailPower {
             for (int shoe = 0; shoe < count; shoe++) {
                 var p = sample(train, i, beam || mounts.isEmpty() ? null : mounts.get(shoe));
                 if (p == null) continue;
-                // The stock suburban sets use 1,500 V DC. Custom rolling stock can use other systems.
-                if (p.node.feed != null && (p.node.feed.nominal == 600 || p.node.feed.nominal == 20000)
-                        && E235Power.raised(train, i)) continue;
+                if (raised && p.node.shinkansen != (e5Car > 0)) {
+                    continue;
+                }
+                // Compare the section rating, never its sagged voltage. Custom equipment stays multi-system.
+                if (raised && p.node.feed != null && !acceptsStockVoltage(e5Car, p.node.feed.nominal)) {
+                    continue;
+                }
                 if (starting && p.node.boundary && p.voltage() > 0 && Math.abs(train.speed) < .001
                         && (TrainMascon.session(train) != null || train.runtime == null
                             || train.runtime.getSchedule() == null || train.runtime.paused)) {
@@ -251,7 +268,7 @@ public final class RailPower {
                     ContactArc.emit(p.level, p.contactPoint(train), Vec3.ZERO, 2, 1);
                     for (var player : p.level.players()) {
                         if (player.position().distanceToSqr(v) < 128 * 128)
-                            player.displayClientMessage(Component.translatable("message.create_real_trains.trip", train.carriages.size()-i), true);
+                            player.displayClientMessage(Component.translatable("message.create_real_trains.trip", e5Car > 0 ? e5Car : train.carriages.size() - i), true);
                     }
                 }
                 if (p.node.tripped > p.level.getGameTime()) isolated = p;
@@ -352,6 +369,7 @@ public final class RailPower {
         for (BlockPos rail : rails) {
             var n = g.put(rail, Vec3.atBottomCenterOf(rail).add(0,.125,0), height.applyAsInt(rail.getZ()), false,
                 i++ % RailBlocks.SPACING.get() == 0);
+            n.shinkansen = volts == SHINKANSEN_VOLTS;
             g.join(last, n);
             last = n;
         }

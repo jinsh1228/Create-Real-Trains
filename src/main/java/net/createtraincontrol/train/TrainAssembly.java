@@ -119,6 +119,11 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
         TrainAssembly assembly = new TrainAssembly(List.copyOf(cars), TrainPerformance.assemble(mass, valid ? diesel * UnderfloorKind.DIESEL.watts + electric : 0),
             valid ? electric : 0, efficiency, valid, TrainMass.source());
         if (net.createrealtrain.E235Formation.isStock(train) && assembly.valid() && assembly.ratedElectric() > 0) {
+            if (net.createrealtrain.E5.is(train)) {
+                double watts = (double) motor * net.createrealtrain.E5.MOTOR_WATTS;
+                return new TrainAssembly(assembly.cars(), TrainPerformance.assemble(mass, watts, cars.size()),
+                    watts, efficiency, true, "E5");
+            }
             if (net.createrealtrain.Seibu2071.is(train)) {
                 double watts = assembly.cars().stream().filter(car -> car.motors() > 0).count() * net.createrealtrain.Seibu2071.WATTS_PER_CAR;
                 return net.createrealtrain.E235Drive.rated(assembly, watts, net.createrealtrain.Seibu2071.MAX_SPEED, net.createrealtrain.Seibu2071.ACCELERATION);
@@ -182,6 +187,12 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
             return new Car(28_000, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "");
         }
         boolean isMotor = marker.nbt() != null && marker.nbt().getBoolean("MotorCoach");
+        int e5 = net.createrealtrain.E5.number(marker.nbt());
+        if (e5 != 0) {
+            // 453.5 tonnes for the ten-car set. Distribution between cars is estimated.
+            return new Car(isMotor ? 46_000 : 42_750, 0, 0, isMotor ? 4 : 0, 0, isMotor ? 2 : 0,
+                0, isMotor ? 0 : 1, e5 == 2 || e5 == 5 || e5 == 8 ? 1 : 0, 0, isMotor ? "igbt" : "", "");
+        }
         if (net.createrealtrain.Seibu2071.number(marker.nbt()) != 0) {
             return new Car(isMotor ? 40_000 : 29_000, 0, 0, isMotor ? 4 : 0, 0, 0, 0, isMotor ? 0 : 1, 0, 0, "", "");
         }

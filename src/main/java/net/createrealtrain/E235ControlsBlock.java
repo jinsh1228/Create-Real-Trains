@@ -13,21 +13,22 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** A real Create control for movement and integrations which inspect the block class. */
 final class E235ControlsBlock extends ControlsBlock {
+    static final BooleanProperty SHINKANSEN = BooleanProperty.create("shinkansen");
     static final BooleanProperty COMPACT = BooleanProperty.create("compact");
     static final BooleanProperty SCALED = BooleanProperty.create("scaled");
     static final BooleanProperty SEIBU = BooleanProperty.create("seibu");
 
     E235ControlsBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(COMPACT,false).setValue(SCALED,false).setValue(SEIBU,false));
+        registerDefaultState(defaultBlockState().setValue(COMPACT,false).setValue(SCALED,false).setValue(SEIBU,false).setValue(SHINKANSEN,false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(COMPACT,SCALED,SEIBU);
+        builder.add(COMPACT,SCALED,SEIBU,SHINKANSEN);
     }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
     @Override public VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) {
-        var layout = s.getValue(SEIBU) ? E235Layout.seibuLayout(false)
+        var layout = s.getValue(SHINKANSEN) ? E235Layout.e5(1) : s.getValue(SEIBU) ? E235Layout.seibuLayout(false)
             : E235Layout.layout(false,s.getValue(SCALED) ? 4 : s.getValue(COMPACT) ? 3 : 2);
         return E235Layout.PALETTE.get(layout.cells.get(layout.controls).palette).closed();
     }

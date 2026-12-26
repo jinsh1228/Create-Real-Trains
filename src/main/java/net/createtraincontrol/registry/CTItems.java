@@ -21,6 +21,8 @@ public final class CTItems {
     public static final DeferredItem<Item> HIGH_CAPACITY_WIRE = item("high_capacity_wire");
     public static final DeferredItem<net.createtraincontrol.item.HighCapacitySpoolItem> HIGH_CAPACITY_SPOOL =
         ITEMS.registerItem("high_capacity_wire_spool", net.createtraincontrol.item.HighCapacitySpoolItem::new);
+    public static final DeferredItem<net.createtraincontrol.item.HighCapacitySpoolItem> SHINKANSEN_SPOOL =
+        ITEMS.registerItem("shinkansen_catenary", net.createtraincontrol.item.HighCapacitySpoolItem::new);
     public static final DeferredItem<Item> TRAIN_LCD_SCREEN = item("train_lcd_screen");
 
     // Silicon and what is made of it, with Create's processes and the crafting table only.

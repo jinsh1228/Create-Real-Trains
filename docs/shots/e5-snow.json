@@ -1,0 +1,314 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "e5Snow": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "e5-cab",
+      "camera": [
+        8.1,
+        -58.5,
+        -5.16,
+        185,
+        27
+      ],
+      "wait": 25,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-ordinary",
+      "camera": [
+        8.84,
+        -58.1,
+        21.7,
+        0,
+        5
+      ],
+      "wait": 25
+    },
+    {
+      "name": "e5-green",
+      "camera": [
+        8.5,
+        -58.1,
+        248.3,
+        0,
+        5
+      ],
+      "wait": 25
+    },
+    {
+      "name": "e5-granclass",
+      "camera": [
+        8.12,
+        -58.1,
+        278,
+        0,
+        6
+      ],
+      "wait": 25
+    },
+    {
+      "name": "e5-doors",
+      "camera": [
+        1,
+        -58,
+        18,
+        -90,
+        3
+      ],
+      "wait": 75,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-rear",
+      "camera": [
+        -2,
+        -53.2,
+        311,
+        212,
+        17
+      ],
+      "wait": 75,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-coupler-motion",
+      "camera": [
+        11.2,
+        -58.12,
+        308.68,
+        148,
+        17
+      ],
+      "e5Cover": true,
+      "wait": 43
+    },
+    {
+      "name": "e5-coupler-open",
+      "camera": [
+        11.2,
+        -58.12,
+        308.68,
+        148,
+        17
+      ],
+      "wait": 85
+    },
+    {
+      "name": "e5-rear-side",
+      "camera": [
+        -6,
+        -57.8,
+        312,
+        222,
+        4
+      ],
+      "e5Cover": false,
+      "wait": 100
+    },
+    {
+      "name": "e5-profile",
+      "camera": [
+        -14,
+        -58.5,
+        289,
+        -90,
+        0
+      ],
+      "wait": 36
+    },
+    {
+      "name": "e5-side-window",
+      "camera": [
+        1,
+        -58.1,
+        297,
+        -90,
+        -6
+      ],
+      "wait": 18
+    },
+    {
+      "name": "e5-skirt",
+      "camera": [
+        16.3,
+        -60.33,
+        42,
+        89,
+        1
+      ],
+      "wait": 18
+    },
+    {
+      "name": "e5-skirt-cab",
+      "camera": [
+        -2,
+        -60.31,
+        294,
+        -90,
+        -1
+      ],
+      "wait": 20
+    },
+    {
+      "name": "e5-night-head",
+      "camera": [
+        -2,
+        -52,
+        -33,
+        -20,
+        18
+      ],
+      "wait": 44,
+      "commands": [
+        "gamerule doDaylightCycle false",
+        "weather clear 1200",
+        "time set midnight"
+      ]
+    },
+    {
+      "name": "e5-night-cab",
+      "camera": [
+        8.1,
+        -58.49,
+        -5.08,
+        180,
+        4
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-white",
+      "camera": [
+        10.1,
+        -56.95,
+        -15.2,
+        13,
+        4
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-red",
+      "camera": [
+        10.1,
+        -56.95,
+        -15.2,
+        13,
+        4
+      ],
+      "wait": 40,
+      "e5Reverse": true
+    },
+    {
+      "name": "e5-night-tail",
+      "camera": [
+        -2,
+        -52,
+        -33,
+        -20,
+        18
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-night-back",
+      "camera": [
+        -1,
+        -53,
+        326,
+        196,
+        14
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-night-cab-tail",
+      "camera": [
+        8.1,
+        -58.49,
+        -5.08,
+        180,
+        4
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-forward-again",
+      "camera": [
+        -2,
+        -52,
+        -33,
+        -20,
+        18
+      ],
+      "wait": 34,
+      "e5Reverse": false
+    },
+    {
+      "name": "e5-winter",
+      "commands": [
+        "weather rain 1200",
+        "time set 10800"
+      ],
+      "camera": [
+        17,
+        -54,
+        -24,
+        31,
+        17
+      ],
+      "wait": 460
+    },
+    {
+      "name": "e5-snow-panto",
+      "camera": [
+        1,
+        -53,
+        187,
+        -55,
+        14
+      ],
+      "wait": 120
+    },
+    {
+      "name": "e5-snow-rear",
+      "camera": [
+        -3,
+        -53,
+        312,
+        212,
+        17
+      ],
+      "wait": 100
+    },
+    {
+      "name": "e5-wiper",
+      "camera": [
+        8.1,
+        -58.49,
+        -5.16,
+        180,
+        6
+      ],
+      "wait": 41
+    },
+    {
+      "name": "e5-snow-track",
+      "camera": [
+        -2.5,
+        -58.28,
+        -123,
+        -33,
+        2
+      ],
+      "wait": 100
+    }
+  ]
+}

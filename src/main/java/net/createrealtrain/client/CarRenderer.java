@@ -5,6 +5,9 @@ import com.mojang.math.Axis;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.createrealtrain.E235Layout;
+import net.createrealtrain.E5;
+import net.createrealtrain.E5Coupling;
+import net.createrealtrain.integration.E5Instruments;
 import net.createrealtrain.E235DoorCycle;
 import net.createrealtrain.E235DoorCycle.Stroke;
 import net.createrealtrain.Seibu2071;
@@ -21,13 +24,15 @@ public final class CarRenderer {
 
     private static final class Doors {
         final Stroke[] strokes;
+        final float[] deposits = new float[5];
+        E5Wiper e5Wiper;
         Vec3 lastPosition;
         float wheelAngle;
         float handleAngle, handleTick=Float.NaN;
         float collectorHeight = 6.98f, lastCollectorTick = Float.NaN, collectorRate = .07f;
         boolean trackingWire;
         final Windshield.Motor wipers = new Windshield.Motor();
-        final boolean pneumatic;
+        final boolean pneumatic, shinkansen;
         final long epoch;
         final float[] yaw = new float[2], pitch = new float[2];
 
@@ -35,6 +40,7 @@ public final class CarRenderer {
             var car=entity.getContraption();
             epoch=entity.level().getGameTime();
             pneumatic=Seibu2071.number(car)!=0;
+            shinkansen=E5.number(car)!=0;
             strokes=new Stroke[E235Layout.doorCount(car)];
         }
 
@@ -67,7 +73,7 @@ public final class CarRenderer {
         }
 
         float value(int id, float time) {
-            return strokes[id].position(id, time, pneumatic);
+            return strokes[id].position(id, time, pneumatic, shinkansen);
         }
 
         void update(CarriageContraptionEntity entity, float time) {
@@ -95,7 +101,7 @@ public final class CarRenderer {
         }
 
         boolean lit(int id, float time) {
-            return strokes[id].lit(time, pneumatic);
+            return strokes[id].lit(time, pneumatic, shinkansen);
         }
         int lockTicks() { return pneumatic ? E235DoorCycle.AIR_LOCK_TICKS : E235DoorCycle.LOCK_TICKS; }
         boolean unlockedSide(int side, float time) {
@@ -121,7 +127,7 @@ public final class CarRenderer {
             return;
         }
         if (previous != null && previous.open() == open && previous.at() == time - age) return;
-        float from = previous == null ? (open ? 0 : 1) : previous.position(id, time - age, doors.pneumatic);
+        float from = previous == null ? (open ? 0 : 1) : previous.position(id, time - age, doors.pneumatic, doors.shinkansen);
         doors.strokes[id] = new Stroke(open, from, time - age);
     }
 
@@ -133,13 +139,13 @@ public final class CarRenderer {
     public static boolean passengerLampLit(CarriageContraptionEntity car, int door, float partialTick) {
         var doors = ANIMATIONS.get(car);
         return doors != null && door >= 0 && door < 8 &&
-            passengerState(car, doors, door).lit(doors.time(car, partialTick), doors.pneumatic);
+            passengerState(car, doors, door).lit(doors.time(car, partialTick), doors.pneumatic, doors.shinkansen);
     }
 
     static float passengerDoorOpening(CarriageContraptionEntity car, int door, float partialTick) {
         var doors = ANIMATIONS.get(car);
         var stroke = passengerState(car, doors, door);
-        return doors == null ? stroke.from() : stroke.position(door, doors.time(car, partialTick), doors.pneumatic);
+        return doors == null ? stroke.from() : stroke.position(door, doors.time(car, partialTick), doors.pneumatic, doors.shinkansen);
     }
 
     public static void draw(CarriageContraptionEntity entity, float partialTick, PoseStack pose,
@@ -150,7 +156,11 @@ public final class CarRenderer {
         float time = doors.time(entity,partialTick);
         doors.update(entity, time);
         doors.runningGear(entity, partialTick);
+        int e5 = E5.number(car);
+        if (e5 != 0 && !E5Renderer.aligned(entity)) return;
         pose.pushPose();
+        var shift = e5 == 0 ? Vec3.ZERO : E5Renderer.displayOffset(entity, partialTick);
+        pose.translate(shift.x, shift.y, shift.z);
         entity.applyLocalTransforms(pose, partialTick);
         Vec3 center = E235Layout.center(car);
         pose.translate(center.x, center.y, center.z);
@@ -158,23 +168,27 @@ public final class CarRenderer {
         boolean trailer = E235Layout.isTrailer(car);
         boolean legacy = E235Layout.isLegacyCab(car);
         int seibu = Seibu2071.number(car);
-        CarMesh.Model model = CarMesh.get(seibu!=0 ? "seibu_"+seibu
+        CarMesh.Model model = CarMesh.get(e5 != 0 ? "e5_" + e5 : seibu!=0 ? "seibu_"+seibu
             : legacy ? "e235_legacy" : trailer ? "e235_saha" : coach ? "e235_motor" : E235Layout.isReversed(car) ? "e235_rear" : "e235");
-        GangwayRenderer.draw(entity, partialTick, pose, buffers, light);
+        GangwayRenderer.draw(entity, partialTick, pose, buffers, light, shift);
         float horizontal = (float)E235Layout.horizontalScale(car);
         float vertical = (float)E235Layout.heightScale(car);
         pose.scale(horizontal, vertical, horizontal);
+        if (e5 != 0) {
+            E5Snow.draw(entity, partialTick, pose, buffers, light, shift);
+            for (int k = 0; k < 5; k++) doors.deposits[k] = E5Snow.cover(entity,k);
+        }
         Vec3 eye = entity.toLocalVector(net.minecraft.client.Minecraft.getInstance().gameRenderer
-            .getMainCamera().getPosition(), partialTick).subtract(center).multiply(1/horizontal, 1/vertical, 1/horizontal);
+            .getMainCamera().getPosition().subtract(shift), partialTick).subtract(center).multiply(1/horizontal, 1/vertical, 1/horizontal);
         var supply=net.createrealtrain.integration.OnboardClient.supply(entity);
-        int finish=seibu==0 ? net.createrealtrain.integration.OnboardClient.finish(entity) : 0;
-        boolean shaderSaloon = supply==net.createrealtrain.E235Auxiliary.Supply.NORMAL && seibu==0 && IrisShaders.packInUse() && !IrisShaders.shadowPass();
+        int finish=seibu==0 && e5==0 ? net.createrealtrain.integration.OnboardClient.finish(entity) : 0;
+        boolean shaderSaloon = supply==net.createrealtrain.E235Auxiliary.Supply.NORMAL && seibu==0 && e5==0 && IrisShaders.packInUse() && !IrisShaders.shadowPass();
         var member=entity.getCarriage();
         var consist=member==null || member.train==null ? null : member.train.carriages;
         int length=consist==null ? 1 : consist.size(), number=consist==null ? 1 : length-consist.indexOf(member);
-        boolean installed=coach && !trailer && (seibu==0
+        boolean installed=e5!=0 ? E5.collector(e5) : coach && !trailer && (seibu==0
             ? net.createrealtrain.E235Power.carriesPS33(length,number) : Seibu2071.hasPantograph(seibu));
-        boolean spare=installed && seibu==0 && length==11 && number==6;
+        boolean spare=installed && seibu==0 && e5==0 && length==11 && number==6;
         int snow=net.createrealtrain.integration.OnboardClient.snow(entity);
         boolean snowOnHead=snow!=0 && eye.lengthSqr()<90*90;
         if (installed) {
@@ -188,7 +202,8 @@ public final class CarRenderer {
             if (raised && doors.trackingWire) doors.collectorHeight=target;
             else doors.collectorHeight+=Math.clamp(target-doors.collectorHeight,-step,step);
             doors.trackingWire=seibu==0 && raised && Math.abs(doors.collectorHeight-target)<1e-4;
-            if (seibu==0) PantographRenderer.drawPS33(pose,buffers,light,doors.collectorHeight);
+            if (e5 != 0) E5Renderer.collector(pose,buffers,light,doors.collectorHeight);
+            else if (seibu==0) PantographRenderer.drawPS33(pose,buffers,light,doors.collectorHeight);
             if (snowOnHead && seibu==0)
                 CollectorSnow.draw(pose.last(),buffers,light,doors.collectorHeight,snow,false,entity.getId());
             if (spare || seibu!=0) {
@@ -201,7 +216,7 @@ public final class CarRenderer {
                 pose.popPose();
             }
         }
-        if (seibu==0) {
+        if (e5==0 && seibu==0) {
             if (supply!=net.createrealtrain.E235Auxiliary.Supply.DARK) {
             for(int id=0;id<8;id++)
                 PassengerDoorLamp.draw(pose.last(),buffers,light,id<4 ? -1 : 1,
@@ -209,7 +224,7 @@ public final class CarRenderer {
             PassengerDoorLamp.exterior(pose.last(),buffers,light,-1,doors.unlockedSide(-1,time));
             PassengerDoorLamp.exterior(pose.last(),buffers,light,1,doors.unlockedSide(1,time));
             }
-        } else {
+        } else if (seibu!=0) {
             SeibuDoorIndicator.draw(pose.last(),buffers,car,
                 id->doors.lit(id,time),side->doors.unlockedSide(side,time));
         }
@@ -220,52 +235,66 @@ public final class CarRenderer {
             float step=Float.isNaN(doors.handleTick) ? 90 : Math.max(0,now-doors.handleTick)*9;
             doors.handleAngle+=Math.clamp(target-doors.handleAngle,-step,step);
             doors.handleTick=now;
-            CabInstruments.draw(entity,eye,pose,buffers);
+            if (e5 != 0) E5Instruments.draw(entity,eye,pose,buffers);
+            else CabInstruments.draw(entity,eye,pose,buffers);
         }
         var cabLights = net.createrealtrain.integration.OnboardClient.cabLights(entity);
         if (supply==net.createrealtrain.E235Auxiliary.Supply.DARK)
             cabLights=net.createrealtrain.integration.CabLights.OFF;
         boolean gpu = CarGpuMesh.available(buffers);
         var marks=IrisShaders.shadowPass() ? null : CarSpatter.visible(entity,model);
-        var damage=coach || legacy || seibu!=0 ? null : FrontDamage.get(entity.getUUID());
+        var damage=coach || legacy || seibu!=0 || e5!=0 ? null : FrontDamage.get(entity.getUUID());
+        float cover=e5==1 || e5==10 ? E5Coupling.cover(entity,partialTick) : 0;
+        boolean wiping=false;
+        if (e5==1 || e5==10) {
+            if (doors.e5Wiper==null) doors.e5Wiper=new E5Wiper();
+            wiping=doors.e5Wiper.draw(entity,time,partialTick,pose,buffers,light,eye,
+                    cabLights==net.createrealtrain.integration.CabLights.HEAD);
+        }
         int group=-1;
         for (CarMesh.Batch batch : model.batches()) {
             group++;
             if (batch.collectorBase() && !installed) continue;
+            if (wiping && model.groups()[group].equals("e5_wiper")) continue;
+            if (e5 != 0 && model.groups()[group].equals("visor")
+                    && eye.z > -9.72 && Math.abs(eye.x) < 3) continue;
+            if (e5 != 0 && batch.layer() == 6) {
+                String name = model.groups()[group];
+                boolean exterior = name.startsWith("locklight_");
+                if (exterior || name.startsWith("doorlight_")) {
+                    int id = name.charAt(name.length() - 1) - '0';
+                    boolean active = exterior ? doors.strokes[id].unlocked(time, false) : doors.lit(id, time);
+                    if (!active || supply == net.createrealtrain.E235Auxiliary.Supply.DARK) continue;
+                }
+            }
             if (!displayed && batch.layer() == 1) {
                 screens(entity, partialTick, pose, buffers, model, center);
                 displayed = true;
             }
             pose.pushPose();
-            if (batch.door() >= 0) transformDoor(pose,batch,doors.value(batch.door(),time),coach,legacy,seibu!=0);
-            if (batch.handle()) {
-                pose.translate(0,3.65,-16.045);
-                pose.mulPose(Axis.XP.rotationDegrees(doors.handleAngle));
-                pose.translate(0,-3.65,16.045);
-            }
-            if (batch.bogie() >= 0) {
-                int i = batch.bogie();
-                double z = i == 0 ? -12.06 : 12.14;
-                if (E235Layout.isUniform(car)) {
-                    double pivot = (i == 0 ? -1 : 1) * E235Layout.BOGEY_SPACING / (2d * E235Layout.COMPACT_SCALE);
-                    pose.translate(0,0,pivot-z);
+            if (e5 != 0) {
+                String name = model.groups()[group];
+                if (batch.door() >= 0) {
+                    E5Renderer.door(pose,e5,batch,batch.door()==12 ? cover : doors.value(batch.door(),time));
+                } else if (batch.bogie() >= 0) {
+                    int i = batch.bogie();
+                    E5Renderer.truck(pose,batch,doors.yaw[i],doors.pitch[i],doors.wheelAngle);
+                } else if (batch.handle() || name.equals("cab_brake")) {
+                    E5Renderer.handle(pose,doors.handleAngle,!batch.handle());
+                } else if (name.equals("coupler")) {
+                    E5Renderer.coupler(entity,pose,partialTick,shift);
+                } else if (e5 == 10 && name.startsWith("gran_")) {
+                    E5Instruments.seat(entity,pose,name,partialTick);
                 }
-                pose.translate(0, .744, z);
-                pose.mulPose(Axis.YP.rotationDegrees(doors.yaw[i]));
-                pose.mulPose(Axis.XP.rotationDegrees(doors.pitch[i]));
-                // Body proportions change independently of the fixed Create standard rail gauge.
-                pose.scale((float)(.965625 / 1.035 / horizontal),1,1);
-                pose.translate(0, -.744, -z);
-                if (batch.wheel() >= 0) {
-                    double halfAxle = legacy ? 1.84 : 1.4;
-                    double axle = z + ((batch.wheel() & 1) == 0 ? -halfAxle : halfAxle);
-                    pose.translate(0, .744, axle);
-                    pose.mulPose(Axis.XP.rotationDegrees(doors.wheelAngle));
-                    pose.translate(0, -.744, -axle);
-                }
+            } else {
+                transformStock(pose,batch,doors,time,coach,legacy,seibu,car,horizontal);
             }
             var shell=damage==null ? batch : damage.shell(batch);
-            shell.draw(pose.last(), buffers, light, model, eye, cabLights, shaderSaloon,supply,finish,gpu);
+            boolean exterior = e5 != 0 && (shell.layer() == 0 || shell.layer() == 7);
+            if (!exterior || !gpu || !CarGpuMesh.draw(shell,pose.last(),model.solid(),eye,light,light,0,doors.deposits)) {
+                shell.draw(pose.last(), buffers, light, model, eye, cabLights, shaderSaloon,supply,finish,gpu && !exterior);
+                if (exterior) E5Renderer.snowFallback(pose.last(),buffers,light,shell,doors.deposits);
+            }
             if (shell!=batch)
                 damage.panel().draw(pose.last(),buffers,light,model,eye,cabLights,shaderSaloon,supply,finish,false);
             if (shaderSaloon) batch.drawSaloonLight(pose.last(),buffers,model);
@@ -287,17 +316,50 @@ public final class CarRenderer {
                 .getMainCamera().getPosition());
             int seed=entity.getUUID().hashCode();
             SnowCover.draw(pose.last(),buffers,light,model,snow,installed,spare,range,seed);
-            if (range<48*48 && !IrisShaders.shadowPass())
+            if (e5==0 && range<48*48 && !IrisShaders.shadowPass())
                 SnowWake.draw(entity,pose.last(),buffers,eye,seed,time,partialTick,snow);
-            if (!coach && seibu==0 && range<88*88)
+            if (e5==0 && !coach && seibu==0 && range<88*88)
                 CabSnow.draw(pose.last(),buffers,light,model,snow,seed);
         }
         if (!displayed) screens(entity, partialTick, pose, buffers, model, center);
         if (damage!=null && !IrisShaders.shadowPass()) damage.glass(pose.last(),buffers,light);
-        if (!coach && !legacy && seibu==0 && !IrisShaders.shadowPass())
-            CabLampGlow.draw(pose.last(),buffers,eye,cabLights,snow==0 ? 0 :
-                Math.min(1f,(snow&63)/12f)*entity.level().getRainLevel(partialTick));
+        if (!coach && !legacy && seibu==0 && !IrisShaders.shadowPass()) {
+            float snowfall=snow==0 ? 0 : Math.min(1f,(snow&63)/12f)*entity.level().getRainLevel(partialTick);
+            if (e5 != 0) CabLampGlow.drawE5(pose.last(),buffers,eye,cabLights,snowfall);
+            else CabLampGlow.draw(pose.last(),buffers,eye,cabLights,snowfall);
+        }
         pose.popPose();
+    }
+
+    private static void transformStock(PoseStack pose, CarMesh.Batch batch, Doors doors, float time,
+                                       boolean coach, boolean legacy, int seibu, Contraption car, float horizontal) {
+        if (batch.door() >= 0) transformDoor(pose,batch,doors.value(batch.door(),time),coach,legacy,seibu!=0);
+        if (batch.handle()) {
+            pose.translate(0,3.65,-16.045);
+            pose.mulPose(Axis.XP.rotationDegrees(doors.handleAngle));
+            pose.translate(0,-3.65,16.045);
+        }
+        if (batch.bogie() >= 0) {
+            int i = batch.bogie();
+            double z = i == 0 ? -12.06 : 12.14;
+            if (E235Layout.isUniform(car)) {
+                double pivot = (i == 0 ? -1 : 1) * E235Layout.BOGEY_SPACING / (2d * E235Layout.COMPACT_SCALE);
+                pose.translate(0,0,pivot-z);
+            }
+            pose.translate(0, .744, z);
+            pose.mulPose(Axis.YP.rotationDegrees(doors.yaw[i]));
+            pose.mulPose(Axis.XP.rotationDegrees(doors.pitch[i]));
+            // Body proportions change independently of the fixed Create standard rail gauge.
+            pose.scale((float)(.965625 / 1.035 / horizontal),1,1);
+            pose.translate(0, -.744, -z);
+            if (batch.wheel() >= 0) {
+                double halfAxle = legacy ? 1.84 : 1.4;
+                double axle = z + ((batch.wheel() & 1) == 0 ? -halfAxle : halfAxle);
+                pose.translate(0, .744, axle);
+                pose.mulPose(Axis.XP.rotationDegrees(doors.wheelAngle));
+                pose.translate(0, -.744, -axle);
+            }
+        }
     }
 
     private static void transformDoor(PoseStack pose,CarMesh.Batch batch,float t,boolean coach,boolean legacy,boolean seibu) {
@@ -341,7 +403,7 @@ public final class CarRenderer {
             double dx = camera.x / scale - lcd.x(), dy = camera.y / E235Layout.heightScale(car.getContraption()) - lcd.y(),
                 dz = camera.z / scale - lcd.z();
             var normal = lcd.normal();
-            double range = lcd.kind() == 2 || lcd.kind() == 3 ? 144 : 24;
+            double range = lcd.kind() == 2 || lcd.kind() == 3 || lcd.kind() == 10 ? 144 : 24;
             if (dx*normal.x + dy*normal.y + dz*normal.z < 0 || dx*dx+dz*dz > range*range) continue;
             pose.pushPose();
             pose.translate(lcd.x(), lcd.y(), lcd.z());

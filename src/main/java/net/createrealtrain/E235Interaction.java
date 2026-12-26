@@ -38,7 +38,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
         if (localCell == null || !car.canInteractWithBlock(player, pos, reach + 1)) return false;
         if (hand==InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty()
                 && !E235Layout.isCoach(contraption) && !E235Layout.isLegacyCab(contraption)
-                && Seibu2071.number(contraption)==0 && CabProtection.aimed(plan,shift,pos,start,end)) {
+                && Seibu2071.number(contraption)==0 && E5.number(contraption)==0 && CabProtection.aimed(plan,shift,pos,start,end)) {
             CabProtection.operate(car,player);
             return true;
         }
@@ -54,7 +54,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
         if (hit == null) return false;
         var point = hit.getLocation().add(0,0,-shift);
         var held = player.getItemInHand(hand);
-        if (car.getCarriage()!=null && E235Variant.tool(held) && Seibu2071.number(contraption)==0) {
+        if (car.getCarriage()!=null && E235Variant.tool(held) && Seibu2071.number(contraption)==0 && E5.number(contraption)==0) {
             if (!car.level().isClientSide) E235Variant.apply(car.getCarriage().train,player,held);
             return true;
         }
@@ -63,8 +63,29 @@ public final class E235Interaction extends MovingInteractionBehaviour {
             if (!car.level().isClientSide) net.createrealtrain.integration.PosterAds.apply(player,car,plan.posterSlot(point),held);
             return true;
         }
+        int shinkansen = E5.number(contraption);
+        if (shinkansen == 10 && held.isEmpty() && hand == InteractionHand.MAIN_HAND) {
+            int panel = E5InteriorLayout.panel(plan, point);
+            if (panel >= 0) {
+                if (!car.level().isClientSide) E5Seats.adjust(car, panel, player);
+                return true;
+            }
+        }
+        if ((shinkansen == 1 || shinkansen == 10) && point.z < plan.origin.z - 22.2 * plan.scaleXZ) {
+            if (E5Coupling.linked(car.getCarriage())) {
+                if (!car.level().isClientSide) {
+                    if (AllItems.WRENCH.isIn(held)) E5Coupling.release(car, player);
+                    else E235CarItem.fail(player, "e5_linked");
+                }
+                return true;
+            }
+            if (shinkansen == 10 && E5.stock(held)) {
+                if (!car.level().isClientSide) E235Formation.couple(car, player, held);
+                return true;
+            }
+        }
         if (held.getItem() instanceof E235CarItem) {
-            if (point.z < plan.origin.z + 16.75 * plan.scaleXZ || E235Layout.isReversed(contraption)) return false;
+            if (point.z < plan.origin.z + (E5.number(contraption) != 0 ? 21 : 16.75) * plan.scaleXZ || E235Layout.isReversed(contraption)) return false;
             if (!car.level().isClientSide) E235Formation.couple(car,player,held);
             return true;
         }
@@ -90,7 +111,8 @@ public final class E235Interaction extends MovingInteractionBehaviour {
                             setDoor(car, index, !open);
                         }
                         if (index >= 8) {
-                            var sound = open ? SoundEvents.IRON_DOOR_CLOSE : SoundEvents.IRON_DOOR_OPEN;
+                            var sound = E5.number(contraption) == 0 ? (open ? SoundEvents.IRON_DOOR_CLOSE : SoundEvents.IRON_DOOR_OPEN)
+                                : index == 12 ? E235Sounds.E5_COUPLE.get() : (open ? E235Sounds.E5_CLOSE : E235Sounds.E5_OPEN).get();
                             car.level().playSound(null, BlockPos.containing(car.toGlobalVector(point.add(0,0,shift), 1)), sound, SoundSource.BLOCKS, .55f, .9f);
                         }
                     }
@@ -99,6 +121,10 @@ public final class E235Interaction extends MovingInteractionBehaviour {
             }
         }
         if (!E235Layout.isCoach(contraption) && plan.desk.inflate(.03).contains(point)) {
+            if (E5Coupling.linked(car.getCarriage())) {
+                if (!car.level().isClientSide) E235CarItem.fail(player, "e5_linked");
+                return true;
+            }
             if (player.isShiftKeyDown() && hand == InteractionHand.MAIN_HAND && held.isEmpty()) {
                 if (!car.level().isClientSide && car.getCarriage() != null) E235Power.toggle(car.getCarriage().train,player);
                 return true;
@@ -109,10 +135,16 @@ public final class E235Interaction extends MovingInteractionBehaviour {
         for (int i = 0; i < plan.seats.size(); i++) {
             if (!plan.seats.get(i).click().inflate(.01).contains(point)) continue;
             if (!car.level().isClientSide) {
+                if (E5.number(contraption) == 10 && i < 18 && held.isEmpty()
+                    && (player.isShiftKeyDown() || player.getVehicle() == car)) {
+                    E5Seats.adjust(car, i, player);
+                    return true;
+                }
                 car.addSittingPassenger(player, i);
                 if (player.getVehicle() == car) {
                     var seat = plan.seats.get(i);
                     Vec3 direction = !E235Layout.isCoach(contraption) && i == plan.seats.size()-1 ? new Vec3(0,0,-1)
+                        : E5.number(contraption) != 0 ? new Vec3(0,0,E235Layout.isReversed(contraption) ? 1 : -1)
                         : new Vec3(seat.cushion().x < E235Layout.CENTER.x ? 1 : -1, 0, 0);
                     Vec3 facing = car.applyRotation(direction, 1);
                     float yaw = (float)Math.toDegrees(Math.atan2(-facing.x, facing.z));
@@ -140,15 +172,18 @@ public final class E235Interaction extends MovingInteractionBehaviour {
 
     static void startTracking(net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking event) {
         if (event.getTarget() instanceof CarriageContraptionEntity car && E235Layout.isCar(car.getContraption())
-                && event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+                && event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
             PacketDistributor.sendToPlayer(player, snapshot(car, 0));
+            E5Seats.track(car, player);
+            E5Coupling.track(car, player);
+        }
     }
 
     public static void setPassengerDoors(CarriageContraptionEntity car, int requested) {
         if (car.level().isClientSide || !E235Layout.isCar(car.getContraption())) return;
         var carriage = car.getCarriage();
         int previous = passengerMask(car);
-        int open = requested & 255;
+        int open = requested & E5.mask(E5.number(car.getContraption()));
         int changed = previous ^ open;
         if (changed == 0) return;
         int moving = 0;
@@ -195,6 +230,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
 
     public static void setDoor(CarriageContraptionEntity car, int id, boolean open) {
         if (id < 0 || id >= E235Layout.doorCount(car.getContraption()) || car.level().isClientSide) return;
+        if (id == E5Coupling.COVER && !open && E5Coupling.linked(car.getCarriage())) return;
         if (E235Layout.doorOpen(car.getContraption(), id) == open) return;
         if (id < 8) {
             int mask = passengerMask(car);
@@ -219,6 +255,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
             var data=car.getCarriage().leadingBogey().bogeyData;
             int mask=data.getInt(OPEN_MASK);
             data.putInt(OPEN_MASK,open ? mask|(1<<id) : mask&~(1<<id));
+            if (id == E5Coupling.COVER) E5Coupling.command(car, open);
             if (!open && (interiorDoorMask(car.getCarriage()) & (1 << id)) == 0) holdDepartureUntil(car.getCarriage().train, car.level().getGameTime() +
                 E235DoorCycle.MANUAL_DOOR_TICKS);
         }
@@ -231,6 +268,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
         int at=cars.indexOf(carriage);
         if (at<0) return 0;
         int mask=E235Stock.cabStyle(carriage.leadingBogey().getStyle().id) ? 1<<10 : 0;
+        if (E5Coupling.linked(carriage)) mask |= 1 << E5Coupling.COVER;
         for (int step=-1;step<=1;step+=2) {
             int next=at+step;
             if (next<0 || next>=cars.size()) continue;
@@ -247,8 +285,9 @@ public final class E235Interaction extends MovingInteractionBehaviour {
         var body=entity==null ? null : entity.getContraption();
         if (entity!=null && !E235Layout.isCar(body)) return -1;
         boolean motor=body==null ? E235Stock.intermediateStyle(style) : E235Layout.isCoach(body);
-        // An appended driving cab faces away from the rest of the consist even while its chunk is unloaded.
-        boolean reversed=body==null ? !motor && index>0 : E235Layout.isReversed(body);
+        // The second E523 faces forward even while its chunk is unloaded.
+        boolean reversed = body != null ? E235Layout.isReversed(body)
+            : E5.number(carriage) != 0 ? E5.number(carriage) == 10 : !motor && index > 0;
         if ((reversed ? -towards : towards)>0) return 11;
         return motor ? 10 : -1;
     }
@@ -299,7 +338,11 @@ public final class E235Interaction extends MovingInteractionBehaviour {
             }
             if (!closing) continue;
             if (carriage.anyAvailableEntity()==null) {
-                if (closeStoredDoors(carriage)) holdDepartureUntil(train,time+E235DoorCycle.lockTicks(carriage));
+                int openBefore = bogey.getInt(OPEN_MASK);
+                if (closeStoredDoors(carriage)) {
+                    int coverTicks = E5Coupling.closeOffline(carriage, openBefore);
+                    holdDepartureUntil(train, time + Math.max(coverTicks, E235DoorCycle.lockTicks(carriage)));
+                }
             } else {
                 int interiorDoors=interiorDoorMask(carriage);
                 carriage.forEachPresentEntity(car -> secureDoors(car,interiorDoors));

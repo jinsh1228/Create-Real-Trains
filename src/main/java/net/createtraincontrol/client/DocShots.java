@@ -31,6 +31,10 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
@@ -144,7 +148,18 @@ public final class DocShots {
                     var settings = new LevelSettings("crt-doc-shots", GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
                         new GameRules(), WorldDataConfiguration.DEFAULT);
                     mc.createWorldOpenFlows().createFreshLevel("crt-doc-shots", settings, new WorldOptions(1L, false, false),
-                        access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+                        access -> {
+                            var dims = access.registryOrThrow(Registries.WORLD_PRESET)
+                                .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
+                            if (!spec.has("e5Snow") || !spec.get("e5Snow").getAsBoolean()
+                                || !(dims.overworld() instanceof FlatLevelSource flat)) return dims;
+                            var settingsSnow = flat.settings();
+                            var layers = new ArrayList<>(settingsSnow.getLayersInfo());
+                            layers.set(layers.size()-1, new FlatLayerInfo(1, Blocks.SNOW_BLOCK));
+                            var biome = access.registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.SNOWY_PLAINS);
+                            var winter = settingsSnow.withBiomeAndLayers(layers, settingsSnow.structureOverrides(), biome);
+                            return dims.replaceOverworldGenerator(access, new FlatLevelSource(winter));
+                        },
                         mc.screen);
                 }
             } else if (started && mc.screen instanceof net.minecraft.client.gui.screens.BackupConfirmScreen backup) {
@@ -187,6 +202,9 @@ public final class DocShots {
         }
         wait = 0;
         delay = 0;
+        if (shot < 0 && spec.has("e5Trial") && !spec.has("world") && !net.createrealtrain.client.E5Shots.ready()) {
+            return;
+        }
         if (shot < 0 && spec.has("wireRoutes")) {
             var routes = spec.remove("wireRoutes").getAsJsonArray();
             var server = mc.getSingleplayerServer();
@@ -204,6 +222,10 @@ public final class DocShots {
             return;
         }
         if (shot < 0 || step > 4) {
+            if (shot + 1 == shots.size() && spec.has("e5Trial") && spec.get("e5Trial").getAsBoolean()
+                && !spec.has("world") && !net.createrealtrain.client.E5Shots.drive(mc, spec.has("e5Snow") && spec.get("e5Snow").getAsBoolean())) {
+                return;
+            }
             shot++;
             step = 0;
             if (shot >= shots.size()) {
@@ -249,6 +271,15 @@ public final class DocShots {
                     var server=mc.getSingleplayerServer();
                     customCar=CompletableFuture.supplyAsync(() ->
                         DocTrain.switchArm(stagedTrain,server.getPlayerList().getPlayers().getFirst()),server);
+                }
+                if (current.has("e5Reverse") && spec.has("e5Trial") && !spec.has("world")) {
+                    net.createrealtrain.client.E5Shots.roll(current.get("e5Reverse").getAsBoolean());
+                }
+                if (current.has("e5Cover") && spec.has("e5Trial") && !spec.has("world")) {
+                    net.createrealtrain.client.E5Shots.cover(current.get("e5Cover").getAsBoolean());
+                }
+                if (current.has("e5Doors") && spec.has("e5Trial") && !spec.has("world")) {
+                    net.createrealtrain.client.E5Shots.doors(current.get("e5Doors").getAsBoolean());
                 }
                 if (current.has("stockCar")) {
                     var request=current.getAsJsonArray("stockCar");

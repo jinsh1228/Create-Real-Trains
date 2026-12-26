@@ -36,7 +36,7 @@ final class CarMesh {
     private static ResourceManager source;
     private static final Map<String, Model> cache = new HashMap<>();
     record Screen(float x, float y, float z, Quaternionf rotation, Vector3f normal, float width, float height, int kind) {}
-    record Model(Batch[] batches, Screen[] screens, RenderType solid, RenderType emission, RenderType saloon, Windshield windshield) {}
+    record Model(Batch[] batches, String[] groups, Screen[] screens, RenderType solid, RenderType emission, RenderType saloon, Windshield windshield) {}
 
     record Batch(int door, boolean firstLeaf, int bogie, int wheel, int layer, CabLights cabLamp, boolean collectorBase,
                  boolean handle, float[] vertices, float[] normals, byte[] saloonTints, E235Paint paint) {
@@ -222,15 +222,17 @@ final class CarMesh {
     }
 
     private static Model load(ResourceManager manager, String variant) {
-        boolean yamanote = !variant.startsWith("seibu_") && !variant.equals("e235_door");
+        boolean e5 = variant.startsWith("e5_");
+        boolean yamanote = !e5 && !variant.startsWith("seibu_") && !variant.equals("e235_door");
         boolean drivingCab = !variant.equals("e235_motor") && !variant.equals("e235_saha");
         try (var data = new DataInputStream(new BufferedInputStream(new GZIPInputStream(
                 manager.open(id("mesh/" + variant + ".mesh.gz")))))) {
             if (data.readInt() != 0x45323335) throw new IOException("Invalid E235 mesh header");
             var batches = new Batch[data.readUnsignedShort()];
+            var groups = new String[batches.length];
             Windshield windshield = null;
             for (int i = 0; i < batches.length; i++) {
-                String group = data.readUTF();
+                String group = groups[i] = data.readUTF();
                 String[] door = group.startsWith("door_") ? group.split("_") : null;
                 int layer = data.readUnsignedByte();
                 int faces = data.readInt();
@@ -291,13 +293,13 @@ final class CarMesh {
                 screens[i] = new Screen(x, y, z, rotation, normal, width, height, data.readUnsignedByte());
             }
             if (data.read() != -1) throw new IOException("Unexpected data after E235 mesh");
-            String atlas = variant.startsWith("seibu_") ? "seibu_2071" : variant.equals("e235_legacy") ? variant : "e235";
+            String atlas = e5 ? "e5" : variant.startsWith("seibu_") ? "seibu_2071" : variant.equals("e235_legacy") ? variant : "e235";
             ResourceLocation texture = id("textures/car/" + atlas + ".png");
             var saloon = RenderType.create("createrealtrain_saloon",DefaultVertexFormat.NEW_ENTITY,VertexFormat.Mode.QUADS,4096,
                 RenderType.CompositeState.builder().setShaderState(SALOON_SHADER)
                     .setTextureState(new RenderStateShard.TextureStateShard(texture,false,false))
                     .setCullState(new RenderStateShard.CullStateShard(false)).createCompositeState(false));
-            return new Model(batches,screens,RenderType.entityCutoutNoCull(texture),RenderType.eyes(texture),saloon,windshield);
+            return new Model(batches,groups,screens,RenderType.entityCutoutNoCull(texture),RenderType.eyes(texture),saloon,windshield);
         } catch (IOException ex) {
             throw new UncheckedIOException("Unable to load rolling stock mesh " + variant, ex);
         }

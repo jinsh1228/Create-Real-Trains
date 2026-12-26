@@ -46,6 +46,33 @@ final class RailwayEquipmentScenes {
         s.idle(12);
     }
 
+    static void e5(SceneBuilder s, SceneBuildingUtil u) {
+        s.title("e5_formation", "Assembling and powering the E5 Shinkansen");
+        base(s, 11, .60f);
+        s.world().showSection(u.select().fromTo(0, 1, 4, 10, 1, 4), Direction.DOWN);
+        s.world().showSection(u.select().fromTo(1, 1, 6, 9, 8, 6), Direction.DOWN);
+        s.overlay().showLine(PonderPalette.GREEN, u.vector().of(1.5, 7, 4.5), u.vector().of(9.5, 7, 4.5), 850);
+        click(s, u.vector().topOf(5, 1, 4), new ItemStack(CTItems.SHINKANSEN_SPOOL.get()));
+        explain(s, u.vector().centerOf(5, 1, 4),
+            "Wire both ends with the Shinkansen kit. Set the substation to 25 kV AC, 50 Hz.");
+        click(s, u.vector().topOf(1, 1, 4), new ItemStack(E235Stock.E5_CAB.get()));
+        explain(s, u.vector().centerOf(1, 1, 4),
+            "Place the E523 cab on straight track. Leave room behind the cab for nine cars.");
+        click(s, u.vector().topOf(4, 1, 4), new ItemStack(E235Stock.E5_MOTOR.get()));
+        explain(s, u.vector().centerOf(4, 1, 4),
+            "Add seven standard cars in order. Cars 3 and 7 carry the pantographs.");
+        click(s, u.vector().topOf(7, 1, 4), new ItemStack(E235Stock.E5_GREEN.get()));
+        explain(s, u.vector().centerOf(7, 1, 4),
+            "Add the E515 Green Car as car 9.");
+        click(s, u.vector().topOf(8, 1, 4), new ItemStack(E235Stock.E5_GRAN.get()));
+        explain(s, u.vector().centerOf(8, 1, 4),
+            "Finish with the E514 GranClass cab. Close the doors and check the overhead voltage before driving.");
+        click(s, u.vector().topOf(9, 1, 4), new ItemStack(E235Stock.E5_CAB.get()));
+        explain(s, u.vector().centerOf(9, 1, 4),
+            "For a second set, stop and open the nose on car 10. Attach another E523 cab.");
+        s.markAsFinished();
+    }
+
     static void wiring(SceneBuilder s, SceneBuildingUtil u) {
         s.title("overhead_line", "Wiring a new or existing line");
         base(s, 11, .60f);
@@ -58,7 +85,7 @@ final class RailwayEquipmentScenes {
         s.world().showSection(u.select().fromTo(1, 1, 6, 1, 8, 6), Direction.DOWN);
         s.world().showSection(u.select().fromTo(9, 1, 6, 9, 8, 6), Direction.DOWN);
         for (int x : new int[] {1, 9}) {
-            s.overlay().showLine(PonderPalette.WHITE, u.vector().centerOf(x, 8, 6), u.vector().centerOf(x, 8, 4), 510);
+            s.overlay().showLine(PonderPalette.WHITE, u.vector().centerOf(x, 8, 6), u.vector().centerOf(x, 8, 4), 680);
         }
         s.overlay().showLine(PonderPalette.GREEN, u.vector().of(1.5, 7, 4.5), u.vector().of(9.5, 7, 4.5), 120);
         explain(s, u.vector().centerOf(1, 7, 4),
@@ -77,7 +104,15 @@ final class RailwayEquipmentScenes {
         explain(s, u.vector().centerOf(5, 7, 4),
             "The upper messenger supports the contact wire. The pantograph follows the lower wire through curves and grades.");
 
-        s.overlay().showControls(u.vector().topOf(9, 1, 4), Pointing.DOWN, 52).rightClick().whileSneaking().withItem(spool);
+        var shinkansen = new ItemStack(BuiltInRegistries.ITEM.get(CreateTrainControl.location("shinkansen_catenary")));
+        click(s, u.vector().topOf(1, 1, 4), shinkansen);
+        s.idle(38);
+        click(s, u.vector().topOf(9, 1, 4), shinkansen);
+        s.overlay().showLine(PonderPalette.GREEN, u.vector().of(1.5, 7, 4.5), u.vector().of(9.5, 7, 4.5), 130);
+        explain(s, u.vector().centerOf(5, 7, 4),
+            "For the E5, right-click both ends with the Shinkansen kit. This replaces conventional wire. Supply 25 kV AC at 50 Hz.");
+
+        s.overlay().showControls(u.vector().topOf(9, 1, 4), Pointing.DOWN, 52).rightClick().whileSneaking().withItem(shinkansen);
         explain(s, u.vector().centerOf(9, 1, 4),
             "Sneak-right-click the end to remove a span. To repair broken wire, right-click the damaged track with the kit.");
 
@@ -96,7 +131,11 @@ final class RailwayEquipmentScenes {
         s.world().showSection(u.select().fromTo(2, 1, 4, 3, 1, 4), Direction.EAST);
         s.overlay().showControls(u.vector().topOf(4, 2, 4), Pointing.DOWN, 45).rightClick().whileSneaking();
         explain(s, u.vector().centerOf(3, 1, 4),
-            "Supply FE or rotate an X-axis shaft. Sneak-right-click with an empty hand to change supply. Use 1500 V DC for the E235.");
+            "Supply FE or turn an X-axis shaft. Sneak-right-click with an empty hand to select the supply.");
+
+        s.overlay().showOutline(PonderPalette.GREEN, "supply_mode", u.select().fromTo(3, 1, 3, 5, 4, 5), 100);
+        explain(s, u.vector().centerOf(4, 2, 4),
+            "Use 1500 V DC for the E235 and Seibu 2071. For E5 Shinkansen wire, cycle three times to 25 kV AC at 50 Hz.");
 
         var wire = RailBlocks.FEEDER_WIRE.get().getDefaultInstance();
         click(s, u.vector().topOf(4, 2, 4), wire);
@@ -109,7 +148,7 @@ final class RailwayEquipmentScenes {
         s.world().showSection(u.select().position(7, 1, 6), Direction.DOWN);
         s.overlay().showLine(PonderPalette.GREEN, u.vector().centerOf(7, 1, 6), u.vector().centerOf(6, 1, 6), 130);
         explain(s, u.vector().centerOf(7, 1, 6),
-            "Add a relay farther along the line to reduce voltage drop. It needs a powered parent. The feeds meet at an automatic section boundary.");
+            "Match the relay to the powered parent to reduce voltage drop. The feeds meet at an automatic section boundary.");
 
         s.overlay().showOutline(PonderPalette.RED, "section", u.select().position(6, 1, 4), 115);
         explain(s, u.vector().centerOf(6, 1, 4),

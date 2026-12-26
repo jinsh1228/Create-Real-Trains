@@ -48,13 +48,22 @@ public final class E235Formation {
             || !(item.getItem() instanceof E235CarItem stock)) return InteractionResult.FAIL;
         var previous = car.getCarriage();
         var train = previous.train;
+        boolean joining = stock.e5 && E5.number(previous) == 10 && E5Coupling.ready(previous, item);
+        if (stock.e5 && E5.number(previous) == 10 && !joining)
+            return E235CarItem.fail(owner, "e5_nose");
         if (!owner.mayBuild() || (!owner.isCreative() && !owner.getUUID().equals(train.owner))
             || train.graph == null || train.derailed || Math.abs(train.speed) > .00001 || !isStock(train)
             || !Create.RAILWAYS.trains.containsKey(train.id) || previous != train.carriages.getLast()
-            || E235Layout.isReversed(car.getContraption()) || previous.presentInMultipleDimensions())
+            || (!joining && E235Layout.isReversed(car.getContraption())) || previous.presentInMultipleDimensions())
             return E235CarItem.fail(owner,"couple_end");
         if (!E235Layout.isUniform(car.getContraption()))
             return E235CarItem.fail(owner,"couple_height");
+        if (stock.e5 != E5.is(train)) {
+            return E235CarItem.fail(owner, "couple_stock");
+        }
+        if (stock.e5 && !E5.accepts(E5Coupling.nextNumber(previous), item)) {
+            return E235CarItem.fail(owner, "e5_order");
+        }
         if (stock.seibu != Seibu2071.is(train)) return E235CarItem.fail(owner,"couple_stock");
         int length = train.carriages.size();
         if (stock.seibu && (length >= Seibu2071.NUMBERS.size() || E235CarItem.isMotor(item) != (length < 7)))
@@ -67,24 +76,30 @@ public final class E235Formation {
         Vec3 forward = Vec3.atLowerCornerOf(front.getNormal());
         if (!front.getAxis().isHorizontal() || direction.dot(forward) < .99999)
             return E235CarItem.fail(owner,"straight");
-        Vec3 center = tail.subtract(forward.scale(GAP+E235Layout.BOGEY_SPACING/2.)).add(0,-1,0);
+        Vec3 center = tail.subtract(forward.scale(stock.e5 ? (joining ? E5Coupling.PITCH : E5.PITCH) - E5.BOGEY_SPACING / 2. : GAP + E235Layout.BOGEY_SPACING / 2.)).add(0,-1,0);
         BlockPos track = BlockPos.containing(center.add(0,.01,0));
         Vec3 residual = center.subtract(Vec3.atBottomCenterOf(track));
         double drift = residual.dot(forward);
         if (residual.subtract(forward.scale(drift)).lengthSqr() > .0001)
             return E235CarItem.fail(owner,"straight");
-        return E235CarItem.place(world, track, front, owner, item, previous, drift);
+        var result = E235CarItem.place(world, track, front, owner, item, previous, drift);
+        if (joining && result.consumesAction())
+            owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.create_real_trains.e5_attached"), true);
+        return result;
     }
 
     static void append(ServerLevel world, Train train, Carriage added, ItemStack item) {
-        boolean reversed = !E235CarItem.isIntermediate(item);
-        var prefab = new E235Prefab(world,item,!reversed,reversed,Seibu2071.number(added));
+        boolean joining = E5.number(added) == 1;
+        boolean coach = E235CarItem.isIntermediate(item);
+        boolean reversed = !joining && !coach;
+        var prefab = new E235Prefab(world, item, coach, reversed, Seibu2071.number(added), E5.number(added), joining);
+        if (joining) added.leadingBogey().bogeyData.putInt(CabDoors.MASK, 1 << E5Coupling.COVER);
         var priorCars = train.carriages;
         var priorGaps = train.carriageSpacing;
         var cars = new ArrayList<>(priorCars);
         var gaps = new ArrayList<>(priorGaps);
         cars.add(added);
-        gaps.add(GAP);
+        gaps.add(E5.is(train) ? (joining ? E5Coupling.PITCH : E5.PITCH) - E5.BOGEY_SPACING : GAP);
         added.setTrain(train);
         resize(train,cars,gaps);
         try {
@@ -94,6 +109,13 @@ public final class E235Formation {
             throw failure;
         }
         train.doubleEnded = reversed;
+        if (E5.is(train)) {
+            var at = added.leadingBogey().getAnchorPosition();
+            if (at != null) {
+                world.playSound(null, at.x, at.y, at.z, E235Sounds.E5_COUPLE.get(),
+                    net.minecraft.sounds.SoundSource.NEUTRAL, .8f, 1);
+            }
+        }
         refresh(world,train);
     }
 
@@ -103,8 +125,16 @@ public final class E235Formation {
         cars.removeLast();
         gaps.removeLast();
         resize(train,cars,gaps);
-        train.doubleEnded = false;
+        train.doubleEnded = E5.number(cars.getLast()) == 10;
         refresh(world,train);
+    }
+
+    static void detachRescue(ServerLevel world, Train train) {
+        int kept = E5Coupling.UNIT;
+        resize(train, new ArrayList<>(train.carriages.subList(0, kept)),
+            new ArrayList<>(train.carriageSpacing.subList(0, kept - 1)));
+        train.doubleEnded = true;
+        refresh(world, train);
     }
 
     private static void resize(Train train,List<Carriage> cars,List<Integer> gaps) {
@@ -133,6 +163,7 @@ public final class E235Formation {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
     static void packets(RegisterPayloadHandlersEvent event) {
+        E5Coupling.packets(event);
         event.registrar("1").playToClient(FormationUpdate.TYPE,FormationUpdate.CODEC,(packet,ctx) -> {
             var incoming = packet.train();
             var manager = Create.RAILWAYS.sided(ctx.player().level());

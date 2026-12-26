@@ -2,11 +2,16 @@ package net.createtraincontrol.gametest;
 
 import java.util.List;
 
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.trains.track.TrackBlock;
+import com.simibubi.create.content.trains.track.TrackShape;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.power.RailBlocks;
+import net.createtraincontrol.power.TrackWiring;
 import net.createtraincontrol.registry.CTBlocks;
 import net.createtraincontrol.train.TrainElectric;
 import net.createtraincontrol.train.TrainTraction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -15,6 +20,40 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CreateTrainControl.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class RailwaySupplyGameTests {
+    @GameTest(template = "test_substations", timeoutTicks = 100)
+    public static void changingWireSystemsReplacesTheOldMastSpacing(GameTestHelper h) {
+        var level = h.getLevel();
+        var track = AllBlocks.TRACK.getDefaultState().setValue(TrackBlock.SHAPE, TrackShape.XO);
+        for (int x = 1; x <= 21; ++x) h.setBlock(new BlockPos(x, 2, 3), track);
+        var from = h.absolutePos(new BlockPos(2, 2, 3));
+        var to = from.east(18);
+        h.runAfterDelay(15, () -> {
+            try {
+                h.assertTrue(TrackWiring.connect(level, from, to, null, 8) == 19
+                        && TrackWiring.hasMast(level, from.east(8)) && TrackWiring.hasMast(level, from.east(16)),
+                    "Conventional line has two intermediate masts");
+                h.assertTrue(TrackWiring.connectShinkansen(level, from, to, null, 12) == 19
+                        && !TrackWiring.hasMast(level, from.east(8)) && !TrackWiring.hasMast(level, from.east(16))
+                        && TrackWiring.hasMast(level, from.east(12))
+                        && TrackWiring.hasMast(level, from) && TrackWiring.hasMast(level, to),
+                    "Conversion uses only the new spacing and keeps both endpoints");
+                h.assertTrue(TrackWiring.connectShinkansen(level, from, to, null, 16) == 19
+                        && TrackWiring.hasMast(level, from.east(12)) && TrackWiring.hasMast(level, from.east(16)),
+                    "Overlapping spans of the same system retain their existing masts");
+                h.assertTrue(TrackWiring.connect(level, from, to, null, 8) == 19
+                        && !TrackWiring.hasMast(level, from.east(12))
+                        && TrackWiring.hasMast(level, from.east(8)) && TrackWiring.hasMast(level, from.east(16)),
+                    "Converting back restores the conventional spacing");
+                var single = from.east(8).getX() % 12 == 0 ? from.east(16) : from.east(8);
+                h.assertTrue(TrackWiring.connectShinkansen(level, single, single, null, 12) == 1
+                        && !TrackWiring.hasMast(level, single), "Single-track conversion also clears a displaced mast");
+            } finally {
+                TrackWiring.disconnect(level, from, to, null);
+            }
+            h.succeed();
+        });
+    }
+
     @GameTest(template = "test_empty")
     public static void collectorsBelongToTheirOwnCarriages(GameTestHelper h) {
         var rig = TrainTractionGameTests.rig(h, 3, RailBlocks.PANTOGRAPH.get().defaultBlockState(),
@@ -37,7 +76,7 @@ public class RailwaySupplyGameTests {
     public static void tractionCutoffFollowsTheLineRating(GameTestHelper h) {
         var train = TrainTractionGameTests.rig(h, 1, RailBlocks.MOTOR.get().defaultBlockState()).train();
         var bus = TrainElectric.get(train);
-        for (int volts : new int[] {600, 1500, 3000, 20000}) {
+        for (int volts : new int[] {600, 1500, 3000, 20000, 25000}) {
             bus.nominalOverride = volts;
             h.assertTrue(TrainElectric.live(train, volts * .7), "A modest drop keeps the converter connected");
             h.assertFalse(TrainElectric.live(train, volts * .6), "An excessive drop cuts out the converter");

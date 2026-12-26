@@ -28,7 +28,8 @@ final class CatenaryScreen extends ScrollFitScreen {
     private CatenaryScreen(Open initial) {
         super(text("settings"));
         this.initial = initial;
-        item = Component.translatable(initial.manual() ? "item.create_real_trains.high_capacity_wire_spool"
+        item = Component.translatable(initial.shinkansen() ? "item.create_real_trains.shinkansen_catenary"
+            : initial.manual() ? "item.create_real_trains.high_capacity_wire_spool"
             : "item.create_real_trains.electrified_track");
         automatic = initial.allowed() && !initial.manual() && initial.automatic();
         spacing = Math.clamp(initial.spacing(), MIN, MAX);

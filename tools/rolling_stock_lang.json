@@ -506,5 +506,105 @@
   "createrealtrain.audio.remaining": [
     "%s rail sections remain",
     "継ぎ目の指定区間は残り %s 件です"
+  ],
+  "item.create_real_trains.e5_cab": [
+    "E5 Shinkansen • E523 (Car 1)",
+    "E5系新幹線 E523形（1号車）"
+  ],
+  "item.create_real_trains.e5_motor": [
+    "E5 Shinkansen • Standard (Cars 2–8)",
+    "E5系新幹線 普通車（2～8号車）"
+  ],
+  "item.create_real_trains.e5_green": [
+    "E5 Shinkansen • E515 Green Car (Car 9)",
+    "E5系新幹線 E515形 グリーン車（9号車）"
+  ],
+  "item.create_real_trains.e5_granclass": [
+    "E5 Shinkansen • E514 GranClass (Car 10)",
+    "E5系新幹線 E514形 グランクラス（10号車）"
+  ],
+  "item.create_real_trains.shinkansen_catenary": [
+    "Shinkansen Catenary Kit (25 kV AC)",
+    "新幹線用コンパウンド架線キット（交流25 kV）"
+  ],
+  "subtitle.create_real_trains.e5_open": [
+    "E5 doors open",
+    "E5系のドアが開く"
+  ],
+  "subtitle.create_real_trains.e5_close": [
+    "E5 doors close",
+    "E5系のドアが閉まる"
+  ],
+  "subtitle.create_real_trains.e5_release": [
+    "E5 brakes release",
+    "E5系のブレーキが緩む"
+  ],
+  "subtitle.create_real_trains.e5_couple": [
+    "E5 coupler moves",
+    "E5系の連結器が作動する"
+  ],
+  "power.create_real_trains.shinkansen_hint": [
+    "Use on two tracks to install dedicated 25 kV AC, 50 Hz overhead wire.",
+    "線路の両端を選んで交流25 kV・50 Hz専用の架線を張ります。"
+  ],
+  "message.create_real_trains.e5_order": [
+    "Add car 1, seven standard cars, the Green Car, then GranClass.",
+    "1号車、普通車7両、グリーン車、グランクラスの順に連結してください。"
+  ],
+  "message.create_real_trains.e5_nose": [
+    "Stop the 10-car set and open the nose cover on car 10 to couple.",
+    "10両編成を停車させ、10号車の連結器カバーを開けてください。"
+  ],
+  "message.create_real_trains.e5_linked": [
+    "Use the cab at the end of the coupled train.",
+    "連結中は編成のいちばん端の運転台を使用してください。"
+  ],
+  "message.create_real_trains.e5_release": [
+    "Stop, end driving and clear passengers from the rear unit before uncoupling.",
+    "停車して運転操作を終了し、後ろの編成から降車して切り離してください。"
+  ],
+  "message.create_real_trains.e5_detached": [
+    "Uncoupled and returned %s cars.",
+    "切り離した%s両を返却しました。"
+  ],
+  "message.create_real_trains.e5_attached": [
+    "Nose couplers engaged.",
+    "先頭部の連結器がつながりました。"
+  ],
+  "message.create_real_trains.granclass_seat": [
+    "GranClass recline %s°",
+    "グランクラス リクライニング %s°"
+  ],
+  "create_real_trains.ponder.e5_formation.header": [
+    "Assembling and powering the E5 Shinkansen",
+    "E5系新幹線の組み立てと給電"
+  ],
+  "create_real_trains.ponder.e5_formation.text_1": [
+    "Wire both ends with the Shinkansen kit. Set the substation to 25 kV AC, 50 Hz.",
+    "新幹線用キットで線路の両端を指定し、変電所を交流25 kV・50 Hzに設定します。"
+  ],
+  "create_real_trains.ponder.e5_formation.text_2": [
+    "Place the E523 cab on straight track. Leave room behind the cab for nine cars.",
+    "直線に1号車のE523形を置きます。後方に9両分の空間を確保しましょう。"
+  ],
+  "create_real_trains.ponder.e5_formation.text_3": [
+    "Add seven standard cars in order. Cars 3 and 7 carry the pantographs.",
+    "普通車を7両つなぎます。3・7号車にパンタグラフが付きます。"
+  ],
+  "create_real_trains.ponder.e5_formation.text_4": [
+    "Add the E515 Green Car as car 9.",
+    "9号車はE515形グリーン車です。"
+  ],
+  "create_real_trains.ponder.e5_formation.text_5": [
+    "Finish with the E514 GranClass cab. Close the doors and check the overhead voltage before driving.",
+    "最後に10号車のE514形グランクラスをつなぎます。出発前に閉扉と架線電圧を確認してください。"
+  ],
+  "create_real_trains.ponder.e5_formation.text_6": [
+    "For a second set, stop and open the nose on car 10. Attach another E523 cab.",
+    "増結する場合は停車し、10号車の先頭カバーを開けて、次のE523形をつなぎます。"
+  ],
+  "message.create_real_trains.e5_near": [
+    "Stand beside the E5 or board it.",
+    "設定するE5系に乗るか、車体のそばに立ってください。"
   ]
 }

@@ -31,7 +31,7 @@ public final class CarGpuMesh {
     private static final boolean ENABLED = !Boolean.getBoolean("createrealtrain.disableCarVbo");
     private static final int BUDGET = 64 << 20;
     private static final IdentityHashMap<CarMesh.Batch,VertexBuffer> BUFFERS = new IdentityHashMap<>();
-    private static ShaderInstance shader;
+    private static ShaderInstance shader, e5Shader;
     private static int residentBytes;
 
     private CarGpuMesh() {}
@@ -46,6 +46,9 @@ public final class CarGpuMesh {
             CarMesh.invalidate();
             shader = next;
         });
+        var e5 = ResourceLocation.fromNamespaceAndPath("create_real_trains","e5");
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),e5,DefaultVertexFormat.NEW_ENTITY),
+                next -> e5Shader = next);
     }
 
     static void clear() {
@@ -62,18 +65,21 @@ public final class CarGpuMesh {
             && !IrisShaders.packInUse() && !IrisShaders.shadowPass();
     }
 
-    private static VertexBuffer upload(CarMesh.Batch batch, int bytes) {
+    private static VertexBuffer upload(CarMesh.Batch batch, int bytes, boolean smooth) {
         var buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
         try (var arena = new ByteBufferBuilder(bytes)) {
             var out = new BufferBuilder(arena,VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
             float[] v = batch.vertices(), normals = batch.normals();
+            var curved = smooth ? E5Renderer.smoothNormals(v,normals) : null;
             for (int i=0, n=0; i<v.length; i+=20, n+=3) {
                 // The two light-map coordinates store face flags. Actual lighting changes per draw.
                 int cabin = batch.saloonTints()!=null && batch.saloonTints()[i/5]!=0 ? 1 : 0;
                 int mask = batch.paint()==null ? 0 : batch.paint().mask[i/20];
                 for (int p=i; p<i+20; p+=5) {
+                    var nrm = curved == null ? null : curved[p/5];
                     out.addVertex(v[p],v[p+1],v[p+2],-1,v[p+3],v[p+4],OverlayTexture.NO_OVERLAY,
-                        cabin | (mask<<16),normals[n],normals[n+1],normals[n+2]);
+                        cabin | (mask<<16),nrm == null ? normals[n] : nrm.x,
+                        nrm == null ? normals[n+1] : nrm.y,nrm == null ? normals[n+2] : nrm.z);
                 }
             }
             buffer.bind();
@@ -92,6 +98,13 @@ public final class CarGpuMesh {
 
     static boolean draw(CarMesh.Batch batch, PoseStack.Pose pose, RenderType surface, Vec3 eye,
                         int light, int cabinLight, int finish) {
+        return draw(batch,pose,surface,eye,light,cabinLight,finish,null);
+    }
+
+    static boolean draw(CarMesh.Batch batch, PoseStack.Pose pose, RenderType surface, Vec3 eye,
+                        int light, int cabinLight, int finish, float[] snow) {
+        ShaderInstance shader = snow == null ? CarGpuMesh.shader : e5Shader;
+        if (shader == null) return false;
         int layer = batch.layer();
         // Sorted windows, decals and state-dependent lamp geometry stay in their own passes.
         if (layer!=0 && layer!=3 && layer!=4 && layer!=5 && layer!=7 || batch.vertices().length<20*12) return false;
@@ -99,7 +112,7 @@ public final class CarGpuMesh {
         if (buffer==null) {
             int bytes = batch.vertices().length/5 * DefaultVertexFormat.NEW_ENTITY.getVertexSize();
             if (bytes > BUDGET-residentBytes) return false;
-            buffer = upload(batch,bytes);
+            buffer = upload(batch,bytes,snow != null && layer == 7);
         }
         int rgb = E235Variant.lineColor(finish);
         var paint = batch.paint();
@@ -110,7 +123,10 @@ public final class CarGpuMesh {
             shader.safeGetUniform("CarLight").set((float)LightTexture.block(light),LightTexture.sky(light),
                 LightTexture.block(cabinLight),LightTexture.sky(cabinLight));
             shader.safeGetUniform("CarEye").set((float)eye.x,(float)eye.y,(float)eye.z,(float)layer);
-            shader.safeGetUniform("CarPaint").set(((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,
+            if (snow != null) {
+                shader.safeGetUniform("CarSnow").set(snow[0],snow[1],snow[2],snow[3]);
+                shader.safeGetUniform("CarSnowEnd").set(snow[4]);
+            } else shader.safeGetUniform("CarPaint").set(((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,
                 finish==0 || paint==null ? 0f : (finish&E235Variant.RAPID)!=0 ? 2f : 1f);
             if (paint!=null) shader.safeGetUniform("CarWhite").set(paint.whiteU,paint.whiteV);
             buffer.bind();

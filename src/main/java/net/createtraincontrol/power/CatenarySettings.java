@@ -71,23 +71,24 @@ public record CatenarySettings(boolean automatic, int spacing) {
             var settings = read(stack);
             var session = new Session(++sequence, hand, player.getInventory().selected, stack.copy(), player.tickCount + 12000);
             OPEN.put(server, session);
-            PacketDistributor.sendToPlayer(server, new Open(session.id, stack.getItem() instanceof HighCapacitySpoolItem,
+            PacketDistributor.sendToPlayer(server, new Open(session.id, stack.is(net.createtraincontrol.registry.CTItems.SHINKANSEN_SPOOL.get()), stack.getItem() instanceof HighCapacitySpoolItem,
                 RailBlocks.AUTO.get(), settings.automatic, settings.spacing, RailBlocks.SPACING.get()));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
-    record Open(int id, boolean manual, boolean allowed, boolean automatic, int spacing, int serverDefault)
+    record Open(int id, boolean shinkansen, boolean manual, boolean allowed, boolean automatic, int spacing, int serverDefault)
             implements CustomPacketPayload {
         static final Type<Open> TYPE = new Type<>(CreateTrainControl.location("open_catenary_settings"));
         static final StreamCodec<RegistryFriendlyByteBuf, Open> CODEC = StreamCodec.of((buf, p) -> {
             buf.writeVarInt(p.id);
+            buf.writeBoolean(p.shinkansen);
             buf.writeBoolean(p.manual);
             buf.writeBoolean(p.allowed);
             buf.writeBoolean(p.automatic);
             buf.writeVarInt(p.spacing);
             buf.writeVarInt(p.serverDefault);
-        }, buf -> new Open(buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
+        }, buf -> new Open(buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
             buf.readVarInt(), buf.readVarInt()));
 
         @Override public Type<Open> type() { return TYPE; }

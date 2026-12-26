@@ -29,7 +29,7 @@ public final class E235Drive {
 
     /** Select a reversible CTCS curve without changing the saved assembly or the timetable. */
     public static void selectCabProfile(Train train, TrainTraction.State state) {
-        if (!E235Formation.isStock(train) || Seibu2071.is(train)) return;
+        if (!E235Formation.isE235(train)) return;
         var cab = CABS.get(train);
         boolean rapid=E235Variant.rapid(train);
         if (!rapid && TrainMascon.session(train) == null) {

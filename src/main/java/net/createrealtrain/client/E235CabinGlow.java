@@ -4,6 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import java.util.Objects;
 import net.createrealtrain.E235Layout;
+import net.createrealtrain.E5;
+import net.createrealtrain.E5InteriorLayout;
 import net.createrealtrain.Seibu2071;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -84,16 +86,26 @@ public final class E235CabinGlow {
         var car = entity.getContraption();
         var center = entity.toGlobalVector(E235Layout.center(car),partial);
         if (center.distanceToSqr(view)>45*45) return;
+        int number = E5.number(car);
+        int doors = E5.doorPairs(number);
+        int count = number == 0 ? APERTURES_PER_SIDE : doors + (E5InteriorLayout.rows(number) + 3) / 4;
         for (int side=-1;side<=1;side+=2) {
             var outward = entity.applyRotation(new Vec3(.78*side,-.626,0),partial).normalize();
-            for (int index=0;index<APERTURES_PER_SIDE;index++) {
-                int door = (side<0 ? 0 : 4)+index/2;
-                double doorZ = E235Layout.passengerDoorZ(car,door);
-                boolean doorway = (index&1)==0;
+            for (int index=0;index<count;index++) {
+                int door = (side<0 ? 0 : 4)+(number == 0 ? index/2 : index);
+                boolean doorway = number == 0 ? (index&1)==0 : index < doors;
                 double opening = doorway ? CarRenderer.passengerDoorOpening(entity,door,partial) : 0;
-                double z = doorway ? doorZ+.54*(1-opening)
-                    : (doorZ+E235Layout.passengerDoorZ(car,door+1))*.5;
-                var origin = entity.toGlobalVector(E235Layout.point(car,side*2.632,4.26-.37*opening,z),partial);
+                double z;
+                if (number != 0) {
+                    z = doorway ? E235Layout.passengerDoorZ(car,door) :
+                        E5InteriorLayout.first(number) + Math.min(E5InteriorLayout.rows(number)-1, (index-doors)*4+1) * E5InteriorLayout.pitch(number);
+                } else {
+                    double doorZ = E235Layout.passengerDoorZ(car,door);
+                    z = doorway ? doorZ+.54*(1-opening)
+                        : (doorZ+E235Layout.passengerDoorZ(car,door+1))*.5;
+                }
+                var origin = entity.toGlobalVector(E235Layout.point(car,side*(number == 0 ? 2.632 : 3.02),
+                        (number == 0 ? 4.26 : 4.04)-.37*opening,z),partial);
                 double distance = origin.distanceTo(view);
                 if (distance>=RANGE_FROM_CAMERA) continue;
                 var cell = BlockPos.containing(origin);

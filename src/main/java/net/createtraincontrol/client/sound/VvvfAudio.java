@@ -74,11 +74,23 @@ public final class VvvfAudio {
             if (train == null || train.derailed || !TrainSoundPacket.fresh(id) || (speed < .002)) {
                 continue;
             }
+            boolean e5 = net.createrealtrain.E5.is(train);
             for (var carriage : train.carriages) {
                 var car = carriage.getDimensionalIfPresent(mc.level.dimension());
                 Vec3 position = car == null ? null : car.leadingAnchor();
                 if (position == null) {
                     continue;
+                }
+                if (e5 && car.trailingAnchor() != null) {
+                    // Project onto the near side of each car. A point at the leading axle alone
+                    // jumps by 32 m as the next vehicle comes past a stationary listener.
+                    var axis = car.trailingAnchor().subtract(position);
+                    double length = axis.length();
+                    if (length > .1) {
+                        var unit = axis.scale(1 / length);
+                        double along = mc.player.position().subtract(position).dot(unit);
+                        position = position.add(unit.scale(Math.clamp(along, -4, length + 4)));
+                    }
                 }
                 double distance = position.distanceToSqr(mc.player.position());
                 if (!Double.isFinite(distance) || distance > range * range
@@ -198,6 +210,9 @@ public final class VvvfAudio {
         final SiemensGtoV23Audio siemensV23;
         final net.createtraincontrol.train.sound.TractionMotorSynth motor;
         final UUID e235Id;
+        final boolean shinkansen;
+        volatile double cabin;
+        private double lastRange = Double.NaN;
         final net.createrealtrain.audio.e235.E235DriveSynth e235Synth;
         volatile double e235Mix;
         volatile double motorVolume;
@@ -227,6 +242,7 @@ public final class VvvfAudio {
             volume = TrainSoundConfig.VOLUME.get().floatValue();
             pitch = 1;
             var e235Train = CreateClient.RAILWAYS.trains.get(train);
+            shinkansen = net.createrealtrain.E5.is(e235Train);
             if (net.createrealtrain.E235Formation.isE235(e235Train)
                     && e235Train.carriages.stream().anyMatch(net.createrealtrain.E235Formation::isE235Motor)) {
                 e235Id = train;
@@ -238,6 +254,14 @@ public final class VvvfAudio {
         }
 
         void update(Candidate candidate) {
+            if (shinkansen) {
+                cabin = net.createrealtrain.audio.spatial.SpatialAudio.inside(candidate.id()) ? 1 : 0;
+                double range = Math.sqrt(candidate.distance());
+                double radial = Double.isNaN(lastRange) ? 0 : Math.clamp((range - lastRange) * 20, -90, 90);
+                double targetPitch = cabin > 0 ? 1 : 343 / (343 + radial);
+                pitch += (float) ((targetPitch - pitch) * .38);
+                lastRange = range;
+            }
             motorVolume = TrainSoundConfig.MOTOR_VOLUME.get() * ExteriorRunningSound.driveGain(candidate.id());
             x = candidate.position().x;
             y = candidate.position().y;
@@ -286,6 +310,10 @@ public final class VvvfAudio {
 
         @Override
         public CompletableFuture<AudioStream> getStream(SoundBufferLibrary buffers, Sound sound, boolean looping) {
+            if (shinkansen) {
+                return CompletableFuture.completedFuture(new net.createrealtrain.audio.e5.E5DriveStream(
+                    () -> control, () -> motorVolume / .35, () -> cabin));
+            }
             if (e235Synth != null) {
                 return CompletableFuture.completedFuture(new net.createrealtrain.audio.e235.E235DriveStream(e235Synth,
                     () -> control, () -> e235Mix * motorVolume / .35));

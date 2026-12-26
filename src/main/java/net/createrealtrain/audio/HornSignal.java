@@ -26,7 +26,7 @@ public record HornSignal(int entity, int stage) implements CustomPacketPayload {
             if (packet.stage < 0 || packet.stage > 2) return;
             if (ctx.player() instanceof ServerPlayer driver) {
                 if (!(driver.level().getEntity(packet.entity) instanceof CarriageContraptionEntity car)
-                    || car.getCarriage() == null || !E235Formation.isE235(car.getCarriage().train)
+                    || car.getCarriage() == null || !(E235Formation.isE235(car.getCarriage().train) || net.createrealtrain.E5.is(car.getCarriage().train))
                     || !car.getControllingPlayer().filter(driver.getUUID()::equals).isPresent()
                     || driver.distanceToSqr(car) > 32 * 32) return;
                 PacketDistributor.sendToPlayersTrackingEntity(car, packet);

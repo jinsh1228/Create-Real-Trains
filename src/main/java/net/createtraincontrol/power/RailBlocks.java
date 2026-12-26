@@ -110,9 +110,7 @@ public final class RailBlocks {
             if (player.isHolding(FEEDER_WIRE.get()) || player.isHolding(STATION_CABLE.get())) return InteractionResult.PASS;
             if (world instanceof ServerLevel level && level.getBlockEntity(pos) instanceof PlantEntity plant) {
                 if (player.isShiftKeyDown() && player.mayBuild() && level.mayInteract(player, pos)) {
-                    plant.mode = (plant.mode + 1) % 3;
-                    plant.setChanged();
-                    plant.publish(level);
+                    plant.cycleMode(level);
                 }
                 player.displayClientMessage(Component.literal(plant.label() + "  " + RailPower.status(level, pos)), true);
             }
@@ -132,6 +130,8 @@ public final class RailBlocks {
     }
 
     public static final class PlantEntity extends KineticBlockEntity {
+        // Mode 0, 1 and 2 are already stored in worlds. Append new systems after them.
+        private static final int AC_25_KV_50_HZ = 3;
         int mode;
         private double lastOutput;
         final EnergyStorage energy = new EnergyStorage(500_000, 50_000, 0) {
@@ -154,16 +154,54 @@ public final class RailBlocks {
         }
 
         int nominal() {
-            return mode == 1 ? 20000 : mode == 2 ? 600 : 1500;
+            return switch (mode) {
+                case 1 -> 20_000;
+                case 2 -> 600;
+                case AC_25_KV_50_HZ -> RailPower.SHINKANSEN_VOLTS;
+                default -> 1_500;
+            };
         }
 
         String label() {
-            return mode == 1 ? "AC 20 kV" : "DC " + nominal() + " V";
+            return switch (mode) {
+                case 1 -> "AC 20 kV";
+                case AC_25_KV_50_HZ -> "AC 25 kV 50 Hz";
+                default -> "DC " + nominal() + " V";
+            };
+        }
+
+        private void cycleMode(ServerLevel level) {
+            int oldImpact = shaftImpact();
+            mode = (mode + 1) % (AC_25_KV_50_HZ + 1);
+            if (shaftImpact() != oldImpact && hasNetwork()) {
+                getOrCreateNetwork().updateStressFor(this, calculateStressApplied());
+            }
+            // An overloaded shaft stops immediately. Do not publish its previous capacity.
+            lastOutput = relay() ? 0 : capacityKW(rotaryKW());
+            notifyUpdate();
+            publish(level);
+        }
+
+        // Gameplay conversion of 1 SU to 1 kW. The high-speed mode draws the extra shaft load.
+        private int shaftImpact() {
+            if (relay()) {
+                return 0;
+            }
+            return mode == AC_25_KV_50_HZ ? 48 : 16;
+        }
+
+        int rotaryKW() {
+            return (int) (Math.abs(getSpeed()) * shaftImpact());
+        }
+
+        private int capacityKW(int rotary) {
+            return rotary + Math.min(50_000, energy.getEnergyStored());
         }
 
         @Override
         public float calculateStressApplied() {
-            return relay() ? 0 : 16;
+            lastStressApplied = shaftImpact();
+            return lastStressApplied;
         }
 
         void publish(ServerLevel level) {
@@ -177,10 +215,10 @@ public final class RailBlocks {
                 return;
             }
             if (!relay()) {
-                int rotary = (int) (Math.abs(getSpeed()) * 16);
+                int rotary = rotaryKW();
                 int load = Math.max(1, (int) Math.ceil(RailPower.load(server, worldPosition)));
                 int fe = Math.min(energy.getEnergyStored(), Math.max(0, load - rotary));
-                lastOutput = rotary + Math.min(50000, energy.getEnergyStored());
+                lastOutput = capacityKW(rotary);
                 if (fe > 0) {
                     energy.deserializeNBT(server.registryAccess(), net.minecraft.nbt.IntTag.valueOf(energy.getEnergyStored() - fe));
                     setChanged();
@@ -199,7 +237,8 @@ public final class RailBlocks {
         @Override
         protected void read(CompoundTag tag, HolderLookup.Provider lookup, boolean client) {
             super.read(tag, lookup, client);
-            mode = Math.clamp(tag.getInt("Mode"), 0, 2);
+            int saved = tag.getInt("Mode");
+            mode = saved >= 0 && saved <= AC_25_KV_50_HZ ? saved : 0;
             if (tag.contains("Buffer", 3)) {
                 energy.deserializeNBT(lookup, tag.get("Buffer"));
             }

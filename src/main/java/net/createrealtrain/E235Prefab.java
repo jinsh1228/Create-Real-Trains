@@ -17,15 +17,26 @@ import org.apache.commons.lang3.tuple.Pair;
 /** Builds the native CarriageContraption in memory, without modifying any world blocks. */
 final class E235Prefab extends CarriageContraption {
     E235Prefab(ServerLevel level, ItemStack item, boolean motor, boolean reversed, int number) {
+        this(level, item, motor, reversed, number, 0);
+    }
+
+    E235Prefab(ServerLevel level, ItemStack item, boolean motor, boolean reversed, int number, int car) {
+        this(level, item, motor, reversed, number, car, false);
+    }
+
+    E235Prefab(ServerLevel level, ItemStack item, boolean motor, boolean reversed, int number, int car, boolean linked) {
         super(reversed ? Direction.NORTH : Direction.SOUTH);
-        int shift = reversed ? -E235Layout.BOGEY_SPACING : 0;
+        int shift = reversed ? -(car != 0 ? E5.BOGEY_SPACING : E235Layout.BOGEY_SPACING) : 0;
         boolean trailer = E235CarItem.isTrailer(item);
-        E235Layout plan = trailer ? E235Layout.TRAILER : number==0 ? (motor ? E235Layout.MOTOR : E235Layout.CAB) : E235Layout.seibuLayout(motor);
+        E235Layout plan = car != 0 ? E235Layout.e5(car) : trailer ? E235Layout.TRAILER : number==0 ? (motor ? E235Layout.MOTOR : E235Layout.CAB) : E235Layout.seibuLayout(motor);
         anchor = BlockPos.ZERO;
-        BlockPos origin = E235Layout.SCALED_ORIGIN.offset(0,0,shift);
+        BlockPos origin = (car != 0 ? E5.ORIGIN : E235Layout.SCALED_ORIGIN).offset(0,0,shift);
         bounds = new AABB(origin);
         CompoundTag markerData = new CompoundTag();
         markerData.putInt("LayoutVersion", 5);
+        if (car != 0) {
+            markerData.putInt(E5.CAR, car);
+        }
         if (motor) markerData.putBoolean("MotorCoach", true);
         if (trailer) markerData.putBoolean(E235Layout.TRAILER_KEY, true);
         if (number!=0) markerData.putInt(Seibu2071.CAR_NUMBER,number);
@@ -38,8 +49,10 @@ final class E235Prefab extends CarriageContraption {
             BlockState state = !motor && pos.equals(plan.controls)
                 ? E235Stock.CONTROLS.get().defaultBlockState().setValue(ControlsBlock.FACING, Direction.SOUTH)
                     .setValue(ControlsBlock.OPEN,true).setValue(E235ControlsBlock.COMPACT,true).setValue(E235ControlsBlock.SCALED,true)
-                    .setValue(E235ControlsBlock.SEIBU,number!=0)
+                    .setValue(E235ControlsBlock.SEIBU,number!=0).setValue(E235ControlsBlock.SHINKANSEN, car != 0)
                 : E235Stock.CELL.get().defaultBlockState().setValue(E235CellBlock.PROFILE, cell.palette);
+            if (linked && cell.door == E5Coupling.COVER)
+                state = state.setValue(E235CellBlock.OPEN, true);
             add(level, pos.offset(0,0,shift), state, null);
         });
         for (var seat : plan.seats) getSeats().add(seat.key().offset(0,0,shift));

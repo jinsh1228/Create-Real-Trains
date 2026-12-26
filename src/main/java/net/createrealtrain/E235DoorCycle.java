@@ -15,10 +15,15 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class E235DoorCycle {
     public static final float UNLOCK_TICKS = 2.4f, FULL_OPEN_TICKS = 57.6f;
     public static final int CONTACT_TICKS = 52, LOCK_TICKS = 71;
+    private static final int E5_OPEN_TICKS = 46;
     public static final int MANUAL_DOOR_TICKS = 9;
     public static final int AIR_OPEN_TICKS = 43, AIR_CONTACT_TICKS = 47, AIR_LOCK_TICKS = 52;
     private static final float MIN_PASSAGE = .60f / 2.25f;
     private static double passageFraction(Carriage carriage) {
+        int e5 = E5.number(carriage);
+        if (e5 != 0) {
+            return .60 / (2 * E5.doorHalf(e5) * E235Layout.COMPACT_SCALE);
+        }
         if (Seibu2071.number(carriage)!=0) return .60/(2*Seibu2071.DOOR_HALF*E235Layout.COMPACT_SCALE);
         return carriage.bogeySpacing == E235Layout.BOGEY_SPACING ? MIN_PASSAGE / E235Layout.COMPACT_SCALE : MIN_PASSAGE;
     }
@@ -39,6 +44,11 @@ public final class E235DoorCycle {
         }
 
         public float position(int id, float time, boolean pneumatic) {
+            return position(id, time, pneumatic, false);
+        }
+
+        public float position(int id, float time, boolean pneumatic, boolean shinkansen) {
+            if (shinkansen && id < 8) return e5Position(open, from, time - at);
             return value(id, open, from, time - at, pneumatic);
         }
 
@@ -47,11 +57,28 @@ public final class E235DoorCycle {
         }
 
         public boolean lit(float time, boolean pneumatic) {
+            return lit(time, pneumatic, false);
+        }
+
+        public boolean lit(float time, boolean pneumatic, boolean shinkansen) {
             float elapsed = time - at;
-            float duration = open ? (pneumatic ? AIR_OPEN_TICKS : FULL_OPEN_TICKS)
+            float duration = open ? (shinkansen ? E5_OPEN_TICKS : pneumatic ? AIR_OPEN_TICKS : FULL_OPEN_TICKS)
                                   : (pneumatic ? AIR_LOCK_TICKS : LOCK_TICKS);
             return elapsed >= 0 && elapsed < duration && (int)(elapsed / 5) % 2 == 0;
         }
+    }
+
+    // Morioka U14: warning, visible slide, then seal contact. Opening timing estimated.
+    static float e5Position(boolean open, float from, float elapsed) {
+        float start = open ? 5 : 16;
+        float end = open ? E5_OPEN_TICKS : CONTACT_TICKS;
+        float t = Mth.clamp((elapsed - start) / (end - start), 0, 1);
+        return Mth.lerp(t*t*(3-2*t), from, open ? 1f : 0f);
+    }
+
+    private static float position(Carriage car, int id, boolean open, float from, float elapsed) {
+        return E5.number(car) != 0 && id < 8 ? e5Position(open, from, elapsed)
+            : value(id, open, from, elapsed, Seibu2071.number(car) != 0);
     }
 
     public static float value(int id,boolean open,float from,float elapsed) {
@@ -81,8 +108,8 @@ public final class E235DoorCycle {
     }
     static boolean command(Carriage carriage,int id,boolean open,long time) {
         var previous=motion(carriage,id);
-        float from=previous.contains("At") ? value(id,previous.getBoolean("Open"),previous.getFloat("From"),
-            time-previous.getLong("At"),Seibu2071.number(carriage)!=0)
+        float from=previous.contains("At") ? position(carriage,id,previous.getBoolean("Open"),previous.getFloat("From"),
+            time-previous.getLong("At"))
             : (open ? 0 : 1);
         var current=new CompoundTag();
         current.putLong("At",time);
@@ -98,7 +125,7 @@ public final class E235DoorCycle {
     static boolean passageReady(Carriage carriage,int id,long time) {
         var cmd=motion(carriage,id);
         boolean open=cmd.getBoolean("Open");
-        float position=value(id,open,cmd.getFloat("From"),time-cmd.getLong("At"),Seibu2071.number(carriage)!=0);
+        float position=position(carriage,id,open,cmd.getFloat("From"),time-cmd.getLong("At"));
         return (position>=passageFraction(carriage))==open;
     }
 

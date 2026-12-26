@@ -34,19 +34,35 @@ public final class E235Clearance {
         new Part(1.45,0,.46,13.98),
         new Part(.95,.82,5.41,18.20)
     };
+    private static final Part[] E5_PARTS = {
+        new Part(3, 1.58, 5.8, 21.8), new Part(2.76, 5.8, 6.48, 21.8),
+        new Part(2.91, .22, 1.58, 21.8), new Part(.92, .8, 5.4, 22.4)
+    };
     private E235Clearance() {}
 
-    record Frame(Vec3 center,Vec3 forward,Vec3 right,Vec3 up,double horizontal,double vertical) {
+    record Frame(Vec3 center,Vec3 forward,Vec3 right,Vec3 up,double horizontal,double vertical, int stock) {
         static Frame at(Vec3 rail,Vec3 axis,double xz,double y) {
             Vec3 f=axis.normalize(),side=f.cross(UP).normalize();
-            return new Frame(rail,f,side,side.cross(f),xz,y);
+            return new Frame(rail,f,side,side.cross(f),xz,y,0);
+        }
+        Frame stock(int number) {
+            return number == 0 ? this : new Frame(center, forward, right, up, horizontal, vertical, number);
+        }
+        Part[] parts() {
+            return stock == 0 ? PARTS : E5_PARTS;
         }
         Vec3[] axes() { return new Vec3[]{forward,right,up}; }
         double radius(Part p,Vec3 axis) {
-            return horizontal*(p.halfLength*Math.abs(forward.dot(axis))+p.halfWidth*Math.abs(right.dot(axis)))
+            return horizontal*((p.halfLength + extension(p))*Math.abs(forward.dot(axis))+p.halfWidth*Math.abs(right.dot(axis)))
                 + vertical*(p.high-p.low)*.5*Math.abs(up.dot(axis));
         }
-        Vec3 middle(Part p) { return center.add(up.scale((p.high+p.low)*vertical*.5)); }
+        double extension(Part p) {
+            return (stock == 1 || stock == 10) && p == E5_PARTS[0] ? 1.4 : 0;
+        }
+        Vec3 middle(Part p) {
+            var middle = center.add(up.scale((p.high+p.low)*vertical*.5));
+            return extension(p) == 0 ? middle : middle.add(forward.scale((stock == 10 ? -1 : 1) * extension(p) * horizontal));
+        }
     }
 
     static Frame at(Carriage car, ResourceKey<Level> dimension) {
@@ -59,7 +75,7 @@ public final class E235Clearance {
         var body=entity==null ? null : entity.getContraption();
         double xz=body==null ? E235Layout.COMPACT_SCALE : E235Layout.horizontalScale(body);
         double y=body==null ? E235Layout.COMPACT_SCALE : E235Layout.heightScale(body);
-        return Frame.at(a.lerp(b,.5).add(0,E235Layout.RAIL_HEAD-1,0),a.subtract(b),xz,y);
+        return Frame.at(a.lerp(b,.5).add(0,E235Layout.RAIL_HEAD-1,0),a.subtract(b),xz,y).stock(E5.number(car));
     }
 
     /** Separating axis intervals must coincide at a common instant, including on grades.
@@ -70,7 +86,7 @@ public final class E235Clearance {
     }
 
     private static boolean intersects(Frame a,Frame b,Vec3 motion) {
-        double bound=19*(a.horizontal+b.horizontal)+motion.length()+1;
+        double bound=(a.stock != 0 || b.stock != 0 ? 25 : 19)*(a.horizontal+b.horizontal)+motion.length()+1;
         if (a.center.distanceToSqr(b.center)>bound*bound) return false;
         var aa=a.axes();
         var bb=b.axes();
@@ -82,7 +98,7 @@ public final class E235Clearance {
             var axis=x.cross(y);
             if (axis.lengthSqr()>EPS) axes[count++]=axis.normalize();
         }
-        for (var p:PARTS) for (var q:PARTS) {
+        for (var p:a.parts()) for (var q:b.parts()) {
             Vec3 relative=b.middle(q).subtract(a.middle(p));
             double enter=Double.NEGATIVE_INFINITY,exit=Double.POSITIVE_INFINITY;
             for (int i=0;i<count;i++) {
@@ -145,10 +161,10 @@ public final class E235Clearance {
                             -18.2*frame.horizontal,18.2*frame.horizontal);
                         Vec3 p=frame.center.add(frame.forward.scale(z)).add(0,1.2,0);
                         at.playSound(null,p.x,p.y,p.z,SoundEvents.ANVIL_LAND,SoundSource.BLOCKS,severe?3:1.2f,severe?.55f:.93f);
-                        at.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,severe?55:9,.65,.4,.65,.22);
+                        if (frame.stock == 0 && second.stock == 0) at.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,severe?55:9,.65,.4,.65,.22);
                         if (severe) {
                             at.playSound(null,p.x,p.y,p.z,SoundEvents.GENERIC_EXPLODE.value(),SoundSource.BLOCKS,3,.72f);
-                            at.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,p.x,p.y,p.z,15,1,.35,1,.04);
+                            if (frame.stock == 0 && second.stock == 0) at.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,p.x,p.y,p.z,15,1,.35,1,.04);
                         }
                     }
                     return true;

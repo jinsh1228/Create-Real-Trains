@@ -16,6 +16,9 @@ TEXT = {
         "The upper messenger supports the contact wire. The pantograph follows the lower wire through curves and grades.",
         "上の吊架線が下のトロリ線を支えます。パンタグラフはカーブや勾配でも下の線を追います。"),
     'create_real_trains.ponder.overhead_line.text_5': (
+        "For the E5, right-click both ends with the Shinkansen kit. This replaces conventional wire. Supply 25 kV AC at 50 Hz.",
+        "E5系は新幹線専用のキットで両端を右クリック。通常の架線も専用架線に張り替わります。交流25 kV・50 Hzで給電します。"),
+    'create_real_trains.ponder.overhead_line.text_6': (
         "Sneak-right-click the end to remove a span. To repair broken wire, right-click the damaged track with the kit.",
         "区間を撤去するには終点でスニーク右クリック。断線したときはキットでその線路を右クリックして修理します。"),
     'create_real_trains.ponder.rail_feeders.header': (
@@ -25,15 +28,18 @@ TEXT = {
         "Place the parent substation by its bottom centre, within 32 blocks of the track. Leave a clear 3 × 3 footprint and four blocks of height.",
         "線路から32ブロック以内に幅3・奥行3・高さ4の空間を確保し、最下段中央に親変電所を置きます。"),
     'create_real_trains.ponder.rail_feeders.text_2': (
-        "Supply FE or rotate an X-axis shaft. Sneak-right-click with an empty hand to change supply. Use 1500 V DC for the E235.",
-        "FEかX軸方向の回転を供給。空の手でスニーク右クリックして方式を選びます。E235系は直流1,500 Vです。"),
+        "Supply FE or turn an X-axis shaft. Sneak-right-click with an empty hand to select the supply.",
+        "FEかX軸方向の回転を供給します。空の手でスニーク右クリックすると方式が切り替わります。"),
     'create_real_trains.ponder.rail_feeders.text_3': (
+        "Use 1500 V DC for the E235 and Seibu 2071. For E5 Shinkansen wire, cycle three times to 25 kV AC at 50 Hz.",
+        "E235系・西武2071編成は直流1,500 Vです。E5系の専用架線は初期状態から3回切り替え、交流25 kV・50 Hzにします。"),
+    'create_real_trains.ponder.rail_feeders.text_4': (
         "To select a particular line, use feeder wire on the substation, then on electrified track within 48 blocks.",
         "き電線で変電所を右クリックしてから、48ブロック以内の電化線路を右クリックすると、き電先を指定できます。"),
-    'create_real_trains.ponder.rail_feeders.text_4': (
-        "Add a relay farther along the line to reduce voltage drop. It needs a powered parent. The feeds meet at an automatic section boundary.",
-        "遠くで電圧が下がるときは中継変電所を追加します。親変電所から受電し、給電範囲の境にエアセクションができます。"),
     'create_real_trains.ponder.rail_feeders.text_5': (
+        "Match the relay to the powered parent to reduce voltage drop. The feeds meet at an automatic section boundary.",
+        "中継変電所を通電中の親変電所と同じ方式にして電圧降下を抑えます。給電範囲の境にエアセクションができます。"),
+    'create_real_trains.ponder.rail_feeders.text_6': (
         "Starting manually with a pantograph on the boundary can trip the supply. At rest, lower that car’s collector with /e235 pantograph <car> down.",
         "境界上で手動発進すると保護遮断が起こります。停車中に /e235 pantograph <号車> down で該当車のパンタを下げます。"),
     'create_real_trains.ponder.station_supply.header': (

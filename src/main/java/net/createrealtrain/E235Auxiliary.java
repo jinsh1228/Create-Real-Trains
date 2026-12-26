@@ -38,6 +38,7 @@ public final class E235Auxiliary {
     public static void tick(Train train, Level level) {
         if (level.isClientSide || !E235Formation.isStock(train) || Seibu2071.is(train)) return;
         var data = train.carriages.getFirst().leadingBogey().bogeyData;
+        E235Power.rememberTravel(train, train.speed);
         E235Emergency.tick(train);
         boolean live = E235Power.energized(train);
         E235Variant.tick(train,live);
@@ -86,7 +87,7 @@ public final class E235Auxiliary {
             }
         });
         closest.forEach((server,at) -> server.connection.send(new ClientboundSoundPacket(
-            E235Sounds.E235_BRAKE_RELEASE,SoundSource.NEUTRAL,at.x,at.y,at.z,
+            E5.is(train) ? E235Sounds.E5_RELEASE : E235Sounds.E235_BRAKE_RELEASE,SoundSource.NEUTRAL,at.x,at.y,at.z,
             .30f+.46f*pressure,1.06f-.06f*pressure,server.getRandom().nextLong())));
     }
 }

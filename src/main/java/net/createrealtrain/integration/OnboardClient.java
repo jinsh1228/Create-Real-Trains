@@ -81,6 +81,12 @@ public final class OnboardClient {
         return c == null || c.state == null ? 0 : c.state.snow();
     }
 
+    /** Metres per second from the last telemetry frame, or -1 while still tracking. */
+    public static float speed(CarriageContraptionEntity entity) {
+        var car = car(entity);
+        return car == null || car.state == null ? -1 : car.state.speed();
+    }
+
     public static float collectorHeight(CarriageContraptionEntity entity) {
         var car = car(entity);
         return car == null || car.state == null ? 6.98f : car.state.collectorHeight();

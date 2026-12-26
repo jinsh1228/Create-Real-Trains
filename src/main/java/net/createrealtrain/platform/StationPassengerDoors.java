@@ -29,10 +29,21 @@ public final class StationPassengerDoors {
     public static void tick(Train train, Level level) {
         if (!(level instanceof ServerLevel server) || !E235Formation.isStock(train)) return;
         var station = train.getCurrentStation();
+        if (station == null && !train.derailed && train.speed == 0 && net.createrealtrain.E5.is(train)
+                && TrainBrakeRelease.doors(train) > 0) {
+            // The driver's key also operates the prefab doors between stations. Keep checking for
+            // carriages becoming visible, without replaying the stroke on an already served car.
+            var key = new Call(null, DoorControl.ALL);
+            for (var carriage : train.carriages) carriage.forEachPresentEntity(car -> {
+                if (!key.equals(calls.put(car, key))) apply(car, key.mode);
+            });
+            return;
+        }
         if (station == null || train.derailed || train.speed != 0) {
             for (var carriage : train.carriages) carriage.forEachPresentEntity(car -> {
                 // A manual door command while parked away from a station must remain in effect.
-                if (calls.remove(car) != null && train.speed != 0 && !train.derailed)
+                var previous = calls.remove(car);
+                if (previous != null && (train.speed != 0 || previous.station == null) && !train.derailed)
                     E235Interaction.setPassengerDoors(car, 0);
             });
             return;
@@ -78,7 +89,8 @@ public final class StationPassengerDoors {
         // Probe the whole bank, including off-centre stops and a one-block height error.
         var center = PlatformDoors.platformAnchor(car, side);
         var along = PlatformDoors.rear(car);
-        int half = E235Layout.isUniform(car.getContraption()) ? 12 : 17;
+        int half = net.createrealtrain.E5.number(car.getContraption()) != 0 ? 16
+                : E235Layout.isUniform(car.getContraption()) ? 12 : 17;
         for (int n = 0; n <= 2 * half; n++) {
             int i = (n % 2 == 0) ? n / 2 : -(n + 1) / 2;
             var pos = center.relative(along, i);

@@ -1,5 +1,7 @@
 # 文書案内
 
+[E5系新幹線の組み立て・運転・資料](e5.md) · [U4編成の車体](e5-exterior.md) · [運転台・客室・連結](e5-interior.md)
+
 [導入と依存MOD](../README.md) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [開発スキル（規約）](../.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](../.agents/skills/create-real-trains/references/design.md)
 
 Create: Real Trains（CRT）の操作、製法、設定値を機能別にまとめています。必須MODと任意MODは[配布案内](../dist/README.md)にあります。

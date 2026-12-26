@@ -1,0 +1,8 @@
+{
+  "parent": "create_real_trains:item/high_capacity_wire_spool",
+  "textures": {
+    "badge": "minecraft:block/magenta_concrete",
+    "plate": "minecraft:block/cyan_concrete",
+    "socket": "minecraft:block/cyan_concrete"
+  }
+}

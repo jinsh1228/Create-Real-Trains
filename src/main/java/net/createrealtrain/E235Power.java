@@ -53,6 +53,10 @@ public final class E235Power {
         if (bogey == null || bogey.bogeyData == null) {
             return false;
         }
+        int e5 = E5.number(car);
+        if (e5 != 0) {
+            return E5.collector(e5);
+        }
         int number = Seibu2071.number(car);
         return hasCollector(bogey.bogeyData.getBoolean("E235MotorCoach"), number)
             && (number!=0 || carriesPS33(train.carriages.size(),train.carriages.size()-index));
@@ -60,12 +64,41 @@ public final class E235Power {
 
     /** Indices are in Create carriage order. The physical car numbers count back from the other end. */
     public static boolean raised(Train train, int index) {
-        return index >= 0 && index < train.carriages.size() && installed(train, index)
-            && !train.carriages.get(index).leadingBogey().bogeyData.getBoolean(ISOLATED);
+        if (index < 0 || index >= train.carriages.size() || !installed(train, index)) {
+            return false;
+        }
+        var tag = train.carriages.get(index).leadingBogey().bogeyData;
+        if (E5.is(train) && !tag.contains(ISOLATED)) {
+            return defaultCollector(train, index);
+        }
+        return !tag.getBoolean(ISOLATED);
     }
 
     public static boolean energized(Train train) {
         return !train.derailed && TrainElectric.live(train, RailPower.voltage(train));
+    }
+
+    private static final String E5_BACKWARDS = "CRTE5LastBackwards";
+
+    // One direction per train, one automatic collector per set. The last motion survives stops and reloads.
+    static void rememberTravel(Train train, double speed) {
+        if (!E5.is(train) || train.derailed || Math.abs(speed) < 1e-5) return;
+        var head = train.carriages.getFirst().leadingBogey().bogeyData;
+        boolean reverse = speed < 0;
+        if (head.getBoolean(E5_BACKWARDS) != reverse) {
+            head.putBoolean(E5_BACKWARDS, reverse);
+            Create.RAILWAYS.markTracksDirty();
+        }
+    }
+
+    private static boolean defaultCollector(Train train, int index) {
+        int unitStart = index / E5Coupling.UNIT * E5Coupling.UNIT;
+        // An explicit setting on a short set also applies when the second collector is added.
+        int other = unitStart + (index - unitStart == 2 ? 6 : 2);
+        if (other < train.carriages.size()
+                && train.carriages.get(other).leadingBogey().bogeyData.contains(ISOLATED)) return false;
+        boolean reverse = train.carriages.getFirst().leadingBogey().bogeyData.getBoolean(E5_BACKWARDS);
+        return index - unitStart == (!reverse && train.carriages.size() - unitStart >= 7 ? 6 : 2);
     }
 
     private static boolean canSwitch(Train train, Player player) {
@@ -74,9 +107,21 @@ public final class E235Power {
     }
 
     static boolean setCar(Train train, Player player, int number, boolean up) {
-        int index = train.carriages.size() - number;
+        int index = E5.is(train) ? number - 1 : train.carriages.size() - number;
         if (!canSwitch(train, player) || index < 0 || index >= train.carriages.size() || !installed(train, index)) {
             return false;
+        }
+        if (E5.is(train)) {
+            // Persist explicit commands even when the requested shoe was already selected automatically.
+            int unitStart = index / E5Coupling.UNIT * E5Coupling.UNIT;
+            int other = unitStart + (index - unitStart == 2 ? 6 : 2);
+            int selected = up ? index : raised(train, other) ? other : -1;
+            int end = Math.min(unitStart + E5Coupling.UNIT, train.carriages.size());
+            for (int i = unitStart; i < end; i++) {
+                if (installed(train, i)) train.carriages.get(i).leadingBogey().bogeyData.putBoolean(ISOLATED, i != selected);
+            }
+            Create.RAILWAYS.markTracksDirty();
+            return true;
         }
         if (set(train, index, up, true)) {
             Create.RAILWAYS.markTracksDirty();
@@ -90,7 +135,9 @@ public final class E235Power {
         }
         var member = train.carriages.get(index);
         var data = member.leadingBogey().bogeyData;
-        if (up) {
+        if (E5.is(train)) {
+            data.putBoolean(ISOLATED, !up);
+        } else if (up) {
             data.remove(ISOLATED);
         } else {
             data.putBoolean(ISOLATED, true);
@@ -131,7 +178,15 @@ public final class E235Power {
         }
         boolean changed = false;
         for (int i = 0; i < train.carriages.size(); i++) {
-            changed |= set(train, i, raise, true);
+            if (!E5.is(train)) {
+                changed |= set(train, i, raise, true);
+            } else if (installed(train, i)) {
+                // Raising at the desk restores automatic selection on both units.
+                var data = train.carriages.get(i).leadingBogey().bogeyData;
+                if (raise) data.remove(ISOLATED);
+                else data.putBoolean(ISOLATED, true);
+                changed = true;
+            }
         }
         if (changed) {
             Create.RAILWAYS.markTracksDirty();

@@ -31,6 +31,9 @@ public final class HighCapacitySpoolItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
+        if (stack.is(net.createtraincontrol.registry.CTItems.SHINKANSEN_SPOOL.get())) {
+            tooltip.add(Component.translatable("power.create_real_trains.shinkansen_hint"));
+        }
         tooltip.add(Component.translatable("machine.create_real_trains.train.wire_rating"));
         tooltip.add(Component.translatable("power.create_real_trains.configure"));
     }
@@ -83,7 +86,10 @@ public final class HighCapacitySpoolItem extends Item {
                 tag.putString(DIMENSION, dim);
             }
         } else {
-            count = TrackWiring.connect(level, first, pos, player, CatenarySettings.read(stack).spacing());
+            int spacing = CatenarySettings.read(stack).spacing();
+            count = stack.is(net.createtraincontrol.registry.CTItems.SHINKANSEN_SPOOL.get())
+                ? TrackWiring.connectShinkansen(level, first, pos, player, spacing)
+                : TrackWiring.connect(level, first, pos, player, spacing);
             action = count > 0 ? "wired" : "missing";
         }
         CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);

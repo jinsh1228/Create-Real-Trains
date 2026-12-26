@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 public final class PantographRenderer {
-    private static final RenderType METAL = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(
+    static final RenderType METAL = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(
         "create_real_trains", "textures/block/platform_face.png"));
 
     private PantographRenderer() {}
@@ -130,7 +130,7 @@ public final class PantographRenderer {
         }
     }
 
-    private static void rod(PoseStack.Pose pose, VertexConsumer out, int light, Vec3 from, Vec3 to, double width, int color) {
+    static void rod(PoseStack.Pose pose, VertexConsumer out, int light, Vec3 from, Vec3 to, double width, int color) {
         Vec3 axis = to.subtract(from).normalize();
         Vec3 right = axis.cross(Math.abs(axis.y)>.98 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize().scale(width);
         Vec3 up = right.cross(axis).normalize().scale(width);

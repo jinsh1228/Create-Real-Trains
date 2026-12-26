@@ -1,0 +1,20 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "e5-ready",
+      "camera": [
+        8.1,
+        -58.45,
+        -4.9,
+        180,
+        10
+      ],
+      "wait": 25
+    }
+  ]
+}

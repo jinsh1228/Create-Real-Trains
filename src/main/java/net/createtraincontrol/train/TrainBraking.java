@@ -162,6 +162,9 @@ public final class TrainBraking {
      * does not stop sooner; the tables' drag only sets the top speed.
      */
     public static double running(Train train, double speed) {
+        var state = TrainTraction.state(train);
+        if (state != null && state.assembly != null && state.assembly.performance().shinkansen())
+            return state.assembly.performance().shinkansenDrag(0, speed) + curveDrag(train, speed);
         double metres = Math.abs(speed) * 20;
         return ROLLING + AIR * metres * metres + curveDrag(train, speed);
     }

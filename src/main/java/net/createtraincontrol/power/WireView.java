@@ -83,7 +83,7 @@ record WireView(ResourceLocation dimension, List<Span> lines) implements CustomP
                         if (b == null || a.pos.compareTo(pos) >= 0 || a.broken || b.broken) continue;
                         spans.add(new Span(a.wire, b.wire,
                             (a.support ? 1 : 0) | (b.support ? 2 : 0) | (a.boundary ? 4 : 0) | (b.boundary ? 8 : 0)
-                            | (a.dropper ? 16 : 0) | (b.dropper ? 32 : 0), a.lift, b.lift));
+                            | (a.dropper ? 16 : 0) | (b.dropper ? 32 : 0) | (a.shinkansen && b.shinkansen ? 192 : 0), a.lift, b.lift));
                         if (spans.size() == MAX) break outer;
                     }
                 }

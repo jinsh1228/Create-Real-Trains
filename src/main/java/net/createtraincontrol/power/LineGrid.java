@@ -16,7 +16,7 @@ final class LineGrid extends SavedData {
         int lift;
         boolean dropper;
         int height;
-        boolean clear, support, boundary, broken;
+        boolean clear, support, boundary, broken, shinkansen;
         Feed feed;
         double distance;
         long tripped;
@@ -73,6 +73,16 @@ final class LineGrid extends SavedData {
         node.broken = false;
         node.tripped = 0;
         invalidate();
+        return node;
+    }
+
+    Contact lay(BlockPos pos, Vec3 point, int height, boolean clear, boolean support, boolean shinkansen) {
+        var node = put(pos, point, height, clear, support);
+        // A splice keeps existing masts. Replacing the wire system starts its own spacing.
+        if (node.shinkansen != shinkansen) {
+            node.support = support;
+            node.shinkansen = shinkansen;
+        }
         return node;
     }
 
@@ -145,17 +155,20 @@ final class LineGrid extends SavedData {
             node.distance = v.distance;
             for (BlockPos link : node.links) {
                 Contact next = wires.get(link);
-                if (next != null && !next.broken && next.distance > v.distance) {
+                if (next != null && next.shinkansen == node.shinkansen && !next.broken && next.distance > v.distance) {
                     pending.add(new Visit(next, v.distance + next.point.distanceTo(node.point), v.source));
                 }
             }
         }
     }
 
-    private Contact nearest(BlockPos pos, int radius) {
+    private Contact nearest(BlockPos pos, int radius, boolean shinkansen) {
         double best = radius * radius + .01;
         Contact contact = null;
         for (var node : wires.values()) {
+            if (node.shinkansen != shinkansen) {
+                continue;
+            }
             double distance = pos.distSqr(node.pos);
             if (distance < best || distance == best && contact != null && node.pos.compareTo(contact.pos) < 0) {
                 best = distance;
@@ -172,7 +185,11 @@ final class LineGrid extends SavedData {
         dirty = false;
         for (var f : feeds.values()) {
             f.parent = f.relay ? null : f;
-            f.tap = f.manual == null ? nearest(f.pos, 32) : wires.get(f.manual);
+            boolean highSpeed = f.nominal == RailPower.SHINKANSEN_VOLTS;
+            f.tap = f.manual == null ? nearest(f.pos, 32, highSpeed) : wires.get(f.manual);
+            if (f.tap != null && f.tap.shinkansen != highSpeed) {
+                f.tap = null;
+            }
         }
         flood(false);
         boolean hasRelays = false;
@@ -201,7 +218,7 @@ final class LineGrid extends SavedData {
             }
             for (var link : n.links) {
                 var next = wires.get(link);
-                if (next != null && next.feed != null && n.feed != next.feed && n.pos.compareTo(link) < 0) {
+                if (next != null && next.shinkansen == n.shinkansen && next.feed != null && n.feed != next.feed && n.pos.compareTo(link) < 0) {
                     // Move the actual supply boundary off a station/signal stopping point.
                     Contact end = n;
                     Feed from = n.feed;
@@ -241,7 +258,12 @@ final class LineGrid extends SavedData {
             return 0;
         }
         Feed f = n.feed;
-        double range = f.nominal == 20000 ? 60000 : f.nominal == 600 ? 1800 : 5000;
+        // Gameplay distance scale, continuing the existing AC scaling of 3 blocks per volt.
+        double range = switch (f.nominal) {
+            case 20_000, RailPower.SHINKANSEN_VOLTS -> 3d * f.nominal;
+            case 600 -> 1_800;
+            default -> 5_000;
+        };
         double demand = Math.max(0, f.load);
         double drop = n.distance / range * (.06 + .13 * demand / 3000);
         double parentLoad = Math.max(0, f.parent.load + f.parent.local);
@@ -272,7 +294,7 @@ final class LineGrid extends SavedData {
             v.putDouble("Y", n.point.y);
             v.putDouble("Z", n.point.z);
             v.putInt("H", n.height);
-            v.putInt("Flags", (n.clear ? 1 : 0) | (n.support ? 2 : 0) | (n.broken ? 4 : 0));
+            v.putInt("Flags", (n.clear ? 1 : 0) | (n.support ? 2 : 0) | (n.broken ? 4 : 0) | (n.shinkansen ? 8 : 0));
             v.putLongArray("Edges", n.links.stream().mapToLong(BlockPos::asLong).toArray());
             spans.add(v);
         }
@@ -302,6 +324,7 @@ final class LineGrid extends SavedData {
             var point = new Vec3(v.getDouble("X"), v.getDouble("Y"), v.getDouble("Z"));
             var node = grid.put(BlockPos.of(v.getLong("P")), point, v.getInt("H"), (flags & 1) != 0, (flags & 2) != 0);
             node.broken = (flags & 4) != 0;
+            node.shinkansen = (flags & 8) != 0;
             for (long link : v.getLongArray("Edges")) {
                 node.links.add(BlockPos.of(link));
             }

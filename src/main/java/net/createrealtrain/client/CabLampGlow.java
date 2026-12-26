@@ -24,6 +24,43 @@ final class CabLampGlow {
     }
     private CabLampGlow() {}
 
+    static void drawE5(PoseStack.Pose pose, MultiBufferSource buffers, Vec3 eye, CabLights lights, float snowfall) {
+        if (lights == CabLights.OFF || eye.z >= -11.75) return;
+        boolean head = lights == CabLights.HEAD;
+        var out = buffers.getBuffer(EMISSION);
+        for (int side = -1; side <= 1; side += 2) {
+            // Each projector has its own luminous aperture on the sloping visor.
+            for (int i = 0; i < (head ? 2 : 1); i++) {
+                float cx = side * (head ? (i == 0 ? .185f : .521f) : .839f);
+                float cy = 5.430f - cx*cx*.138f;
+                float cz = -11.817f - cx*cx*.068f;
+                float r = head ? .122f : .081f;
+                int color = head ? 0xfff4faff : 0xfff40718;
+                for (int j=0; j<SEGMENTS; ++j) {
+                    float y0 = SIN[j]*r*.765f, y1 = SIN[j+1]*r*.765f;
+                    vertex(out, pose, cx, cy, cz, color);
+                    vertex(out, pose, cx+r*COS[j+1], cy+y1, cz+.844f*y1, color);
+                    vertex(out, pose, cx+r*COS[j], cy+y0, cz+.844f*y0, color);
+                    vertex(out, pose, cx, cy, cz, color);
+                }
+                glow(out,pose,cx,cy,cz-.028f,r*1.45f,r*1.35f,head,head ? .75f : .85f);
+            }
+            float x = side * (head ? .355f : .839f);
+            float y = 5.414f - x*x*.138f;
+            float z = -11.832f - x*x*.068f;
+            double distance = eye.distanceTo(new Vec3(x,y,z));
+            float facing = (float)Math.clamp((z - eye.z)/Math.max(.1,distance)*1.8,0,1);
+            float spread = (float)Math.clamp(distance/75,.08,1);
+            glow(out,pose,x,y,z,(head ? .36f : .125f) + spread*.15f,.175f + spread*.1f,
+                    head,facing*(.32f + spread*.58f));
+            if (head && snowfall>0) {
+                float scatter=facing*snowfall;
+                glow(out,pose,x,y,z-.006f,.36f,.24f,true,scatter*.83f);
+                glow(out,pose,x,y,z-.008f,.78f,.56f,true,scatter*.26f);
+            }
+        }
+    }
+
     static void draw(PoseStack.Pose pose,MultiBufferSource buffers,Vec3 eye,CabLights lights,float snowfall) {
         if (lights==CabLights.OFF || eye.z>=-17.25) return;
         boolean white=lights==CabLights.HEAD;

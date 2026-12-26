@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": [
+    " C ",
+    "ISI",
+    " C "
+  ],
+  "key": {
+    "S": {
+      "item": "create_real_trains:high_capacity_wire_spool"
+    },
+    "C": {
+      "item": "create:copper_sheet"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:shinkansen_catenary",
+    "count": 1
+  }
+}

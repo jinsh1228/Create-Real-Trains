@@ -20,6 +20,10 @@ public final class E235Sounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> PLATFORM_CLOSE = register("platform_close");
     public static final DeferredHolder<SoundEvent, SoundEvent> PLATFORM_OPEN_WIDE = register("platform_open_wide");
     public static final DeferredHolder<SoundEvent, SoundEvent> PLATFORM_CLOSE_WIDE = register("platform_close_wide");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_OPEN = register("e5_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_CLOSE = register("e5_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_RELEASE = register("e5_release");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_COUPLE = register("e5_couple");
     public static final DeferredHolder<SoundEvent, SoundEvent> CAR_OPEN = register("car_door_open");
     public static final DeferredHolder<SoundEvent, SoundEvent> CAR_CLOSE = register("car_door_close");
     public static final DeferredHolder<SoundEvent, SoundEvent> SEIBU_OPEN = register("seibu_door_open");

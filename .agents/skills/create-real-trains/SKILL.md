@@ -3,7 +3,7 @@ name: create-real-trains
 description: >-
   Use this skill when developing, modifying, refactoring, testing, or releasing
   Create: Real Trains (mod ID create_real_trains, NeoForge 1.21.1 / Create 6.0.10+),
-  including rolling stock (E235, Seibu 2071), traction, mascon, ATOS/announcements,
+  including rolling stock (E235, Seibu 2071, E5 Shinkansen), traction, mascon, ATOS/announcements,
   train LCDs, display boards, rail dispatch, catenary power, compatibility aliases,
   or documentation.
 ---
@@ -21,6 +21,7 @@ Create: Real Trains (CRT) is a single unified NeoForge 1.21.1 Mod (`create_real_
 - Detailed architecture, invariants, versioning, and subsystem rules: [conventions.md](./references/conventions.md)
 - Design policy, Create and native rail power integration, GUI exceptions, visual and audio rules: [design.md](./references/design.md)
 - Release history and migration context: [changelog.md](./references/changelog.md)
+- [E5 train and traction](../../../docs/e5.md), [U4 body](../../../docs/e5-exterior.md), [seats, instruments and coupling](../../../docs/e5-interior.md)
 - Functional specifications in the repository: `docs/README.md`
 
 ## Core Workflow
@@ -37,7 +38,7 @@ Create: Real Trains (CRT) is a single unified NeoForge 1.21.1 Mod (`create_real_
 
 ## Traction, equipment and migration
 
-- Follow [the electrical and equipment checks](./references/electrification.md) when changing wire geometry, power, signs, Ponder or E235 behaviour. Use the same geometry and voltage for the client, contact arc and server checks.
+- Follow [the electrical and equipment checks](./references/electrification.md) when changing wire geometry, power, signs, Ponder or rolling stock behaviour. Check the E5 supply separately from the E235 and Seibu 2071 supplies. Use the same geometry and voltage for the client, contact arc and server checks.
 - Prioritize realism for vehicle models, infrastructure, animation, light and sound. Study actual photographs, drawings, recorded motion and audio, including close-ups and operating states. Use dedicated geometry, time-dependent light, trails and local audio for electrical and vehicle effects. Do not substitute stock Minecraft particle sprites. Keep the interface Minecraft-like.
 - Ground physical equipment in real photographs. Keep settings screens consistent with Minecraft and Create. Record source links and label gameplay approximations.
 - Include survival recipes, tags, drops, a relevant Ponder entry and bilingual instructions for new equipment. Check the Create-only path separately from optional integrations.

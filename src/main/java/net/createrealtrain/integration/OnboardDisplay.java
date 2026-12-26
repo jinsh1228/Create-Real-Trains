@@ -26,6 +26,10 @@ public final class OnboardDisplay {
                               @Nullable CarriageContraptionEntity carriage, int kind, boolean negative) {
         var mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        if ((kind == 9 || kind == 10) && carriage != null && net.createrealtrain.E5.number(carriage.getContraption()) > 0) {
+            E5Instruments.render(pose, buffers, width, height, carriage, kind);
+            return;
+        }
         var car = OnboardClient.car(carriage);
         var state = car == null ? null : car.state;
         if (state!=null && (kind==0 || kind==1 || kind==2 || kind==3)
@@ -276,7 +280,7 @@ public final class OnboardDisplay {
         }
     }
 
-    private static void led(PoseStack pose,MultiBufferSource buffers,String text,int x,int y,int width,int height,
+    static void led(PoseStack pose,MultiBufferSource buffers,String text,int x,int y,int width,int height,
                             float preferred,int color) {
         var font=Minecraft.getInstance().font;
         if (text.isBlank() || width<=0) return;
@@ -310,7 +314,7 @@ public final class OnboardDisplay {
         pose.popPose();
     }
 
-    private static void rect(PoseStack pose, MultiBufferSource buffers, int left, int top, int right, int bottom, int argb) {
+    static void rect(PoseStack pose, MultiBufferSource buffers, int left, int top, int right, int bottom, int argb) {
         rect(pose, buffers, left, top, right, bottom, argb, 0);
     }
 

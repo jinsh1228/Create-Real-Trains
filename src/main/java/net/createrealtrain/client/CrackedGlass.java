@@ -12,15 +12,26 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Radial fractures and broken concentric segments in the laminated windscreen, behind the wipers. */
 final class CrackedGlass {
-    private record Line(float x,float y,float u,float v,float width,int color) {}
-    private final ArrayList<Line> lines=new ArrayList<>();
-    private static final RenderType GLASS=RenderType.entityCutoutNoCull(
+    record Line(float x,float y,float u,float v,float width,int color) {}
+    final ArrayList<Line> lines=new ArrayList<>();
+    private final float halfWidth,bottom,top;
+    static final RenderType GLASS=RenderType.entityCutoutNoCull(
         ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png"));
 
     CrackedGlass(float x,float y,float force,long seed) {
-        Random r=new Random(seed);
-        x=Math.clamp(x,-2.02f,2.02f);
-        y=Math.clamp(y+.76f+r.nextFloat()*.31f,3.93f+r.nextFloat()*.23f,5.2f);
+        this(new Random(seed),Math.clamp(x,-2.02f,2.02f),y+.76f,force,2.17f,3.73f,5.43f,3.93f,5.2f);
+    }
+
+    /** The same fracture in the plane of another pane. Y runs up the glass from its lower edge. */
+    static CrackedGlass pane(float x,float y,float force,long seed,float halfWidth,float height) {
+        return new CrackedGlass(new Random(seed),x,y,force,halfWidth,0,height,.1f,height-.1f);
+    }
+
+    private CrackedGlass(Random r,float x,float y,float force,float halfWidth,float bottom,float top,float low,float high) {
+        this.halfWidth=halfWidth;
+        this.bottom=bottom;
+        this.top=top;
+        y=Math.clamp(y+r.nextFloat()*.31f,low+r.nextFloat()*.23f,high);
         int rays=6+(int)(force*8);
         float angle=r.nextFloat();
         float[] lastX=new float[4],lastY=new float[4];
@@ -50,10 +61,10 @@ final class CrackedGlass {
     }
 
     private void line(float x,float y,float u,float v,float width,int color) {
-        if (Math.abs(x)>2.17f || y<3.73f || y>5.43f) return;
+        if (Math.abs(x)>halfWidth || y<bottom || y>top) return;
         float dx=u-x,dy=v-y,t=1;
-        if (Math.abs(u)>2.17f) t=(Math.copySign(2.17f,u)-x)/dx;
-        if (v<3.73f || v>5.43f) t=Math.min(t,(Math.clamp(v,3.73f,5.43f)-y)/dy);
+        if (Math.abs(u)>halfWidth) t=(Math.copySign(halfWidth,u)-x)/dx;
+        if (v<bottom || v>top) t=Math.min(t,(Math.clamp(v,bottom,top)-y)/dy);
         float length=(float)Math.sqrt(dx*dx+dy*dy);
         if (t*length<.002f) return;
         lines.add(new Line(x,y,x+dx*t,y+dy*t,width/length/t,color));

@@ -299,6 +299,12 @@ public final class DocShots {
                 if (current.has("e5Cover") && spec.has("e5Trial") && !spec.has("world")) {
                     net.createrealtrain.client.E5Shots.cover(current.get("e5Cover").getAsBoolean());
                 }
+                if (current.has("impact") && spec.has("e5Trial") && !spec.has("world")) {
+                    for (var each : current.getAsJsonArray("impact")) {
+                        var hit = each.getAsJsonArray();
+                        net.createrealtrain.client.E5Shots.impact(hit.get(0).getAsString(), hit.get(1).getAsDouble(), hit.get(2).getAsDouble());
+                    }
+                }
                 if (current.has("n700sRescue") && spec.has("n700sTrial") && !spec.has("world")) {
                     net.createrealtrain.client.E5Shots.rescue(current.get("n700sRescue").getAsBoolean());
                 }

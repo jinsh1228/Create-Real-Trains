@@ -100,20 +100,27 @@ final class CabLampGlow {
     }
 
     static void drawN700S(PoseStack.Pose pose, MultiBufferSource buffers, Vec3 eye, CabLights lights,
-                          float snowfall, float darkness) {
+                          float snowfall, float darkness, NoseDamage dents) {
         if (lights == CabLights.OFF || eye.z >= -23.1) return;
         boolean head = lights == CabLights.HEAD;
         var out = buffers.getBuffer(EMISSION);
         for (int side : new int[]{-1,1}) {
             float x = side * (head ? 1.948f : 1.900f);
             float y = head ? 2.801f : 2.6994f, z = head ? -23.858f : -24.202f;
+            // Keep the light in its lens when the surrounding panel is pushed in.
+            float mx = 0, my = 0, mz = 0;
+            if (dents != null) {
+                var move = dents.shift(x,y,z);
+                mx = move.x; my = move.y; mz = move.z;
+                x += mx; y += my; z += mz;
+            }
             double d = eye.distanceTo(new Vec3(x, y, z));
             float facing = (float)Math.clamp((z - eye.z) / Math.max(.1,d) * 1.45,0,1);
             float spread = (float)Math.clamp(d / 72,.06,1);
             float intensity = facing*(.19f+.81f*darkness);
             if (head) {
-                lens(out,pose,eye,side*1.818f,2.7971f,-23.904f,.085f,.080f,true,.90f*intensity);
-                lens(out,pose,eye,side*2.078f,2.8048f,-23.812f,.085f,.080f,true,.90f*intensity);
+                lens(out,pose,eye,side*1.818f+mx,2.7971f+my,-23.904f+mz,.085f,.080f,true,.90f*intensity);
+                lens(out,pose,eye,side*2.078f+mx,2.8048f+my,-23.812f+mz,.085f,.080f,true,.90f*intensity);
             }
             lens(out,pose,eye,x,y,z,(head ? .29f : .13f) + spread*.14f,.14f + spread*.09f,
                     head, intensity * (.36f + spread*.52f));

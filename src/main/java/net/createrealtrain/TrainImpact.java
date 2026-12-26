@@ -77,7 +77,8 @@ public final class TrainImpact {
             if (f==null) continue;
             var dir=f.forward().scale(Math.signum(train.speed));
             var nose=f.center().add(dir.scale(17.24*f.horizontal()));
-            var end=nose.add(dir.scale(distance));
+            var end=nose.add(dir.scale(distance+(f.stock()==0 ? 0
+                : Math.max(0,Shinkansen.reach(f.stock(),cabLeads(f,train.speed),0,0)-17.24)*f.horizontal())));
             var area=new AABB(nose,end).inflate(3*f.horizontal()+1).expandTowards(f.up().scale(6*f.vertical()));
             for (var body:world.getEntities(car,area,e->e instanceof LivingEntity || e instanceof EnderDragonPart)) {
                 // The dragon's large parent box is nonphysical. Only a real part can take the hit.
@@ -88,7 +89,8 @@ public final class TrainImpact {
                     || target instanceof Player p && p.isCreative()
                     || target.getRootVehicle() instanceof CarriageContraptionEntity
                     || HIT.getOrDefault(target,-1)>level.getServer().getTickCount()
-                    || !touches(f,train.speed,body.getBoundingBox())) continue;
+                    || !touches(f,train.speed,body.getBoundingBox())
+                    || f.stock()!=0 && standing(car,body)) continue;
                 double closing=distance-target.getDeltaMovement().dot(dir);
                 if (closing<3/72d) continue;
                 if (part!=null && touches(f,train.speed,part.parentMob.head.getBoundingBox())) part=part.parentMob.head;
@@ -99,7 +101,17 @@ public final class TrainImpact {
         }
     }
 
+    private static boolean cabLeads(E235Clearance.Frame f,double speed) {
+        return Shinkansen.cab(f.stock()) && Shinkansen.last(f.stock())==speed<0;
+    }
+
+    /** Someone already carried on top of the long, low nose is not in front of it. */
+    private static boolean standing(CarriageContraptionEntity car,net.minecraft.world.entity.Entity body) {
+        return body.onGround() && car.collidingEntities.containsKey(body);
+    }
+
     static boolean touches(E235Clearance.Frame f,double speed,AABB box) {
+        if (f.stock()!=0) return touchesNose(f,speed,box);
         Vec3 dir=f.forward().scale(Math.signum(speed));
         Vec3 d=box.getCenter().subtract(f.center());
         double z=d.dot(dir)-17.24*f.horizontal(), y=d.dot(f.up());
@@ -110,6 +122,18 @@ public final class TrainImpact {
         if (z+depth<-.06 || z-depth>Math.abs(speed)+reach || y+height<.40*f.vertical() || y-height>6.05*f.vertical()) return false;
         double side=Math.abs(d.dot(f.right()))-extent(box,f.right());
         return side<2.46*f.horizontal() && (y+height>=1.58*f.vertical() || side<1.9*f.horizontal());
+    }
+
+    // The tip is 7 to 9 units ahead of the flat E235 face and tapers in both directions.
+    private static boolean touchesNose(E235Clearance.Frame f,double speed,AABB box) {
+        Vec3 dir=f.forward().scale(Math.signum(speed));
+        Vec3 d=box.getCenter().subtract(f.center());
+        double low=(d.dot(f.up())-extent(box,f.up()))/f.vertical(), high=(d.dot(f.up())+extent(box,f.up()))/f.vertical();
+        double side=Math.max(0,Math.abs(d.dot(f.right()))-extent(box,f.right()))/f.horizontal();
+        if (high<.40 || low>6.2 || side>=(high<1.58 ? 2.76 : 2.98)) return false;
+        double z=d.dot(dir), depth=extent(box,dir);
+        return z+depth>=17.18*f.horizontal() && z-depth<=Math.abs(speed)
+            +Shinkansen.reach(f.stock(),cabLeads(f,speed),side,Math.max(0,low))*f.horizontal();
     }
 
     private static double extent(AABB b,Vec3 a) {

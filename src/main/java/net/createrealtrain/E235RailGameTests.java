@@ -235,6 +235,21 @@ public final class E235RailGameTests {
             && !TrainImpact.touches(car,1,new AABB(0,1.4,10,.6,3.3,11))
             && TrainImpact.touches(car,-2,new AABB(0,.7,-14,.6,2.4,-13.7)),
             "Miss the platform and passengers, sweep a reversing nose");
+        for (int n:new int[]{1,10,Shinkansen.J+1,Shinkansen.J+16}) {
+            var nose=car.stock(n);
+            int ahead=Shinkansen.last(n) ? -1 : 1;
+            double tip=Shinkansen.tip(n)*s;
+            var standing=new AABB(-.3,0,tip+.2,.3,1.95,tip+.8);
+            var facing=ahead>0 ? standing : new AABB(-.3,0,-tip-.8,.3,1.95,-tip-.2);
+            var clear=ahead>0 ? standing.move(0,0,3) : facing.move(0,0,-3);
+            h.assertTrue(TrainImpact.touches(nose,ahead,facing) && !TrainImpact.touches(nose,ahead,clear)
+                && !TrainImpact.touches(nose,-ahead,facing),"The Shinkansen tip, not the cab, meets a body on the track: "+n);
+            // Above the low hood the skin is several blocks further back.
+            h.assertTrue(!TrainImpact.touches(nose,.1*ahead,facing.move(0,3,0))
+                && !TrainImpact.touches(nose,ahead,facing.move(2.6,0,0)),"Clear above the hood and beside the track: "+n);
+            h.assertTrue(!TrainImpact.touches(nose,ahead,new AABB(-.3,1.3,ahead*11-.3,.3,3.1,ahead*11+.3)),
+                "A person inside the cab is not in front of the train: "+n);
+        }
         h.assertTrue(CarSideContact.side(car,new AABB(1.71,1.4,0,2.31,3.2,.6))==-1
             && CarSideContact.side(car,new AABB(-2.31,1.4,0,-1.71,3.2,.6))==1
             && CarSideContact.side(car,new AABB(1.85,1.4,0,2.45,3.2,.6))!=0

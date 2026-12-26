@@ -9,6 +9,7 @@ import java.util.Random;
 import java.util.WeakHashMap;
 import net.createrealtrain.E235Layout;
 import net.createrealtrain.ImpactBurst;
+import net.createrealtrain.Shinkansen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -156,7 +157,15 @@ public final class ImpactFragments {
                 || car.getContraption()==null || !car.validForRender || car.firstPositionUpdate) return 0;
         var body=car.getContraption();
         var center=car.toGlobalVector(E235Layout.center(body),1);
-        double gap=mob.position().subtract(center).dot(forward)-17.24*E235Layout.horizontalScale(body)-mob.getBbWidth()*.5;
+        double scale=E235Layout.horizontalScale(body), reach=17.24;
+        int stock=Shinkansen.number(body);
+        if (stock!=0) {
+            // The cab is at the negative end of every contraption, including the last car.
+            boolean cab=Shinkansen.cab(stock) && car.toLocalVector(center.add(forward),1).z<E235Layout.center(body).z;
+            reach=Shinkansen.reach(stock,cab,Math.abs(burst.offset())*2.46,
+                Math.max(0,(mob.getY()-center.y)/E235Layout.heightScale(body)));
+        }
+        double gap=mob.position().subtract(center).dot(forward)-reach*scale-mob.getBbWidth()*.5;
         return (int)Math.clamp(Math.round(gap*72/Math.max(20,burst.speed())),0L,10L);
     }
 

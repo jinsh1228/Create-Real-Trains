@@ -94,6 +94,19 @@ public final class E5Shots {
                 car -> E235Interaction.setDoor(car, 12, open)));
     }
 
+    public static void impact(String mob, double kmh, double side) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        server.execute(() -> {
+            try {
+                trial.impact(mob, kmh, side);
+            } catch (RuntimeException failure) {
+                phase = Phase.ERROR;
+                LogUtils.getLogger().error("HSR impact shot stopped", failure);
+                trial.close();
+            }
+        });
+    }
+
     public static void rescue(boolean join) {
         var server = Minecraft.getInstance().getSingleplayerServer();
         server.execute(() -> {

@@ -2,6 +2,11 @@
 
 CFS時代（CFS 0.23.5まで）の鉄道機能の履歴は、[CFSの変更履歴](https://github.com/Chemi-Create-Team/Create-Frontier-Science/blob/main/CHANGELOG.md)を参照してください。
 
+## 0.2.18
+
+- [E5系](../../../../docs/e5-exterior.md#衝突時の破損)と[N700S](../../../../docs/n700s-exterior.md#衝突時の破損)でモブをはねたとき、E235系と同じように先頭部がへこみ、前面ガラスにひびが入るようにしました。
+- 新幹線の先頭車とモブの接触を、運転台付近ではなく先頭の先端で判定するようにしました。
+
 ## 0.2.17
 
 - [N700S](../../../../docs/n700s.md)、E5系の改良、ATCベル、[新幹線ホームドア](../../../../docs/shinkansen-gates.md)と、E235系の車内LCD・行先表示の修正を統合しました。

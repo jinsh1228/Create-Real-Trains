@@ -54,9 +54,22 @@ public final class CarGpuMesh {
 
     static void clear() {
         FrontDamage.reload();
+        NoseDamage.reload();
         BUFFERS.values().forEach(VertexBuffer::close);
         BUFFERS.clear();
         residentBytes = 0;
+    }
+
+    /** Free the buffer of a temporary mesh, such as a dented nose, before it is rebuilt or repaired. */
+    static void release(CarMesh.Batch batch) {
+        var buffer = BUFFERS.remove(batch);
+        if (buffer == null) return;
+        buffer.close();
+        residentBytes -= bytes(batch);
+    }
+
+    private static int bytes(CarMesh.Batch batch) {
+        return batch.vertices().length/5 * DefaultVertexFormat.NEW_ENTITY.getVertexSize();
     }
 
     static boolean available(MultiBufferSource buffers) {
@@ -122,7 +135,7 @@ public final class CarGpuMesh {
         if (layer!=0 && layer!=3 && layer!=4 && layer!=5 && layer!=7 || batch.vertices().length<20*12) return false;
         var buffer = BUFFERS.get(batch);
         if (buffer==null) {
-            int bytes = batch.vertices().length/5 * DefaultVertexFormat.NEW_ENTITY.getVertexSize();
+            int bytes = bytes(batch);
             if (bytes > BUDGET-residentBytes) return false;
             buffer = upload(batch,bytes,snow != null && layer == 7);
         }

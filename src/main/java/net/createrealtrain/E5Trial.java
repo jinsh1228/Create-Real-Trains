@@ -130,6 +130,34 @@ public final class E5Trial implements AutoCloseable {
             j ? "J" : "E5", coach, anchor, gate.carNumber(), gate.open(), gate.position(level.getGameTime()), gate.blocked());
     }
 
+    /** Strike a mob with the leading nose through the ordinary server sweep while the train stays parked for the camera. */
+    public void impact(String mob, double kmh, double side) {
+        require(ready && !closed && stage == Stage.PARK, "parked fixture");
+        var car = train.carriages.getFirst().anyAvailableEntity();
+        var frame = E235Clearance.at(train.carriages.getFirst(), level.dimension());
+        require(car != null && frame != null, "visible leading car");
+        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+            .get(net.minecraft.resources.ResourceLocation.parse(mob));
+        if (!(type.create(level) instanceof net.minecraft.world.entity.LivingEntity victim))
+            throw new IllegalStateException("not a living victim: " + mob);
+        double reach = Shinkansen.reach(frame.stock(), true, Math.abs(side) / frame.horizontal(), 0) * frame.horizontal();
+        victim.setPos(frame.center().add(frame.forward().scale(reach + victim.getBbWidth() * .5 + .05))
+            .add(frame.right().scale(side)));
+        level.addFreshEntity(victim);
+        double previous = train.speed;
+        int cooldown = car.nonDamageTicks;
+        try {
+            car.nonDamageTicks = 0;
+            train.speed = kmh / 72;
+            TrainImpact.sweep(train, level);
+        } finally {
+            train.speed = previous;
+            car.nonDamageTicks = cooldown;
+        }
+        require(!victim.isAlive(), mob + " survived " + kmh + " km/h");
+        LOG.info("HSR TRIAL impact {} {} km/h side {}", mob, kmh, side);
+    }
+
     /** Exercise the real assembly/recovery paths while the test client watches the joint. */
     public void rescue(boolean join) {
         require(j && ready && !closed && stage == Stage.PARK && owner.isCreative(), "J rescue fixture");

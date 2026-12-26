@@ -58,18 +58,22 @@ final class CarSpatter {
         list.add(stain);
         if (!side && sign<0 && !E235Layout.isCoach(body) && !E235Layout.isLegacyCab(body)
                 && net.createrealtrain.Seibu2071.number(body)==0)
-            FrontDamage.hit(car.getUUID(),stain,(float)u,(float)y,force,seed,delay);
+            if (net.createrealtrain.Shinkansen.number(body)!=0)
+                NoseDamage.hit(car.getUUID(),stain,(float)u,(float)y,force,seed,delay);
+            else FrontDamage.hit(car.getUUID(),stain,(float)u,(float)y,force,seed,delay);
     }
 
     static void clear() {
         CARS.clear();
         TrackStains.clear();
         FrontDamage.clear();
+        NoseDamage.clear();
     }
 
     static void tick() {
         TrackStains.tick();
         FrontDamage.tick();
+        NoseDamage.tick();
         if (CARS.isEmpty()) return;
         CARS.values().removeIf(marks->{
             marks.removeIf(mark->++mark.age>=ImpactPrint.LIFETIME);
@@ -112,7 +116,15 @@ final class CarSpatter {
     private void corner(VertexConsumer out,PoseStack.Pose pose,int light,ImpactPrint.Patch p,float dx,float dy) {
         float u=p.u()+dx, d=p.depth()+dx*p.slopeU()+dy*p.slopeY();
         if (!side && sign<0) d+=FrontDamage.shift(this,u,p.y()+dy,d);
-        out.addVertex(pose,side?d:u,p.y()+dy,side?u:d).setColor(p.color()).setUv(.5f,.5f)
+        float y=p.y()+dy;
+        var dent=side || sign>0 ? null : NoseDamage.of(this);
+        if (dent!=null) {
+            var move=dent.shift(u,y,d);
+            u+=move.x;
+            y+=move.y;
+            d+=move.z;
+        }
+        out.addVertex(pose,side?d:u,y,side?u:d).setColor(p.color()).setUv(.5f,.5f)
             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,side?sign:0,0,side?0:sign);
     }
 }

@@ -1,0 +1,153 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "n700s-impact-intact",
+      "camera": [
+        13.2,
+        -57.6,
+        -24.8,
+        30.43,
+        7.37
+      ],
+      "verticalFov": 42,
+      "wait": 80,
+      "commandWait": 2,
+      "openWait": 1,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "n700s-impact-hit-front",
+      "camera": [
+        13.2,
+        -57.6,
+        -24.8,
+        30.43,
+        7.37
+      ],
+      "verticalFov": 42,
+      "wait": 55,
+      "commandWait": 2,
+      "openWait": 1,
+      "impact": [
+        [
+          "minecraft:villager",
+          160,
+          0.35
+        ]
+      ]
+    },
+    {
+      "name": "n700s-impact-hit-close",
+      "camera": [
+        10.6,
+        -57.7,
+        -20.900000000000002,
+        32.01,
+        16.25
+      ],
+      "verticalFov": 50,
+      "wait": 12,
+      "commandWait": 2,
+      "openWait": 1
+    },
+    {
+      "name": "n700s-impact-hit-glass",
+      "camera": [
+        10.6,
+        -55.0,
+        -16.8,
+        27.7,
+        18.37
+      ],
+      "verticalFov": 45,
+      "wait": 12,
+      "commandWait": 2,
+      "openWait": 1
+    },
+    {
+      "name": "n700s-impact-hit-driver",
+      "camera": [
+        8.14,
+        -58.29,
+        -10.23,
+        180,
+        13
+      ],
+      "wait": 12,
+      "commandWait": 2,
+      "openWait": 1
+    },
+    {
+      "name": "n700s-impact-crowd-front",
+      "camera": [
+        13.2,
+        -57.6,
+        -24.8,
+        30.43,
+        7.37
+      ],
+      "verticalFov": 42,
+      "wait": 55,
+      "commandWait": 2,
+      "openWait": 1,
+      "impact": [
+        [
+          "minecraft:cow",
+          250,
+          -1.1
+        ],
+        [
+          "minecraft:villager",
+          250,
+          -0.3
+        ],
+        [
+          "minecraft:iron_golem",
+          250,
+          0.9
+        ]
+      ]
+    },
+    {
+      "name": "n700s-impact-crowd-close",
+      "camera": [
+        10.6,
+        -57.7,
+        -20.900000000000002,
+        32.01,
+        16.25
+      ],
+      "verticalFov": 50,
+      "wait": 12,
+      "commandWait": 2,
+      "openWait": 1
+    },
+    {
+      "name": "n700s-impact-repaired",
+      "camera": [
+        13.2,
+        -57.6,
+        -24.8,
+        30.43,
+        7.37
+      ],
+      "verticalFov": 42,
+      "wait": 330,
+      "commandWait": 2,
+      "openWait": 1,
+      "commands": [
+        "gamemode creative @a"
+      ]
+    }
+  ],
+  "fixedView": true,
+  "n700sTrial": true,
+  "e5Slab": true
+}

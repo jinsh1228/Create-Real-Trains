@@ -260,6 +260,7 @@ public final class CarRenderer {
         boolean gpu = CarGpuMesh.available(buffers);
         var marks=IrisShaders.shadowPass() ? null : CarSpatter.visible(entity,model);
         var damage=coach || legacy || seibu!=0 || e5!=0 ? null : FrontDamage.get(entity.getUUID());
+        var dents=Shinkansen.cab(e5) ? NoseDamage.get(entity.getUUID(),model,Shinkansen.n700(e5)) : null;
         float cover=Shinkansen.cab(e5) ? E5Coupling.cover(entity,partialTick) : 0;
         boolean wiping=false;
         if (Shinkansen.cab(e5)) {
@@ -306,7 +307,8 @@ public final class CarRenderer {
                 }
             }
             if (Shinkansen.n700(e5) && batch.layer()==1
-                    && N700SFinish.glass(model.groups()[group],pose.last(),buffers,light,eye,batch)) continue;
+                    && N700SFinish.glass(model.groups()[group],pose.last(),buffers,light,eye,
+                        dents==null ? batch : dents.shell(group,batch))) continue;
             if (e5 != 0 && model.groups()[group].startsWith("emblem_")
                     && model.groups()[group].equals("emblem_hokkaido") != (finish == net.createrealtrain.E5Stripe.PURPLE)) continue;
             if (wiping && model.groups()[group].equals(Shinkansen.n700(e5) ? "n700s_wiper" : "e5_wiper")) continue;
@@ -346,13 +348,13 @@ public final class CarRenderer {
             } else {
                 transformStock(pose,batch,doors,time,coach,legacy,seibu,car,horizontal);
             }
-            var shell=damage==null ? batch : damage.shell(batch);
+            var shell=damage!=null ? damage.shell(batch) : dents!=null ? dents.shell(group,batch) : batch;
             boolean exterior = e5 != 0 && (shell.layer() == 0 || shell.layer() == 7);
             if (!exterior || !gpu || !CarGpuMesh.draw(shell,pose.last(),model.solid(),eye,light,light,0,doors.deposits,probe)) {
                 shell.draw(pose.last(), buffers, light, model, eye, cabLights, shaderSaloon,supply,finish,gpu && !exterior);
                 if (exterior) E5Renderer.snowFallback(pose.last(),buffers,light,shell,doors.deposits);
             }
-            if (shell!=batch)
+            if (damage!=null && shell!=batch)
                 damage.panel().draw(pose.last(),buffers,light,model,eye,cabLights,shaderSaloon,supply,finish,false);
             if (shaderSaloon) batch.drawSaloonLight(pose.last(),buffers,model);
             if (marks!=null) for (var mark:marks) mark.draw(group,pose.last(),buffers,light);
@@ -407,10 +409,11 @@ public final class CarRenderer {
         }
         if (!displayed) screens(entity, partialTick, pose, buffers, model, center);
         if (damage!=null && !IrisShaders.shadowPass()) damage.glass(pose.last(),buffers,light);
+        if (dents!=null && !IrisShaders.shadowPass()) dents.glass(pose.last(),buffers,light);
         if (!coach && !legacy && seibu==0 && !IrisShaders.shadowPass()) {
             float snowfall=snow==0 ? 0 : Math.min(1f,(snow&63)/12f)*entity.level().getRainLevel(partialTick);
             if (Shinkansen.n700(e5)) CabLampGlow.drawN700S(pose.last(),buffers,eye,cabLights,snowfall,
-                Math.min(1f, E235CabinGlow.skyDarkening(entity.level(),partialTick)/11f));
+                Math.min(1f, E235CabinGlow.skyDarkening(entity.level(),partialTick)/11f),dents);
             else if (e5 != 0) CabLampGlow.drawE5(pose.last(),buffers,eye,cabLights,snowfall,
                 Math.min(1f, E235CabinGlow.skyDarkening(entity.level(),partialTick)/11f));
             else CabLampGlow.draw(pose.last(),buffers,eye,cabLights,snowfall);

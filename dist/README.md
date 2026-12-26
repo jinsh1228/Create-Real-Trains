@@ -1,8 +1,12 @@
-# Create: Real Trains 0.2.6
+# Create: Real Trains 0.2.7
 
-**[最新の配布JAR（0.2.6）をダウンロード](create-real-trains-0.2.6.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.7）をダウンロード](create-real-trains-0.2.7.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
+
+## 0.2.7の運行管理と乗換検索
+
+CRTが駅・車内の案内と運行ダイヤをまとめて管理します。NavigatorとDragonLibは不要です。`/crtroute` または乗換案内端末で駅を選べます。旧版から移行する場合は[路線とダイヤの引き継ぎ](../docs/timetable.md)を確認してください。
 
 ## 0.2.6で追加した車両と架線
 
@@ -34,8 +38,6 @@
 
 | MOD | 版 | 使用機能 |
 | --- | --- | --- |
-| Create Railways Navigator | 1.21.1-beta-0.10.0-C6以降 | 運行管理（在線モニタ・運行操作盤）に必要。列車用LCDと放送も、路線・種別・発車案内をここから取る（無いときはCreateの時刻表） |
-| DragonLib | Navigatorの依存（検証版 1.21.1-beta-3.0.28） | Navigatorの前提 |
 | Create Diesel Generators（CDG） | 1.21.1-1.3.15以降 | 軽油、床下ディーゼルエンジンの材料と専用の音 |
 | Create: Steam 'n' Rails | 0.2.1以降 | 給電用モノレール線路と、その進捗 |
 | [Veil](../docs/veil.md) | クライアント用 4.6.1 | 窓、信号灯、架線の火花の照り返し |

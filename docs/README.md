@@ -1,5 +1,7 @@
 # 文書案内
 
+[12月24日の開発会議と0.2.7の実装状況](roadmap-2026-12-24.md)
+
 [E5系新幹線の組み立て・運転・資料](e5.md) · [U4編成の車体](e5-exterior.md) · [運転台・客室・連結](e5-interior.md)
 
 [導入と依存MOD](../README.md) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [開発スキル（規約）](../.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](../.agents/skills/create-real-trains/references/design.md)

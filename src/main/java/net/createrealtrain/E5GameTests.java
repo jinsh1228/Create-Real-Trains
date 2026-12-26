@@ -7,6 +7,7 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
+import com.simibubi.create.content.trains.graph.DimensionPalette;
 import com.simibubi.create.content.trains.graph.EdgePointType;
 import com.simibubi.create.content.trains.schedule.Schedule;
 import com.simibubi.create.content.trains.schedule.ScheduleEntry;
@@ -17,11 +18,19 @@ import com.simibubi.create.content.decoration.slidingDoor.DoorControl;
 import net.createmod.catnip.data.Couple;
 import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackShape;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
 import java.util.UUID;
 import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.power.RailPower;
+import net.createtraincontrol.power.SlabTrack;
 import net.createtraincontrol.power.TrackWiring;
 import net.createtraincontrol.train.MasconInputPacket;
 import net.createtraincontrol.train.TrainAssembly;
@@ -30,9 +39,15 @@ import net.createtraincontrol.train.TrainMascon;
 import net.createtraincontrol.train.TrainPerformance;
 import net.createtraincontrol.train.TrainTraction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -146,6 +161,29 @@ public final class E5GameTests {
         h.runAtTickTime(1027 + delay, yard::schedule);
     }
 
+    @GameTest(template = "formation_yard", batch = "e5_baggage", timeoutTicks = 160)
+    public static void e5BaggageStaysWithTheRecoveredCar(GameTestHelper h) {
+        var yard = new Yard(h);
+        var first = yard.first;
+        var level = h.getLevel();
+        for (int z = first.north(24).getZ() >> 4; z <= (first.south(54).getZ() >> 4); ++z) {
+            var chunk = new ChunkPos(first.getX() >> 4, z);
+            if (!level.getForcedChunks().contains(chunk.toLong()) && level.setChunkForced(chunk.x, chunk.z, true))
+                yard.forced.add(chunk);
+        }
+        for (int i = -24; i <= 54; ++i) {
+            var rail = first.south(i);
+            h.assertTrue(level.isEmptyBlock(rail) && level.isEmptyBlock(rail.below()), "Clear short baggage test track");
+            level.setBlockAndUpdate(rail.below(), Blocks.SMOOTH_STONE.defaultBlockState());
+            level.setBlockAndUpdate(rail, SlabTrack.BLOCK.get().defaultBlockState().setValue(TrackBlock.SHAPE, TrackShape.ZO));
+        }
+        h.runAtTickTime(30, yard::placeCab);
+        h.runAtTickTime(45, () -> yard.append(2));
+        h.runAtTickTime(60, yard::packBaggage);
+        h.runAtTickTime(72, yard::replaceBaggage);
+        h.runAtTickTime(88, yard::readBaggage);
+    }
+
     private static final class Yard {
         final GameTestHelper h;
         final ServerLevel level;
@@ -186,7 +224,9 @@ public final class E5GameTests {
                 var rail = first.south(i);
                 h.assertTrue(level.isEmptyBlock(rail) && level.isEmptyBlock(rail.below()), "E5 test track obstructed at " + rail + " by " + level.getBlockState(rail) + " / " + level.getBlockState(rail.below()));
                 level.setBlockAndUpdate(rail.below(), Blocks.SMOOTH_STONE.defaultBlockState());
-                level.setBlockAndUpdate(rail, AllBlocks.TRACK.getDefaultState().setValue(TrackBlock.SHAPE, TrackShape.ZO));
+                // Assemble the entire set on concrete slabs and cross into Create track on approach.
+                var track = i < -56 ? AllBlocks.TRACK.get() : SlabTrack.BLOCK.get();
+                level.setBlockAndUpdate(rail, track.defaultBlockState().setValue(TrackBlock.SHAPE, TrackShape.ZO));
             }
             level.setBlockAndUpdate(plant, RailBlocks.SUBSTATION.get().defaultBlockState());
             var hit = new BlockHitResult(Vec3.atCenterOf(plant), Direction.UP, plant, false);
@@ -206,6 +246,10 @@ public final class E5GameTests {
             h.assertTrue(TrackWiring.connect(level, from, split, driver, 40) > 0
                     && TrackWiring.connect(level, split, to, driver, 40) > 0
                     && RailPower.connectFeeder(level, plant, first), "Conventional wire for negative test");
+            placeCab();
+        }
+
+        void placeCab() {
             driver.setPos(Vec3.atCenterOf(first.east(4)));
             driver.setYRot(180);
             var kit = new ItemStack(E5.item(1));
@@ -215,6 +259,124 @@ public final class E5GameTests {
             train = Create.RAILWAYS.trains.values().stream()
                     .filter(t -> driver.getUUID().equals(t.owner) && E5.is(t)).findFirst().orElseThrow();
             h.assertTrue(kit.isEmpty() && train.carriages.size() == 1, "Survival placement consumes the E523 cab");
+        }
+
+        private static ItemStack luggage() {
+            var parcel = new ItemStack(Items.BOOK, 7);
+            parcel.set(DataComponents.CUSTOM_NAME, Component.literal("E5 car 2, shelf 9"));
+            return parcel;
+        }
+
+        void packBaggage() {
+            var car = entity(2);
+            var front = E5Baggage.inventory(entity(1));
+            var rack = E5Baggage.inventory(car);
+            h.assertTrue(front.getContainerSize() == 9 && rack.getContainerSize() == 9
+                    && front.isEmpty() && rack.isEmpty(), "Each passenger car begins with nine empty slots");
+            front.setItem(8, new ItemStack(Items.APPLE, 3));
+            rack.setItem(0, new ItemStack(Items.BREAD, 2));
+            var body = car.getContraption();
+            var z = E5InteriorLayout.baggageZ(2);
+            driver.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            driver.setPos(car.toGlobalVector(E235Layout.point(body, .45, 2.015, z), 1));
+            var label = car.toGlobalVector(E235Layout.point(body, 1.03, 3.114, z), 1);
+            var look = label.subtract(driver.getEyePosition());
+            driver.setYRot((float) Math.toDegrees(Math.atan2(-look.x, look.z)));
+            driver.setXRot((float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance())));
+            // Let Create dispatch the first visible cell to its registered E235Interaction.
+            var hit = E235RailGameTests.firstSurface(car, driver);
+            h.assertTrue(hit != null && car.handlePlayerInteraction(driver, hit.getBlockPos(),
+                    hit.getDirection(), InteractionHand.MAIN_HAND),
+                    "The aisle ray must reach the car 2 shelf through Create's interaction handler: " + hit);
+            var menu = driver.containerMenu;
+            h.assertTrue(menu != driver.inventoryMenu && menu.stillValid(driver)
+                    && menu.getSlot(0).getItem().is(Items.BREAD), "Open the second car's shelf from its aisle");
+            menu.getSlot(8).set(luggage());
+            h.assertTrue(ItemStack.matches(E5Baggage.inventory(car).getItem(8), luggage())
+                    && front.getItem(8).is(Items.APPLE) && front.getItem(0).isEmpty(),
+                    "The shelf menu edits its own carriage only");
+            checkSavedBaggage(true);
+            h.assertTrue(E235Recovery.pack(car, driver.blockPosition(), driver) && train.carriages.size() == 1
+                    && !menu.stillValid(driver), "Recovering an open shelf invalidates its menu immediately");
+            driver.closeContainer();
+            var kit = driver.getInventory().items.stream().filter(s -> s.is(E5.item(2))).findFirst().orElseThrow();
+            var stored = kit.get(DataComponents.CONTAINER);
+            h.assertTrue(stored != null, "The recovered coach carries vanilla container data");
+            var slots = NonNullList.withSize(9, ItemStack.EMPTY);
+            stored.copyInto(slots);
+            h.assertTrue(ItemStack.matches(slots.getFirst(), new ItemStack(Items.BREAD, 2))
+                    && ItemStack.matches(slots.getLast(), luggage()) && slots.subList(1, 8).stream().allMatch(ItemStack::isEmpty),
+                    "Packing preserves sparse slots, counts, and the custom name");
+        }
+
+        void checkSavedBaggage(boolean parcelPresent) {
+            // Use the storage codec, including the dimension palette. The live train stays in the
+            // railway manager while a detached copy is read against the same track networks.
+            var registry = level.registryAccess();
+            var dimensions = new DimensionPalette();
+            var root = new CompoundTag();
+            root.put("Train", train.write(dimensions, registry));
+            dimensions.write(root);
+            CompoundTag decoded;
+            try {
+                var bytes = new ByteArrayOutputStream();
+                NbtIo.write(root, new DataOutputStream(bytes));
+                decoded = NbtIo.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+            } catch (IOException e) {
+                throw new IllegalStateException("Cannot round-trip the E5 train's binary NBT", e);
+            }
+            var restored = Train.read(decoded.getCompound("Train"), registry, Create.RAILWAYS.trackNetworks,
+                    DimensionPalette.read(decoded));
+            h.assertTrue(restored != train && restored.id.equals(train.id) && restored.carriages.size() == 2,
+                    "A new two-car train must load from Create's saved data");
+            for (int i = 0; i < 2; ++i) {
+                var car = restored.carriages.get(i);
+                h.assertTrue(car != train.carriages.get(i) && E5.number(car) == i + 1,
+                        "Saved carriage order and identity");
+                var item = new ItemStack(E5.item(i + 1));
+                E5Baggage.pack(car, item, registry);
+                var container = item.get(DataComponents.CONTAINER);
+                h.assertTrue(container != null, "Saved carriage " + (i + 1) + " still holds baggage");
+                var slots = NonNullList.withSize(9, ItemStack.EMPTY);
+                container.copyInto(slots);
+                var firstSlot = i == 0 ? ItemStack.EMPTY : new ItemStack(Items.BREAD, 2);
+                var lastSlot = i == 0 ? new ItemStack(Items.APPLE, 3) : parcelPresent ? luggage() : ItemStack.EMPTY;
+                h.assertTrue(ItemStack.matches(slots.getFirst(), firstSlot) && ItemStack.matches(slots.getLast(), lastSlot)
+                        && slots.subList(1, 8).stream().allMatch(ItemStack::isEmpty),
+                        "Restored car " + (i + 1) + " preserves its own slots, counts and names");
+            }
+        }
+
+        void replaceBaggage() {
+            driver.setPos(Vec3.atCenterOf(first.east(4)));
+            driver.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+            var kit = driver.getInventory().items.stream().filter(s -> s.is(E5.item(2))).findFirst().orElseThrow();
+            h.assertTrue(driver.getAbilities().instabuild, "The second placement is in creative mode");
+            E235Formation.couple(entity(1), driver, kit);
+            h.assertTrue(kit.isEmpty() && driver.getInventory().countItem(E5.item(2)) == 0 && train.carriages.size() == 2,
+                    "Placing a loaded coach in creative mode consumes the item once");
+            driver.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        }
+
+        void readBaggage() {
+            var front = E5Baggage.inventory(entity(1));
+            var rack = E5Baggage.inventory(entity(2));
+            h.assertTrue(ItemStack.matches(front.getItem(8), new ItemStack(Items.APPLE, 3)) && front.getItem(0).isEmpty()
+                    && ItemStack.matches(rack.getItem(0), new ItemStack(Items.BREAD, 2))
+                    && ItemStack.matches(rack.getItem(8), luggage()) && rack.countItem(Items.APPLE) == 0,
+                    "Reinstalling the motor car restores only its own baggage");
+            h.assertTrue(ItemStack.matches(rack.removeItem(8, 7), luggage())
+                    && E5Baggage.inventory(entity(2)).getItem(8).isEmpty(),
+                    "An item removed after restoration stays removed");
+            checkSavedBaggage(false);
+            Create.RAILWAYS.removeTrain(train.id);
+            train.carriages.forEach(c -> c.forEachPresentEntity(CarriageContraptionEntity::discard));
+            for (int i = -24; i <= 54; ++i) {
+                level.removeBlock(first.south(i), false);
+                level.removeBlock(first.south(i).below(), false);
+            }
+            for (var chunk : forced) level.setChunkForced(chunk.x, chunk.z, false);
+            h.succeed();
         }
 
         void append(int position) {
@@ -566,6 +728,9 @@ public final class E5GameTests {
             LoggerFactory.getLogger(E5GameTests.class).info(
                     "E5 SCHEDULE stop at {} ticks, {} km/h, peak={} km/h, target={}, leading wheel={}, error={} m",
                     journeyTicks - dwellTicks + 1, kmh, peakAutoKmh, stopTarget, lead, lead.distanceTo(stopTarget));
+            h.assertTrue(lead.z < first.getZ() - 56 && level.getBlockState(first).is(SlabTrack.BLOCK.get())
+                    && level.getBlockState(first.north(57)).is(AllBlocks.TRACK.get()),
+                    "The E5 traversed the concrete slab to Create track joint");
             h.assertTrue(navigated && peakAutoKmh > 0 && lead.distanceTo(stopTarget) < .5
                     && Math.abs(autoZ - cab.getZ() - 32) < .5
                     && TrainMascon.session(train) == null && !train.derailed,
@@ -596,6 +761,14 @@ public final class E5GameTests {
         Driver(ServerLevel level) {
             super(level, new GameProfile(UUID.randomUUID(), "E5-QA"));
         }
+        // FakePlayer normally declines menus. Run the actual server-side provider without a network client.
+        @Override public OptionalInt openMenu(MenuProvider provider, Consumer<RegistryFriendlyByteBuf> extra) {
+            var opened = provider.createMenu(1, getInventory(), this);
+            if (opened == null) return OptionalInt.empty();
+            containerMenu = opened;
+            return OptionalInt.of(opened.containerId);
+        }
+
         @Override public void displayClientMessage(Component value, boolean actionBar) {
             message = value.getString();
         }

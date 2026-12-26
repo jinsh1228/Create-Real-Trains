@@ -147,6 +147,8 @@ final class E235CarItem extends Item {
         int number = ((E235CarItem)item.getItem()).seibu ? Seibu2071.NUMBERS.get(previous==null ? 0 : previous.train.carriages.size()) : 0;
         var carriage = new Carriage(bogey(wheels,0,motor,trailer,number,car),bogey(wheels,2,motor,trailer,number,car),spacing);
         net.createrealtrain.integration.PosterAds.copyToBogey(item,carriage.leadingBogey().bogeyData);
+        boolean loaded = car >= 1 && car <= 9 && item.has(DataComponents.CONTAINER);
+        if (loaded) E5Baggage.restore(item, carriage.leadingBogey().bogeyData, world.registryAccess());
         if (car == 1) E5Stripe.restore(item, carriage.leadingBogey().bogeyData);
         if (previous == null) {
             if (number==0 && !e5) E235Variant.restore(item,carriage.leadingBogey().bogeyData);
@@ -162,7 +164,7 @@ final class E235CarItem extends Item {
             if (previous.train.graph != graph) return fail(owner,"graph");
             E235Formation.append(world,previous.train,carriage,item);
         }
-        if (!owner.getAbilities().instabuild) item.shrink(1);
+        if (loaded || !owner.getAbilities().instabuild) item.shrink(1);
         return InteractionResult.CONSUME;
     }
 

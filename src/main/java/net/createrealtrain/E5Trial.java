@@ -43,6 +43,7 @@ public final class E5Trial implements AutoCloseable {
     private static final int MAX_TICKS = 1800;
     private final ServerLevel level;
     private final ServerPlayer owner;
+    private final boolean slab;
     private final BlockPos first, tap, substation;
     private final List<ChunkPos> forced = new ArrayList<>();
     private final long[] tickNanos = new long[MAX_TICKS];
@@ -69,6 +70,10 @@ public final class E5Trial implements AutoCloseable {
     public Train train() { return train; }
 
     public E5Trial(ServerLevel level, ServerPlayer owner, BlockPos firstCenter) {
+        this(level, owner, firstCenter, false);
+    }
+
+    public E5Trial(ServerLevel level, ServerPlayer owner, BlockPos firstCenter, boolean slab) {
         if (System.getProperty("createtraincontrol.docShots") == null || level.getServer().isDedicatedServer()
                 || !"crt-doc-shots".equals(level.getServer().getWorldData().getLevelName())
                 || owner.serverLevel() != level || !owner.isCreative()) {
@@ -76,6 +81,7 @@ public final class E5Trial implements AutoCloseable {
         }
         this.level = level;
         this.owner = owner;
+        this.slab = slab;
         first = firstCenter.immutable();
         tap = first.north(1100);
         substation = tap.west(6);
@@ -91,7 +97,8 @@ public final class E5Trial implements AutoCloseable {
             if (fed) charge();
             if (level.getGameTime() < waitUntil) return false;
             if (nextRail <= NORTH) {
-                var track = AllBlocks.TRACK.getDefaultState().setValue(TrackBlock.SHAPE, TrackShape.ZO);
+                var track = (slab ? net.createtraincontrol.power.SlabTrack.BLOCK.get().defaultBlockState()
+                    : AllBlocks.TRACK.getDefaultState()).setValue(TrackBlock.SHAPE, TrackShape.ZO);
                 for (int i = 0; i < 32 && nextRail <= NORTH; ++i, ++nextRail) {
                     BlockPos rail = first.north(nextRail);
                     pin(rail);
@@ -100,7 +107,10 @@ public final class E5Trial implements AutoCloseable {
                     require(level.setBlockAndUpdate(rail, track), "rail " + rail);
                 }
                 // Create publishes edges after placement, including when two graphs are joined.
-                if (nextRail > NORTH) waitUntil = level.getGameTime() + 30;
+                if (nextRail > NORTH) {
+                    LOG.info("E5 TRIAL placed {} rails of {}", NORTH + SOUTH + 1, track.getBlock());
+                    waitUntil = level.getGameTime() + 30;
+                }
                 return false;
             }
             if (nextWire < NORTH - 1) {

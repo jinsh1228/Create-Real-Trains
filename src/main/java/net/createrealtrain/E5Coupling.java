@@ -182,7 +182,7 @@ public final class E5Coupling {
                 return E235CarItem.fail(owner, "e5_release");
             }
             if (car != null) entities.add(car);
-            ItemStack item = car == null ? savedStock(unit, saved.createrealtrain$savedEntity()) : E235Recovery.stock(car);
+            ItemStack item = car == null ? savedStock(unit, saved.createrealtrain$savedEntity(), world) : E235Recovery.stock(car);
             if (item.isEmpty()) return E235CarItem.fail(owner, "e5_release");
             items.add(item);
         }
@@ -225,7 +225,7 @@ public final class E5Coupling {
         flags.remove(MOTION);
     }
 
-    private static ItemStack savedStock(Carriage car, CompoundTag saved) {
+    private static ItemStack savedStock(Carriage car, CompoundTag saved, ServerLevel world) {
         var blocks = saved.getCompound("Contraption").getCompound("Blocks");
         var palette = blocks.getList("Palette", Tag.TAG_COMPOUND);
         var entries = blocks.getList("BlockList", Tag.TAG_COMPOUND);
@@ -238,6 +238,7 @@ public final class E5Coupling {
             MediaLink.copyToItem(MediaLink.displaySource(car.train, data), item);
             PosterAds.copyToItem(car.leadingBogey().bogeyData, item);
             E5Stripe.pack(car, item);
+            E5Baggage.pack(car, item, world.registryAccess());
             return item;
         }
         return ItemStack.EMPTY;

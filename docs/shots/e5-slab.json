@@ -1,0 +1,101 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "e5Slab": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "e5-slab-track",
+      "commands": ["gamemode spectator @a"],
+      "camera": [
+        5.1,
+        -59.7,
+        -25.5,
+        -29,
+        17
+      ],
+      "wait": 42
+    },
+    {
+      "name": "e5-slab-detail",
+      "camera": [
+        10.5,
+        -60.72,
+        -21,
+        65,
+        25
+      ],
+      "wait": 20
+    },
+    {
+      "name": "e5-slab-top",
+      "camera": [
+        8.5,
+        -57,
+        -26,
+        0,
+        87
+      ],
+      "wait": 20
+    },
+    {
+      "name": "e5-slab-nose",
+      "camera": [
+        17,
+        -54,
+        -24,
+        31,
+        18
+      ],
+      "wait": 25
+    },
+    {
+      "name": "e5-baggage",
+      "camera": [
+        8.46,
+        -58.97,
+        20.76,
+        -90,
+        10
+      ],
+      "e5Baggage": "fill",
+      "wait": 36
+    },
+    {
+      "name": "e5-baggage-menu",
+      "commands": ["gamemode creative @a"],
+      "camera": [
+        8.46,
+        -58.97,
+        20.76,
+        -90,
+        10
+      ],
+      "e5Baggage": "open",
+      "openWait": 32,
+      "wait": 16
+    },
+    {
+      "name": "e5-slab-ponder",
+      "ponder": {
+        "id": "create_real_trains:shinkansen_slab_track",
+        "scene": 0,
+        "time": 546
+      },
+      "wait": 13
+    },
+    {
+      "name": "e5-ready",
+      "camera": [
+        8.1,
+        -58.45,
+        -4.9,
+        180,
+        10
+      ],
+      "wait": 25
+    }
+  ]
+}

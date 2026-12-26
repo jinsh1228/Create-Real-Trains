@@ -13,10 +13,15 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 
 必須の前提はCreateだけです。材料は、CRTが追加するシリコン鉱石とCreateの工程で作れます。
 
-- [配布案内](dist/README.md)：最新JAR（0.2.8）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
+- [配布案内](dist/README.md)：最新JAR（0.2.9）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
 - [文書案内](docs/README.md)：機能別の操作・製法・設定値
 - [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
 - [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)
+
+## 0.2.9の新幹線用スラブ軌道と荷物棚
+
+- [新幹線用スラブ軌道](docs/shinkansen-slab-art.md)を追加しました。Createの線路からそのまま乗り入れできます。E5系は新幹線用架線で交流25 kV・50 Hzを給電してください。
+- [E5系の荷物置場](docs/e5-interior.md)は1〜9号車にあります。通路から棚を右クリックして荷物を入れると、実際のアイテムが棚に並びます。各車9枠で、回収後の車両にも中身が残ります。
 
 ## 0.2.8のE5系の帯色と車内
 

@@ -1616,5 +1616,13 @@
   "create_real_trains.ponder.e5_formation.text_4": "9号車はE515形グリーン車です。",
   "create_real_trains.ponder.e5_formation.text_5": "最後に10号車のE514形グランクラスをつなぎます。出発前に閉扉と架線電圧を確認してください。",
   "create_real_trains.ponder.e5_formation.text_6": "増結する場合は停車し、10号車の先頭カバーを開けて、次のE523形をつなぎます。",
-  "message.create_real_trains.e5_near": "設定するE5系に乗るか、車体のそばに立ってください。"
+  "message.create_real_trains.e5_near": "設定するE5系に乗るか、車体のそばに立ってください。",
+  "container.create_real_trains.e5_baggage": "%s号車　荷物置場",
+  "block.create_real_trains.shinkansen_slab_track": "新幹線用スラブ軌道",
+  "create_real_trains.ponder.shinkansen_slab_track.header": "高架橋に新幹線用スラブ軌道を敷く",
+  "create_real_trains.ponder.shinkansen_slab_track.text_1": "作業台の上段と下段にCreateの線路を3本ずつ並べます。中段で安山岩合金を薄灰色のコンクリートで挟むと、スラブ軌道が6本できます。",
+  "create_real_trains.ponder.shinkansen_slab_track.text_2": "最初の1本を置きます。Createの線路と同じように、その端と延ばしたい先を順に右クリックします。",
+  "create_real_trains.ponder.shinkansen_slab_track.text_3": "コンクリート製の軌道スラブは線路に付いています。カーブでは車体が張り出すため、左右に余裕を持たせましょう。",
+  "create_real_trains.ponder.shinkansen_slab_track.text_4": "線路を敷いた時点では通電しません。新幹線用コンパウンド架線キットで始点と終点を順に右クリックします。",
+  "create_real_trains.ponder.shinkansen_slab_track.text_5": "E5系には変電所から交流25 kV・50 Hzで給電します。パンタグラフは最も低いトロリ線に触れます。"
 }

@@ -1616,5 +1616,13 @@
   "create_real_trains.ponder.e5_formation.text_4": "Add the E515 Green Car as car 9.",
   "create_real_trains.ponder.e5_formation.text_5": "Finish with the E514 GranClass cab. Close the doors and check the overhead voltage before driving.",
   "create_real_trains.ponder.e5_formation.text_6": "For a second set, stop and open the nose on car 10. Attach another E523 cab.",
-  "message.create_real_trains.e5_near": "Stand beside the E5 or board it."
+  "message.create_real_trains.e5_near": "Stand beside the E5 or board it.",
+  "container.create_real_trains.e5_baggage": "Car %s · Luggage rack",
+  "block.create_real_trains.shinkansen_slab_track": "Shinkansen Slab Track",
+  "create_real_trains.ponder.shinkansen_slab_track.header": "Laying slab track on a Shinkansen viaduct",
+  "create_real_trains.ponder.shinkansen_slab_track.text_1": "Put three Create tracks in each outer row. Two light gray concrete blocks flanking an andesite alloy make six slab tracks.",
+  "create_real_trains.ponder.shinkansen_slab_track.text_2": "Place the first slab track. Right-click its end, then the destination, just like Create track.",
+  "create_real_trains.ponder.shinkansen_slab_track.text_3": "Each track includes a concrete slab. Leave space for the car body on both sides, especially on bends.",
+  "create_real_trains.ponder.shinkansen_slab_track.text_4": "The track starts unpowered. Right-click the start and end of the line with the Shinkansen catenary kit.",
+  "create_real_trains.ponder.shinkansen_slab_track.text_5": "For the E5, supply 25 kV AC at 50 Hz from a substation. The pantograph touches the lowest wire."
 }

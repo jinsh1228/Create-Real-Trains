@@ -55,6 +55,23 @@ def electrification():
     s.save('overhead_line')
 
 
+def slab_track():
+    """A short viaduct, with the actual CRT track directly on its deck."""
+    s = Scene(11, 12)
+    for x in range(11):
+        for z in range(2, 8):
+            s.put(x, 3, z, 'minecraft:light_gray_concrete')
+        s.put(x, 4, 4, 'shinkansen_slab_track', shape='xo', waterlogged='false', has_be='false')
+    for x in (1, 9):
+        for z in range(3, 7):
+            s.put(x, 2, z, 'minecraft:polished_andesite')
+        for z in (4, 5):
+            s.put(x, 1, z, 'minecraft:light_gray_concrete')
+        for y in range(4, 12):
+            s.put(x, y, 7, 'catenary_mast')
+    s.save('shinkansen_slab_track')
+
+
 def bridge(routes):
     s = Scene(11, 9)
     for x in (0, 10):
@@ -103,6 +120,7 @@ def platform():
 
 if __name__ == '__main__':
     electrification()
+    slab_track()
     bridge(False)
     bridge(True)
     platform()

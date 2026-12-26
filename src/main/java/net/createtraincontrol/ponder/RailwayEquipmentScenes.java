@@ -73,6 +73,62 @@ final class RailwayEquipmentScenes {
         s.markAsFinished();
     }
 
+    static void slabTrack(SceneBuilder s, SceneBuildingUtil u) {
+        s.title("shinkansen_slab_track", "Laying slab track on a Shinkansen viaduct");
+        base(s, 11, .55f);
+        s.world().showSection(u.select().fromTo(0, 1, 2, 10, 3, 7), Direction.UP);
+        var track = BuiltInRegistries.ITEM.get(CreateTrainControl.location("shinkansen_slab_track")).getDefaultInstance();
+        s.idle(12);
+        s.overlay().showControls(u.vector().topOf(5, 3, 4), Pointing.DOWN, 64).withItem(track);
+        explain(s, u.vector().centerOf(5, 3, 4),
+            "Put three Create tracks in each outer row. Two light gray concrete blocks flanking an andesite alloy make six slab tracks.");
+
+        click(s, u.vector().topOf(0, 3, 4), track);
+        s.world().showSection(u.select().position(0, 4, 4), Direction.DOWN);
+        s.idle(20);
+        click(s, u.vector().topOf(0, 4, 4), track);
+        s.idle(36);
+        click(s, u.vector().topOf(10, 3, 4), track);
+        for (int x = 1; x <= 10; x++) {
+            s.world().showSection(u.select().position(x, 4, 4), Direction.DOWN);
+            s.idle(3);
+        }
+        explain(s, u.vector().centerOf(5, 4, 4),
+            "Place the first slab track. Right-click its end, then the destination, just like Create track.");
+        s.overlay().showOutline(PonderPalette.GREEN, "slab", u.select().fromTo(3, 4, 4, 7, 4, 4), 112);
+        explain(s, u.vector().centerOf(5, 4, 4),
+            "Each track includes a concrete slab. Leave space for the car body on both sides, especially on bends.");
+
+        var kit = CTItems.SHINKANSEN_SPOOL.get().getDefaultInstance();
+        click(s, u.vector().topOf(1, 4, 4), kit);
+        s.idle(38);
+        click(s, u.vector().topOf(9, 4, 4), kit);
+        for (int x : new int[]{1, 9}) {
+            s.world().showSection(u.select().fromTo(x, 4, 7, x, 11, 7), Direction.DOWN);
+        }
+        s.idle(12);
+        // Show the two messenger wires above the contact wire. The middle
+        // hanger uses the same auxiliary height fraction as WireRenderer.
+        for (int i = 0; i < 3; i++) {
+            double lift = i == 0 ? 0 : i == 1 ? .38 : 1;
+            var paint = i == 0 ? PonderPalette.GREEN : PonderPalette.WHITE;
+            var middle = u.vector().of(5.5, 10 + 1.14 * lift, 4.5);
+            for (int sign : new int[]{-1, 1}) {
+                var end = u.vector().of(5.5 + sign * 4, 10 + 1.19 * lift, 4.5 + .2 * sign);
+                s.overlay().showLine(paint, end, middle, 260);
+                if (i == 2) {
+                    s.overlay().showLine(paint, end, u.vector().of(end.x, end.y, 7.5), 260);
+                }
+            }
+        }
+        s.overlay().showLine(PonderPalette.WHITE, u.vector().of(5.5, 10, 4.5), u.vector().of(5.5, 11.14, 4.5), 260);
+        explain(s, u.vector().centerOf(9, 4, 4),
+            "The track starts unpowered. Right-click the start and end of the line with the Shinkansen catenary kit.");
+        explain(s, u.vector().of(5.5, 10, 4.5),
+            "For the E5, supply 25 kV AC at 50 Hz from a substation. The pantograph touches the lowest wire.");
+        s.markAsFinished();
+    }
+
     static void wiring(SceneBuilder s, SceneBuildingUtil u) {
         s.title("overhead_line", "Wiring a new or existing line");
         base(s, 11, .60f);

@@ -72,8 +72,12 @@ def generate(g):
         'textures': texture | {'beam': 'minecraft:block/smooth_stone', 'flange': 'minecraft:block/iron_block'},
         'elements': [cube([2, 3, 0], [14, 13, 16], 'beam'), cube([0, 0, 0], [16, 3, 16], 'flange'),
                      cube([0, 13, 0], [16, 16, 16], 'flange'), *elements]})
-    g.write_json(g.DATA / 'create/tags/block/tracks.json', {'replace': False, 'values': [
-        {'id': f'{g.MOD}:{BLOCK}', 'required': False}]})
+    path = g.DATA / 'create/tags/block/tracks.json'
+    contents = json.loads(path.read_text()) if path.exists() else {'replace': False, 'values': []}
+    entry = {'id': f'{g.MOD}:{BLOCK}', 'required': False}
+    if entry not in contents['values']:
+        contents['values'].append(entry)
+    g.write_json(path, contents)
     for tag in ('mineable/pickaxe', 'needs_iron_tool'):
         path = g.DATA / 'minecraft/tags/block' / (tag + '.json')
         contents = json.loads(path.read_text())

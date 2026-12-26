@@ -122,6 +122,12 @@ public final class E235Interaction extends MovingInteractionBehaviour {
                 player.displayClientMessage(Component.translatable("message.create_real_trains.recover"), true);
             return true;
         }
+        if (hand == InteractionHand.MAIN_HAND && shinkansen != 0 && plan.baggageAt(point)) {
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                E5Baggage.open(car, serverPlayer);
+            }
+            return true;
+        }
         for (int index : new int[]{localCell.door,localCell.overlayDoor}) {
             if (index < 0) continue;
             boolean open = E235Layout.doorOpen(car.getContraption(), index);
@@ -203,6 +209,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
                 && event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
             PacketDistributor.sendToPlayer(player, snapshot(car, 0));
             E5Seats.track(car, player);
+            E5Baggage.track(car, player);
             E5Coupling.track(car, player);
         }
     }

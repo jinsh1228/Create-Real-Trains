@@ -202,7 +202,8 @@ public final class DocShots {
         }
         wait = 0;
         delay = 0;
-        if (shot < 0 && spec.has("e5Trial") && !spec.has("world") && !net.createrealtrain.client.E5Shots.ready()) {
+        if (shot < 0 && spec.has("e5Trial") && !spec.has("world")
+                && !net.createrealtrain.client.E5Shots.ready(spec.has("e5Slab") && spec.get("e5Slab").getAsBoolean())) {
             return;
         }
         if (shot < 0 && spec.has("wireRoutes")) {
@@ -307,6 +308,10 @@ public final class DocShots {
                 delay = current.has("commandWait") ? current.get("commandWait").getAsInt() : 10;
             }
             case 1 -> {
+                if (current.has("e5Baggage") && spec.has("e5Trial") && spec.get("e5Trial").getAsBoolean()
+                        && !spec.has("world")) {
+                    net.createrealtrain.client.E5Shots.baggage(current.get("e5Baggage").getAsString());
+                }
                 if (current.has("board")) {
                     board(mc, current.getAsJsonObject("board"));
                 }
@@ -445,6 +450,14 @@ public final class DocShots {
                 }
                 LOG.info("DOC SHOTS: saved {} ({}/{}), screen {}", name, shot + 1, shots.size(),
                     mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
+                if (current.has("e5Baggage") && "open".equals(current.get("e5Baggage").getAsString())
+                        && spec.has("e5Trial") && !spec.has("world")) {
+                    if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen) {
+                        mc.player.closeContainer();
+                    } else {
+                        LOG.error("DOC SHOTS: E5 baggage container did not open");
+                    }
+                }
                 delay = 5;
             }
         }

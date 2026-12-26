@@ -14,6 +14,13 @@ public class RailwayPonderPlugin implements PonderPlugin {
 
     @Override
     public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
+        // Create adds its generic track tutorials to every TrackMaterial. Keep
+        // this track's own lesson first regardless of plugin registration order.
+        helper.forComponents(ids("shinkansen_slab_track"))
+                .addStoryBoard("shinkansen_slab_track", RailwayEquipmentScenes::slabTrack,
+                    entry -> entry.orderBefore("create", "track_placement").orderBefore("e5_formation"))
+                .addStoryBoard("overhead_line", RailwayEquipmentScenes::e5)
+                .addStoryBoard("traction_substation", RailwayEquipmentScenes::feed);
         helper.forComponents(ids("e5_cab", "e5_motor", "e5_green", "e5_granclass", "shinkansen_catenary"))
                 .addStoryBoard("overhead_line", RailwayEquipmentScenes::e5);
         helper.forComponents(ids("electrified_track", "high_capacity_wire_spool", "catenary_mast"))
@@ -99,6 +106,8 @@ public class RailwayPonderPlugin implements PonderPlugin {
         helper.forComponents(ids("shinkansen_catenary"))
                 .addStoryBoard("overhead_line", RailwayEquipmentScenes::wiring)
                 .addStoryBoard("traction_substation", RailwayEquipmentScenes::feed);
+        helper.forComponents(ids("shinkansen_catenary", "e5_cab"))
+                .addStoryBoard("shinkansen_slab_track", RailwayEquipmentScenes::slabTrack);
 
         // Preserve the original tutorial indices used by the computer and rolling stock guides.
         helper.forComponents(ids("high_capacity_wire"))

@@ -614,5 +614,37 @@
   "message.create_real_trains.e5_near": [
     "Stand beside the E5 or board it.",
     "設定するE5系に乗るか、車体のそばに立ってください。"
+  ],
+  "container.create_real_trains.e5_baggage": [
+    "Car %s · Luggage rack",
+    "%s号車　荷物置場"
+  ],
+  "block.create_real_trains.shinkansen_slab_track": [
+    "Shinkansen Slab Track",
+    "新幹線用スラブ軌道"
+  ],
+  "create_real_trains.ponder.shinkansen_slab_track.header": [
+    "Laying slab track on a Shinkansen viaduct",
+    "高架橋に新幹線用スラブ軌道を敷く"
+  ],
+  "create_real_trains.ponder.shinkansen_slab_track.text_1": [
+    "Put three Create tracks in each outer row. Two light gray concrete blocks flanking an andesite alloy make six slab tracks.",
+    "作業台の上段と下段にCreateの線路を3本ずつ並べます。中段で安山岩合金を薄灰色のコンクリートで挟むと、スラブ軌道が6本できます。"
+  ],
+  "create_real_trains.ponder.shinkansen_slab_track.text_2": [
+    "Place the first slab track. Right-click its end, then the destination, just like Create track.",
+    "最初の1本を置きます。Createの線路と同じように、その端と延ばしたい先を順に右クリックします。"
+  ],
+  "create_real_trains.ponder.shinkansen_slab_track.text_3": [
+    "Each track includes a concrete slab. Leave space for the car body on both sides, especially on bends.",
+    "コンクリート製の軌道スラブは線路に付いています。カーブでは車体が張り出すため、左右に余裕を持たせましょう。"
+  ],
+  "create_real_trains.ponder.shinkansen_slab_track.text_4": [
+    "The track starts unpowered. Right-click the start and end of the line with the Shinkansen catenary kit.",
+    "線路を敷いた時点では通電しません。新幹線用コンパウンド架線キットで始点と終点を順に右クリックします。"
+  ],
+  "create_real_trains.ponder.shinkansen_slab_track.text_5": [
+    "For the E5, supply 25 kV AC at 50 Hz from a substation. The pantograph touches the lowest wire.",
+    "E5系には変電所から交流25 kV・50 Hzで給電します。パンタグラフは最も低いトロリ線に触れます。"
   ]
 }

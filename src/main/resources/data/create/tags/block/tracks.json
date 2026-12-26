@@ -4,6 +4,7 @@
     {
       "id": "create_real_trains:monorail_feed",
       "required": false
-    }
+    },
+    "create_real_trains:shinkansen_slab_track"
   ]
 }

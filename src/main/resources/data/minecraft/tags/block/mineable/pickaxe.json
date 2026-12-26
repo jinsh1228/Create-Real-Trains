@@ -54,6 +54,7 @@
     "create_real_trains:ats_p_confirmation",
     "create_real_trains:signal_bridge",
     "create_real_trains:signal_mast",
-    "create_real_trains:platform_sign"
+    "create_real_trains:platform_sign",
+    "create_real_trains:shinkansen_slab_track"
   ]
 }

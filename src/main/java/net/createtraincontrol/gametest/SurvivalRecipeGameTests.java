@@ -48,7 +48,7 @@ public final class SurvivalRecipeGameTests {
     private static final Set<String> VANILLA_MATERIALS = Set.of(
         "black_dye", "blue_dye", "brown_dye", "coal", "charcoal", "copper_ingot", "glass", "glass_pane",
         "glow_ink_sac", "gold_nugget", "iron_bars", "iron_block", "iron_ingot", "iron_nugget", "jukebox",
-        "light_blue_wool", "lime_dye", "lime_wool", "note_block", "paper", "piston", "quartz", "red_dye",
+        "light_blue_wool", "light_gray_concrete", "lime_dye", "lime_wool", "note_block", "paper", "piston", "quartz", "red_dye",
         "redstone", "redstone_block", "redstone_lamp", "redstone_torch", "smooth_stone", "stone_button",
         "white_terracotta", "yellow_concrete", "yellow_dye");
 
@@ -130,6 +130,33 @@ public final class SurvivalRecipeGameTests {
         var missing = BuiltInRegistries.ITEM.stream().filter(item -> own(id(item)) && !made.contains(item))
             .map(SurvivalRecipeGameTests::id).sorted().toList();
         h.assertTrue(missing.isEmpty(), "Registered items with no survival path " + missing);
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void concreteSlabTrackKeepsTrackCount(GameTestHelper h) {
+        var world = h.getLevel();
+        var manager = world.getRecipeManager();
+        var key = CreateTrainControl.location("shinkansen_slab_track");
+        var track = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "track"));
+        var alloy = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "andesite_alloy"));
+        var slots = new ArrayList<ItemStack>();
+        for (int i = 0; i < 9; i++) {
+            slots.add(new ItemStack(switch (i) {
+                case 3, 5 -> Items.LIGHT_GRAY_CONCRETE;
+                case 4 -> alloy;
+                default -> track;
+            }));
+        }
+        var grid = CraftingInput.of(3, 3, slots);
+        var match = manager.getRecipeFor(RecipeType.CRAFTING, grid, world).orElseThrow();
+        var stack = match.value().assemble(grid, world.registryAccess());
+        h.assertTrue(match.id().equals(key) && stack.is(BuiltInRegistries.ITEM.get(key)) && stack.getCount() == 6,
+            "Six Create tracks, two concrete blocks and one alloy must make six slab tracks");
+        slots.set(3, new ItemStack(Items.LIGHT_GRAY_CONCRETE_POWDER));
+        var powder = CraftingInput.of(3, 3, slots);
+        h.assertTrue(manager.getRecipesFor(RecipeType.CRAFTING, powder, world).stream()
+            .noneMatch(recipe -> recipe.id().equals(key)), "Slab track requires hardened concrete");
         h.succeed();
     }
 

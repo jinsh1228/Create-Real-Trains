@@ -63,6 +63,7 @@ public final class RailBlocks {
             }
         }
         ITEMS.registerItem("electrified_track", ElectricTrackItem::new);
+        SlabTrack.register(bus);
         BLOCKS.register(bus);
         TYPES.register(bus);
         ITEMS.register(bus);

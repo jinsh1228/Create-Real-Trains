@@ -2,6 +2,8 @@ package net.createrealtrain.client;
 
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
+import java.util.List;
+import net.createrealtrain.E5Baggage;
 import net.createrealtrain.E5Trial;
 import net.createrealtrain.E235Layout;
 import net.createrealtrain.E5;
@@ -9,6 +11,8 @@ import net.createrealtrain.E235Interaction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -20,6 +24,7 @@ public final class E5Shots {
     private static E5Trial trial;
     private static boolean gotCruise, gotFast;
     private static volatile boolean snow;
+    private static boolean slab;
     private static volatile double wheelZ;
     private static int rollTicks, photo, samples, frameRateSum;
     private static double maxRawGap, maxDisplayedGap;
@@ -29,8 +34,9 @@ public final class E5Shots {
 
     private E5Shots() {}
 
-    public static boolean ready() {
+    public static boolean ready(boolean slabTrack) {
         if (phase == Phase.NEW) {
+            slab = slabTrack;
             phase = Phase.BUILD;
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, E5Shots::tick);
             E5TrialHud.tick();
@@ -71,6 +77,30 @@ public final class E5Shots {
                 return;
             }
             LogUtils.getLogger().info("E5 stripe check passed: {} cars, purple={}",test.size(),purple);
+        });
+    }
+
+    public static void baggage(String action) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        server.execute(() -> {
+            if (phase != Phase.PARKED || trial == null) return;
+            var car = trial.train().carriages.get(1).anyAvailableEntity();
+            if (car == null || E5.number(car.getContraption()) != 2) {
+                LogUtils.getLogger().error("E5 baggage shot requires car 2");
+                phase = Phase.ERROR;
+                return;
+            }
+            var player = server.getPlayerList().getPlayers().getFirst();
+            if ("fill".equals(action)) {
+                var storage = E5Baggage.inventory(car);
+                var items = List.of(Items.BLUE_CONCRETE, Items.BOOK, Items.RED_SHULKER_BOX,
+                    Items.CYAN_CONCRETE, Items.BREAD, Items.YELLOW_CONCRETE,
+                    Items.CLOCK, Items.GREEN_SHULKER_BOX, Items.LEATHER_BOOTS);
+                for (int i = 0; i < items.size(); i++) storage.setItem(i, new ItemStack(items.get(i)));
+                LogUtils.getLogger().info("E5 baggage filled {} slots on car 2", items.size());
+            } else if ("open".equals(action)) {
+                E5Baggage.open(car, player);
+            }
         });
     }
 
@@ -152,7 +182,7 @@ public final class E5Shots {
             if (phase == Phase.BUILD) {
                 if (trial == null) {
                     trial = new E5Trial(server.overworld(), server.getPlayerList().getPlayers().getFirst(),
-                        new BlockPos(8, -60, 0));
+                        new BlockPos(8, -60, 0), slab);
                 }
                 if (trial.build()) {
                     phase = Phase.PARKED;

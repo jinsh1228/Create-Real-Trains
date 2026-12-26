@@ -37,6 +37,16 @@ public final class E5InteriorLayout {
         return number == 10 ? 2.29 : number == 9 ? 1.98 : 1.73;
     }
 
+    /** Rack centre in car coordinates. The Green Car has its rack beyond row 14. */
+    public static double baggageZ(int number) {
+        if (number == 9) return 14.69;
+        return number >= 1 && number <= 8 ? first(number) : Double.NaN;
+    }
+
+    public static int baggageSide(int number) {
+        return number == 9 ? -1 : number >= 1 && number <= 8 ? 1 : 0;
+    }
+
     static boolean occupied(int number, int row, int column) {
         if (number == 10) {
             return column < 3;
@@ -96,10 +106,9 @@ public final class E5InteriorLayout {
                 }
             }
         }
-        if (number < 9) {
-            luggage(plan, start, .63, 1);
-        } else if (number == 9) {
-            luggage(plan, 14.69, .543, -1);
+        int side = baggageSide(number);
+        if (side != 0) {
+            luggage(plan, baggageZ(number), number == 9 ? .543 : .63, side);
         }
         switch (number) {
             case 1 -> {
@@ -130,7 +139,7 @@ public final class E5InteriorLayout {
     }
 
     private static void luggage(E235Layout plan, double z, double reach, int side) {
-        plan.solid(plan.box(side * 1.03, 2, z - reach, side * 2.79, 4.42, z + reach));
+        plan.baggageRack(plan.box(side * 1.03, 2, z - reach, side * 2.79, 4.42, z + reach));
     }
 
     private static void partition(E235Layout plan, double z, double aisle) {

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TTT",
+    "CAC",
+    "TTT"
+  ],
+  "key": {
+    "T": {
+      "item": "create:track"
+    },
+    "C": {
+      "item": "minecraft:light_gray_concrete"
+    },
+    "A": {
+      "item": "create:andesite_alloy"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:shinkansen_slab_track",
+    "count": 6
+  }
+}

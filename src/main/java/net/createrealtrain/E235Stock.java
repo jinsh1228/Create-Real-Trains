@@ -72,6 +72,7 @@ public final class E235Stock {
         bus.addListener(E235Formation::packets);
         bus.addListener(E235DoorCycle::packets);
         bus.addListener(E5Seats::packets);
+        bus.addListener(E5Baggage::packets);
         bus.addListener(ImpactBurst::packets);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(E235Interaction::startTracking);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(E235Clearance::finish);

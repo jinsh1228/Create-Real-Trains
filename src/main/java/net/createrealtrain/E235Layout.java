@@ -99,6 +99,7 @@ public final class E235Layout {
     private final List<AABB> doorClosed = new ArrayList<>();
     private final List<List<AABB>> doorOpenTargets = new ArrayList<>();
     private final List<AABB> posters = new ArrayList<>();
+    private AABB baggageTarget;
     final Map<BlockPos,Integer> previousDeckProfiles = new LinkedHashMap<>();
     private final Map<BlockPos,VoxelShape> roofCollisions = new LinkedHashMap<>();
 
@@ -628,6 +629,17 @@ public final class E235Layout {
         for (int i=0;i<posters.size();i++) if (posters.get(i).inflate(.015).contains(point)) return i;
         return -1;
     }
+
+    void baggageRack(AABB rack) {
+        solid(rack);
+        // AABB.contains excludes the maximum face, the aisle side on car 9.
+        baggageTarget = rack.inflate(.001);
+    }
+
+    boolean baggageAt(Vec3 point) {
+        return baggageTarget != null && baggageTarget.contains(point);
+    }
+
     public static double passengerDoorZ(Contraption c, int id) {
         double[] doors = plan(c).passengerDoors;
         return doors[Math.floorMod(id, 4) % doors.length];

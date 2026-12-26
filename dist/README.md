@@ -1,8 +1,12 @@
-# Create: Real Trains 0.2.8
+# Create: Real Trains 0.2.9
 
-**[最新の配布JAR（0.2.8）をダウンロード](create-real-trains-0.2.8.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.9）をダウンロード](create-real-trains-0.2.9.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
+
+## 0.2.9の新幹線用スラブ軌道と荷物棚
+
+[コンクリートのスラブ軌道](../docs/shinkansen-slab-art.md)をCreateの線路に接続できます。[E5系の1〜9号車](../docs/e5-interior.md)では荷物置場を右クリックして荷物を出し入れできます。棚は乗客で共有します。
 
 ## 0.2.8のE5系
 

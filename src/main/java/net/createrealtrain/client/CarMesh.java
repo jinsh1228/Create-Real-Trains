@@ -63,7 +63,9 @@ final class CarMesh {
                 LightTexture.pack(Math.max(reserve ? 8 : 0,LightTexture.block(lighting)),LightTexture.sky(lighting));
             if (!mains && (layer==3 || layer==6 || layer==2 && cabLamp==CabLights.OFF)) light=saloonLight;
             if (layer==10) light=saloonLight;
-            int colour = -1;
+            // Only the white UV swatch on the dedicated E5 belt receives this colour.
+            // This pass is also used when a shader pack suppresses static mesh rendering.
+            int colour = layer == 11 ? 0xff000000 | (finish == 0 ? 0xff2186 : finish & 0xffffff) : -1;
             if (cabLamp != CabLights.OFF) {
                 if (cabLamp != active) {
                     light = lighting;
@@ -256,7 +258,7 @@ final class CarMesh {
                         normals[n+1] = .67f + normals[n+1]*.33f;
                         normals[n+2] *= .62f;
                     }
-                } else if (layer == 5) {
+                } else if (layer == 5 || layer == 11) {
                     // Painted panels pick up diffuse skylight while keeping the world's day and night lighting.
                     for (int n=0; n<normals.length; n+=3) {
                         normals[n] *= .66f;

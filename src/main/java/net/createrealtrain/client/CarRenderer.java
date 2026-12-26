@@ -159,11 +159,13 @@ public final class CarRenderer {
         int e5 = E5.number(car);
         if (e5 != 0 && !E5Renderer.aligned(entity)) return;
         pose.pushPose();
-        var shift = e5 == 0 ? Vec3.ZERO : E5Renderer.displayOffset(entity, partialTick);
+        var alignment = e5 == 0 ? E5Renderer.Alignment.NONE : E5Renderer.alignment(entity, partialTick);
+        var shift = alignment.shift();
         pose.translate(shift.x, shift.y, shift.z);
         entity.applyLocalTransforms(pose, partialTick);
         Vec3 center = E235Layout.center(car);
         pose.translate(center.x, center.y, center.z);
+        if (alignment.yaw() != 0) pose.mulPose(Axis.YP.rotation(alignment.yaw()));
         boolean coach = E235Layout.isCoach(car);
         boolean trailer = E235Layout.isTrailer(car);
         boolean legacy = E235Layout.isLegacyCab(car);
@@ -181,7 +183,7 @@ public final class CarRenderer {
         Vec3 eye = entity.toLocalVector(net.minecraft.client.Minecraft.getInstance().gameRenderer
             .getMainCamera().getPosition().subtract(shift), partialTick).subtract(center).multiply(1/horizontal, 1/vertical, 1/horizontal);
         var supply=net.createrealtrain.integration.OnboardClient.supply(entity);
-        int finish=seibu==0 && e5==0 ? net.createrealtrain.integration.OnboardClient.finish(entity) : 0;
+        int finish=seibu==0 ? net.createrealtrain.integration.OnboardClient.finish(entity) : 0;
         boolean shaderSaloon = supply==net.createrealtrain.E235Auxiliary.Supply.NORMAL && seibu==0 && e5==0 && IrisShaders.packInUse() && !IrisShaders.shadowPass();
         var member=entity.getCarriage();
         var consist=member==null || member.train==null ? null : member.train.carriages;

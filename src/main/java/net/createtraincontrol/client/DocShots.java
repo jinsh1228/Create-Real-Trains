@@ -275,6 +275,9 @@ public final class DocShots {
                 if (current.has("e5Reverse") && spec.has("e5Trial") && !spec.has("world")) {
                     net.createrealtrain.client.E5Shots.roll(current.get("e5Reverse").getAsBoolean());
                 }
+                if (current.has("e5Stripe") && spec.has("e5Trial") && !spec.has("world")) {
+                    net.createrealtrain.client.E5Shots.stripe(current.get("e5Stripe").getAsBoolean());
+                }
                 if (current.has("e5Cover") && spec.has("e5Trial") && !spec.has("world")) {
                     net.createrealtrain.client.E5Shots.cover(current.get("e5Cover").getAsBoolean());
                 }

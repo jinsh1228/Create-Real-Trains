@@ -63,6 +63,7 @@ public final class E235Recovery {
         var info = E235Layout.bodyInfo(c);
         MediaLink.copyToItem(MediaLink.displaySource(car.getCarriage().train, info.nbt()), item);
         net.createrealtrain.integration.PosterAds.copyToItem(car.getCarriage().leadingBogey().bogeyData,item);
+        E5Stripe.pack(car.getCarriage(), item);
         if (car.getCarriage()==car.getCarriage().train.carriages.getFirst()) {
             E235Variant.pack(car.getCarriage().train,item);
             item.set(DataComponents.CUSTOM_NAME,car.getCarriage().train.name.copy());

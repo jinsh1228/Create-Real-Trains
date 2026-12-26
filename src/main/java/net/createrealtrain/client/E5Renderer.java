@@ -27,17 +27,25 @@ final class E5Renderer {
                 && car.getContraption() != null && (car.tickCount > 5 || trainAxis(car,0).dot(trainAxis(car,1)) > .8);
     }
 
+    record Alignment(Vec3 shift, float yaw) {
+        static final Alignment NONE = new Alignment(Vec3.ZERO, 0);
+    }
+
+    static Vec3 displayOffset(CarriageContraptionEntity car, float tick) {
+        return alignment(car,tick).shift();
+    }
+
     /** Create interpolates newly tracked carriages separately. On a straight at 300 km/h,
      * even one update of skew opens a four-block hole. Keep the oldest tracked unit
      * (or the rider's own car) as a common visual origin, without moving entities.
      * Curves, transitions and separate dimensions retain native bogey geometry. */
-    static Vec3 displayOffset(CarriageContraptionEntity car, float tick) {
+    static Alignment alignment(CarriageContraptionEntity car, float tick) {
         var member = car.getCarriage();
-        if (member == null || member.train == null) return Vec3.ZERO;
+        if (member == null || member.train == null) return Alignment.NONE;
         var vehicles = member.train.carriages;
         var player = net.minecraft.client.Minecraft.getInstance().player;
         var rider = player == null ? null : player.getVehicle();
-        if (rider == car) return Vec3.ZERO;
+        if (rider == car) return Alignment.NONE;
         CarriageContraptionEntity reference = null;
         int refIndex = -1;
         for (int i = 0; i < vehicles.size(); i++) {
@@ -49,22 +57,41 @@ final class E5Renderer {
                 if (candidate == rider) break;
             }
         }
-        if (reference == null || reference == car) return Vec3.ZERO;
+        if (reference == null || reference == car) return Alignment.NONE;
         int index = vehicles.indexOf(member);
-        if (index < 0) return Vec3.ZERO;
+        if (index < 0) return Alignment.NONE;
         var axis = trainAxis(reference, tick);
-        if (axis.dot(trainAxis(car, tick)) < .999995) return Vec3.ZERO;
+        var facing = trainAxis(car, tick);
         var origin = reference.toGlobalVector(E235Layout.center(reference.getContraption()), tick);
         var actual = car.toGlobalVector(E235Layout.center(car.getContraption()), tick);
         double spacing = E5.PITCH * (index - refIndex)
                 + (E5Coupling.PITCH - E5.PITCH) * (index / 10 - refIndex / 10);
         var correction = origin.add(axis.scale(spacing)).subtract(actual);
+        // At the tracking boundary an old yaw can persist even after the
+        // entity is valid. Check the leading pivot, not the centre, during a
+        // yaw reset. Only correct a gross reset on a level straight with a
+        // collinear pivot and a second, independently aligned neighbour.
+        if (axis.dot(facing) < .999995) {
+            if (car.tickCount > 80 || axis.dot(facing) > .75 || Math.abs(axis.y) > .0001
+                    || Math.abs(facing.y) > .0001 || correction.lengthSqr() > 88*88) return Alignment.NONE;
+            var pivot = correction.add(facing.subtract(axis).scale(.5 * E5.BOGEY_SPACING));
+            if (pivot.subtract(axis.scale(axis.dot(pivot))).lengthSqr() > .04) return Alignment.NONE;
+            for (int j : new int[]{index-1, index+1}) {
+                if (j < 0 || j >= vehicles.size() || j == refIndex) continue;
+                var witness = vehicles.get(j).anyAvailableEntity();
+                if (!aligned(witness) || car.level() != witness.level() || axis.dot(trainAxis(witness,tick)) < .999995) continue;
+                var at = witness.toGlobalVector(E235Layout.center(witness.getContraption()),tick).subtract(origin);
+                if (at.subtract(axis.scale(axis.dot(at))).lengthSqr() > .04) continue;
+                return new Alignment(correction,(float)(Math.atan2(axis.x,axis.z) - Math.atan2(facing.x,facing.z)));
+            }
+            return Alignment.NONE;
+        }
         double along = axis.dot(correction);
         // A newly visible car can be nearly eight ticks late. Reject teleports
         // beyond one second of movement at the operating speed limit.
         if (Math.abs(along) > E5.MAX_KMH / 3.6 || Math.abs(along) < .002
-                || correction.subtract(axis.scale(along)).lengthSqr() > .04) return Vec3.ZERO;
-        return axis.scale(along);
+                || correction.subtract(axis.scale(along)).lengthSqr() > .04) return Alignment.NONE;
+        return new Alignment(axis.scale(along),0);
     }
 
     private static Vec3 trainAxis(CarriageContraptionEntity car, float tick) {

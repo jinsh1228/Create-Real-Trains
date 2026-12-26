@@ -1479,6 +1479,8 @@
   "message.create_real_trains.sos_other": "Another button remains pressed at %s",
   "message.create_real_trains.sos_reset": "Emergency stop at %s reset",
   "item.create_real_trains.atos_console": "ATOS Station Announcement Controller",
+  "message.create_real_trains.e5_stripe_purple": "Set the E5 stripe to Hokkaido Saika Purple",
+  "message.create_real_trains.e5_stripe_pink": "Restored the standard E5 pink stripe",
   "message.create_real_trains.variant_stop": "Stop the train on the track before changing its equipment or paint.",
   "message.create_real_trains.rapid_limit": "Series 1000 has a top speed of 120 km/h",
   "item.create_real_trains.e235_1000_kit": "E235 Series 1000 Conversion Kit",

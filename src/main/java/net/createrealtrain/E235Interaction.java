@@ -15,11 +15,38 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class E235Interaction extends MovingInteractionBehaviour {
+    public static boolean paintE5(CarriageContraptionEntity car, Player player, ItemStack held) {
+        boolean purple = held.is(Items.PURPLE_DYE);
+        if (!purple && !held.is(Items.PINK_DYE) && !held.is(Items.WET_SPONGE)) return false;
+        if (car.getContraption() == null || E5.number(car.getContraption()) == 0) return false;
+        if (car.level().isClientSide) return true;
+        var member = car.getCarriage();
+        if (member == null || member.train == null || held.isEmpty()) return true;
+        var train = member.train;
+        if (player.isSpectator() || !player.mayBuild()
+                || (!player.isCreative() && !player.hasPermissions(2) && !player.getUUID().equals(train.owner))) {
+            player.displayClientMessage(Component.translatable("message.create_real_trains.speed_owner"), true);
+            return true;
+        }
+        if (train.derailed || Math.abs(train.speed) > .00001) {
+            player.displayClientMessage(Component.translatable("message.create_real_trains.variant_stop"), true);
+            return true;
+        }
+        if (E5Stripe.set(member, purple)) {
+            if (!player.isCreative() && !held.is(Items.WET_SPONGE)) held.shrink(1);
+            player.displayClientMessage(Component.translatable(purple ? "message.create_real_trains.e5_stripe_purple"
+                : "message.create_real_trains.e5_stripe_pink"), true);
+        }
+        return true;
+    }
+
     private static final String LOCK_DEADLINE = "E235DepartureLockedUntil";
     private static final String OPEN_MASK = CabDoors.MASK;
     private final ControlsInteractionBehaviour controls = new ControlsInteractionBehaviour();
@@ -54,6 +81,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
         if (hit == null) return false;
         var point = hit.getLocation().add(0,0,-shift);
         var held = player.getItemInHand(hand);
+        if (paintE5(car, player, held)) return true;
         if (car.getCarriage()!=null && E235Variant.tool(held) && Seibu2071.number(contraption)==0 && E5.number(contraption)==0) {
             if (!car.level().isClientSide) E235Variant.apply(car.getCarriage().train,player,held);
             return true;

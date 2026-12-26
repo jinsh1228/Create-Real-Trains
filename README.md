@@ -13,10 +13,14 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 
 必須の前提はCreateだけです。材料は、CRTが追加するシリコン鉱石とCreateの工程で作れます。
 
-- [配布案内](dist/README.md)：最新JAR（0.2.7）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
+- [配布案内](dist/README.md)：最新JAR（0.2.8）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
 - [文書案内](docs/README.md)：機能別の操作・製法・設定値
 - [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
 - [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)
+
+## 0.2.8のE5系の帯色と車内
+
+[停車中のE5系](docs/e5.md)に紫色の染料を使うと、編成の帯を北海道新幹線の彩香パープルに変更できます。桃色の染料または濡れたスポンジで戻せます。[普通車・グリーン車・グランクラスの座席と荷物置場](docs/e5-interior.md)も更新しました。
 
 ## 0.2.7の運行管理と乗換案内
 

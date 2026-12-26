@@ -193,7 +193,10 @@ public final class OnboardSystems {
                 route=new DestinationNames.Route(route.current(),route.next(),info.stops().getLast().name());
             }
             if (!seibu) OnboardAnnouncements.tick(event.getServer(),train,route,info,next);
+            var unitInfo = info;
             for (var carriage : train.carriages) {
+                if (net.createrealtrain.E5.number(carriage) == 1)
+                    unitInfo = info.withFinish(net.createrealtrain.E5Stripe.finish(carriage));
                 for (var dim : carriage.getPresentDimensions()) {
                     var car = carriage.getDimensional(dim).entity.get();
                     if (car == null || car.getContraption() == null || !(car.level() instanceof ServerLevel level)) continue;
@@ -216,7 +219,7 @@ public final class OnboardSystems {
                         reading.flowerMonth = flowers;
                     }
                     var packet = new State(car.getId(), (float) speed, route,
-                        net.createrealtrain.E235Power.collectorHeight(car),posters,flowers,reading.flowerSince,cabLights,info,
+                        net.createrealtrain.E235Power.collectorHeight(car),posters,flowers,reading.flowerSince,cabLights,unitInfo,
                         seibu || E235Layout.isCoach(car.getContraption()) ? null : CabReading.sample(train,car,cabLights),
                         reading.snow.update(level, car, speed));
                     PacketDistributor.sendToPlayersTrackingEntity(car, packet);

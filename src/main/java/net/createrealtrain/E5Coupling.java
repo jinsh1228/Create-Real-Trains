@@ -237,6 +237,7 @@ public final class E5Coupling {
             var item = new ItemStack(E5.item(E5.number(car)));
             MediaLink.copyToItem(MediaLink.displaySource(car.train, data), item);
             PosterAds.copyToItem(car.leadingBogey().bogeyData, item);
+            E5Stripe.pack(car, item);
             return item;
         }
         return ItemStack.EMPTY;

@@ -41,7 +41,7 @@ JR東日本の[車両案内](https://www.jreast.co.jp/train/shinkan/e5.html)と[
 
 [真横](images/e5-profile.png) ｜ [側窓](images/e5-side-window.png) ｜ [先頭の裾](images/e5-skirt-cab.png) ｜ [中間車の裾](images/e5-skirt.png)
 
-掲載画面は開発中の撮影で、ノーズの平滑化、ステッカーと表示器の最終調整前のカットを含む。
+[1号車](images/e5-new-one-profile.png)のハヤブサは連結面寄りに配置した。[10号車の乗降口](images/e5-new-plate.png)で観光ロゴと等級表示の位置を確認できる。車体全景と乗降口は0.2.8、連結カバーの開閉は0.2.6で撮影した。
 
 ## 前照灯と尾灯
 
@@ -57,7 +57,7 @@ JR東日本の[車両案内](https://www.jreast.co.jp/train/shinkan/e5.html)と[
 
 ## 再生成と検査
 
-Python、Pillow、NumPyとリポジトリ内の日本語フォントを使う。`tools/e5_interior.py` と `tools/e5_coupler.py` をほかのE5生成ツールと同じディレクトリに置き、リポジトリのルートから順に実行する。
+Python、Pillow、NumPyとリポジトリ内の日本語フォントを使う。`tools/e5_interior.py`、`tools/e5_cabin_trim.py` と `tools/e5_coupler.py` をほかのE5生成ツールと同じディレクトリに置き、リポジトリのルートから順に実行する。
 
 ```sh
 python tools/e5_stock.py

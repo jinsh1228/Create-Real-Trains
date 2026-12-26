@@ -50,6 +50,20 @@ def check_car(n):
     batches = list(mesh(n))
     names = {name for name, *_ in batches}
     cab = n in (1,10)
+    # Recessed, opaque insert on 1DE only. Keep the opposite window glazed.
+    first = {1:5.60, 3:-16, 5:-13, 7:-16}.get(n,-16.435)
+    assert ("luggage_window" in names) == ("luggage_liner" in names) == (n<=8)
+    if n<=8:
+        for name,layer,xyz,*_ in batches:
+            if name=="luggage_window":
+                assert layer in (0,7) and xyz[:,:,0].min() >= 2.977
+                assert np.max(abs(xyz[:,:,2]-first)) < .491
+            if name=="luggage_liner":
+                assert layer==3 and len(xyz)==1
+        panes = np.concatenate([v for g,l,v,*_ in batches if g=="shell" and l==1])
+        centres = panes.mean(axis=1)
+        row = centres[abs(centres[:,2]-first) < .5]
+        assert len(row) and np.all(row[:,0]<0), (n,row)
     if cab:
         check_shutter(batches)
         assert all(layer==1 for name,layer,*_ in batches if name=="cabside")
@@ -67,8 +81,12 @@ def check_car(n):
             and int(k.split("_")[1])<8} == doors
     for prefix in ("doorlight_","locklight_"):
         assert {int(k.split("_")[1]) for k,layer,*_ in batches if k.startswith(prefix) and layer==6} == doors
+    bands = {g for g,l,*_ in batches if l==11}
+    assert "shell" in bands and {f"door_{i}_a" for i in (0,4) if n not in (1,9,10)} <= bands
     for name,layer,xyz,uv,normals in batches:
-        assert len(xyz) and layer in range(8)
+        assert len(xyz) and (layer in range(8) or layer==11)
+        if layer==11:
+            assert (name=="shell" or name.startswith("door_")) and np.allclose(uv,uv[0,0])
         assert uv.min()>=0 and uv.max()<=1
         assert np.allclose(np.linalg.norm(normals,axis=1),1,atol=.008), (n,name)
     vertices=np.concatenate([xyz for _,_,xyz,*_ in batches])

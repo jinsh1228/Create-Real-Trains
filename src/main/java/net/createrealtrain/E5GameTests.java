@@ -37,6 +37,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -305,7 +306,21 @@ public final class E5GameTests {
         }
 
         void join() {
-            var kit = new ItemStack(E5.item(1));
+            var purple = new ItemStack(Items.PURPLE_DYE, 2);
+            var visitor = new Driver(level);
+            visitor.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            E235Interaction.paintE5(entity(5), visitor, purple);
+            h.assertTrue(purple.getCount() == 2 && E5Stripe.finish(train.carriages.getFirst()) == 0,
+                    "Another player cannot repaint this train");
+            E235Interaction.paintE5(entity(5), driver, purple);
+            E235Interaction.paintE5(entity(10), driver, purple);
+            h.assertTrue(purple.getCount() == 1 && train.carriages.stream().allMatch(c -> E5Stripe.finish(c) == 0x9856B5),
+                    "One purple dye paints ten cars, repeated applications do not consume dye");
+            var kit = E235Recovery.stock(entity(1));
+            var pink = new ItemStack(Items.PINK_DYE);
+            E235Interaction.paintE5(entity(3), driver, pink);
+            h.assertTrue(pink.isEmpty() && E5Stripe.finish(train.carriages.getLast()) == 0,
+                    "Pink dye restores the standard stripe before joining a recovered E523");
             driver.message = "";
             h.assertTrue(entity(10) != null && E5Coupling.ready(train.carriages.getLast(), kit), "Open E514 coupler cover");
             E235Formation.couple(entity(10), driver, kit);
@@ -316,6 +331,18 @@ public final class E5GameTests {
         }
 
         void pair() {
+            for (int i = 0; i < 20; i++) {
+                h.assertTrue(E5Stripe.finish(train.carriages.get(i)) == (i < 10 ? 0 : 0x9856B5),
+                        "Two coupled units preserve their own stripe at position " + (i + 1));
+            }
+            var sponge = new ItemStack(Items.WET_SPONGE);
+            E235Interaction.paintE5(entity(12), driver, sponge);
+            h.assertTrue(!sponge.isEmpty() && E5Stripe.finish(train.carriages.getLast()) == 0,
+                    "Cleaning a stripe preserves the wet sponge");
+            E235Interaction.paintE5(entity(20), driver, new ItemStack(Items.PURPLE_DYE));
+            h.assertTrue(E5Stripe.finish(train.carriages.get(9)) == 0
+                    && E5Stripe.finish(train.carriages.get(10)) == 0x9856B5,
+                    "Painting the rear unit leaves the front unit untouched");
             h.assertTrue(E5Seats.recline(entity(10), 17, 0) == 0 && E5Seats.recline(entity(20), 17, 0) == 0,
                     "Both GranClass cars are upright after coupling");
             var set = TrainTraction.state(train).assembly;
@@ -361,6 +388,12 @@ public final class E5GameTests {
                     && driver.getInventory().countItem(E5.item(9)) == 1
                     && driver.getInventory().countItem(E5.item(10)) == 1,
                     "Uncoupling returns the entire second set and restores the original GranClass cab");
+            var returned = driver.getInventory().items.stream().filter(item -> item.is(E5.item(1)))
+                    .findFirst().orElseThrow();
+            var cabData = new net.minecraft.nbt.CompoundTag();
+            E5Stripe.restore(returned, cabData);
+            h.assertTrue(cabData.getBoolean("CRTE5PurpleStripe") && E5Stripe.finish(train.carriages.getFirst()) == 0,
+                    "The released E523 keeps its own stripe in inventory");
         }
 
         boolean wire() {
@@ -456,6 +489,12 @@ public final class E5GameTests {
         }
 
         void drive(int tick) {
+            if (tick == 590) {
+                var dye = new ItemStack(Items.PURPLE_DYE);
+                E235Interaction.paintE5(entity(1), driver, dye);
+                h.assertTrue(train.speed > .001 && !dye.isEmpty() && E5Stripe.finish(train.carriages.getFirst()) == 0,
+                        "No repainting or dye consumption while driving");
+            }
             charge();
             driver.setPos(cab.toGlobalVector(desk.getCenter(), 1));
             int notch = tick == 423 ? 0 : tick < 605 ? 5 : -8;

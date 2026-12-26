@@ -1479,6 +1479,8 @@
   "message.create_real_trains.sos_other": "%s の別のボタンが作動中です",
   "message.create_real_trains.sos_reset": "%s の非常停止を解除しました",
   "item.create_real_trains.atos_console": "ATOS 放送設定器",
+  "message.create_real_trains.e5_stripe_purple": "E5系の帯を北海道色（彩香パープル）に変更しました",
+  "message.create_real_trains.e5_stripe_pink": "E5系の帯を標準のピンクに戻しました",
   "message.create_real_trains.variant_stop": "編成を線路上に停車させてから操作してください",
   "message.create_real_trains.rapid_limit": "1000番台の最高速度は120 km/hです",
   "item.create_real_trains.e235_1000_kit": "E235系1000番台 改造キット",

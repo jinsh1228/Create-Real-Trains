@@ -63,6 +63,14 @@
     "ATOS Station Announcement Controller",
     "ATOS 放送設定器"
   ],
+  "message.create_real_trains.e5_stripe_purple": [
+    "Set the E5 stripe to Hokkaido Saika Purple",
+    "E5系の帯を北海道色（彩香パープル）に変更しました"
+  ],
+  "message.create_real_trains.e5_stripe_pink": [
+    "Restored the standard E5 pink stripe",
+    "E5系の帯を標準のピンクに戻しました"
+  ],
   "message.create_real_trains.variant_stop": [
     "Stop the train on the track before changing its equipment or paint.",
     "編成を線路上に停車させてから操作してください"

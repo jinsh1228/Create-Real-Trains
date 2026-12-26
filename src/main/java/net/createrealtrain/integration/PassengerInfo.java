@@ -21,6 +21,12 @@ import net.minecraft.server.MinecraftServer;
 public record PassengerInfo(DestinationNames.Name lineName,int color,String service,int serviceColor,int minutes,boolean backwards,boolean approaching,long displaySince,boolean emergency,boolean loop,ServiceInformation.Screen information,
                      String side,String kana,List<Stop> stops,List<DestinationNames.Name> transfers,
                      List<StationTransfers.Entry> connections,DestinationNames.Name loopHeading,int ad,E235Auxiliary.Supply supply,int finish) {
+    PassengerInfo withFinish(int stripe) {
+        if (stripe == finish) return this;
+        return new PassengerInfo(lineName, color, service, serviceColor, minutes, backwards, approaching, displaySince,
+            emergency, loop, information, side, kana, stops, transfers, connections, loopHeading, ad, supply, stripe);
+    }
+
     String line() { return lineName.ja(); }
     String line(boolean english) { return lineName.text(english); }
     record Stop(DestinationNames.Name name,int eta,String code) {}

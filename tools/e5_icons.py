@@ -64,6 +64,8 @@ def render(number, eye, aim, size=512, fov=None, open_nose=False, height=None):
             shade = np.minimum(1.08, shade+.105)
         color = pixels[(uv[:,0,1]*(pixels.shape[0]-1)).round().astype(int),
                        (uv[:,0,0]*(pixels.shape[1]-1)).round().astype(int)].copy()
+        if layer == 11:
+            color[:] = [255,33,134,255]
         if layer == 1:
             color[:] = [11,39,61,198]
         elif name == "taillights":

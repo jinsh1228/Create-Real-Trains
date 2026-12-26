@@ -147,6 +147,7 @@ final class E235CarItem extends Item {
         int number = ((E235CarItem)item.getItem()).seibu ? Seibu2071.NUMBERS.get(previous==null ? 0 : previous.train.carriages.size()) : 0;
         var carriage = new Carriage(bogey(wheels,0,motor,trailer,number,car),bogey(wheels,2,motor,trailer,number,car),spacing);
         net.createrealtrain.integration.PosterAds.copyToBogey(item,carriage.leadingBogey().bogeyData);
+        if (car == 1) E5Stripe.restore(item, carriage.leadingBogey().bogeyData);
         if (previous == null) {
             if (number==0 && !e5) E235Variant.restore(item,carriage.leadingBogey().bogeyData);
             var train = new Train(UUID.randomUUID(), owner.getUUID(), graph, List.of(carriage), List.of(), false, 5);

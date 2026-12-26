@@ -15,6 +15,21 @@ U4編成で荷物置場を設けた後の配置を採用した。乗客用715席
 
 編成設備は [JR東日本の車内案内図](https://www.jreast.co.jp/shinkansen_traininfo/pdf/pamphlet_e5.pdf) と [E5系紹介](https://www.jreast.co.jp/train/shinkan/e5.html) を照合した。列ごとの空きと新旧の5号車の差は、U4編成の乗車記録を含む [半沢一宣氏の車内配置図 pp.1–5](https://hnzwkznr.g2.xrea.com/accessible/shinkansen/SKS-E5.pdf) を参照した。同資料のU46以降に見られる拡大した車いすスペースを選ぶと、5号車が52席、合計が710席になる。U4では乗り移り用の12AB席などがあり、11CDEと12DEの計5席も残っている。
 
+## 荷物置場と座席の仕上げ
+
+[U4の東京駅での観察記録](https://speedsphere.blog84.fc2.com/blog-entry-417.html)、[U9の1号車](https://railfile.jp/east/car/2011/12/e523-9.html)と[2号車](https://railfile.jp/east/car/2011/12/e526-109.html)、[JR東日本の車内案内](https://www.jreast.co.jp/shinkansen_traininfo/pdf/pamphlet_e5.pdf)を照合した。1〜8号車の東京寄りの旧1D・1Eには各車1枚、計8枚の閉塞窓を置いた。U4では窓の輪郭が残り、外側が車体色で覆われたように見える。塗装かフィルムかは未確認。海側の1Aの窓は透明のまま。9号車はデッキの荷物置場を使う。10号車の客室に閉塞窓はない。
+
+[普通車の荷物置場と窓間の写真](https://nukezo.sakura.ne.jp/2025/05/04/e5_2/)から、パイプ棚、滑り止め、上部の黒い固定ベルト、2列目に面した折り畳みテーブル、荷棚下面の木目とコート掛けを描いた。棚、ベルト、テーブルは固定で、アイテムの収納機能はない。
+
+[JR東日本のデザイン発表](https://www.jreast.co.jp/press/2008/20090112.pdf#page=3)、[グリーン車](https://nukezo.sakura.ne.jp/2025/05/04/e5_1/)、[グランクラスの写真](https://nukezo.sakura.ne.jp/2025/05/04/e5/)と[JR東日本の座席案内](https://www.jreast.co.jp/granclass/seat.html)を参照。普通車の暖色・寒色の横柄、グリーン車の雲と山を思わせる柄、グランクラスの革の縫製・通気孔を個別に作成した。糸の密度、革の色と縫い目の位置は写真からの推定。枕、背もたれ、座面や脚部の表面は共通の画像にまとめている。
+
+| 荷物置場のある山側 | 同じ号車の海側 |
+| --- | --- |
+| ![2号車の閉塞窓](images/e5-blank-2.png) | ![2号車の通常窓](images/e5-blank-2-sea.png) |
+| ![荷物置場と折り畳んだテーブル](images/e5-rack.png) | ![固定ベルトとパイプ棚](images/e5-rack-side.png) |
+
+[1号車の閉塞窓](images/e5-blank-1.png) ｜ [普通車の奇数号車](images/e5-ordinary-odd.png) ｜ [偶数号車](images/e5-ordinary-two.png) ｜ [グリーン車の表地](images/e5-green-pair.png)
+
 ## 実際のゲーム画面
 
 | 普通車 | グリーン車 |

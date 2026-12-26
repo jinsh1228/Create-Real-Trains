@@ -199,7 +199,7 @@ def nose(m):
                     mask = (.58,.72,.805,.871,.914,.962,.992,1)[i]
                     material = shade(PEARL, 1 if z < SEAM else (mask if z < -17 else min(1,mask+.04)))
                 elif i == 8:
-                    material,layer = PINK,5
+                    material,layer = 0xFFFFFF,11
                 else:
                     material = shade(GREEN, (.81,.85,.89,.935,.985,1.04,1.119,1.163,
                                              1.186,1.187,1.179,1.155,1.137)[i-9])
@@ -447,11 +447,12 @@ def skin(m, side, z0, z1, y0, y1, outer, inner, group="shell"):
         return
     for a, b, paint in ((2, 3.024, PEARL), (3.024, 3.296, PINK), (3.296, 5.32, GREEN)):
         if y1 > a and y0 < b:
-            panel(m, side, outer, z0, z1, max(y0,a), min(y1,b), paint, 5 if paint == PINK else 7, group)
+            panel(m, side, outer, z0, z1, max(y0,a), min(y1,b),
+                  0xFFFFFF if paint == PINK else paint, 11 if paint == PINK else 7, group)
     panel(m, side, inner, z1, z0, y0, y1, INSIDE, 3, group)
 
 
-def window(m, side, z, width=.98, base=3.405, height=.968, outer=3, inner=2.86, group="shell"):
+def window(m, side, z, width=.98, base=3.405, height=.968, outer=3, inner=2.86, group="shell", blank=False):
     # Four pierced radiused corners and a bevel through the wall, not a dark
     # decal. Narrow radial bands are all clipped to the same rectangular opening.
     l, r, top = z-width*.5, z+width*.5, base+height
@@ -467,6 +468,24 @@ def window(m, side, z, width=.98, base=3.405, height=.968, outer=3, inner=2.86, 
                 result.append((side*x, cy+math.sin(t)*(radius-inset), cz+math.cos(t)*(radius-inset)))
         return result
     border = ring(outer, 0)
+    if blank:
+        # E5 U4: on the D/E side of bay 1 the original rounded window and
+        # its shadow line survive under the body-colour covering. The wall
+        # inside the new luggage rack is flush. There is no transparent pane.
+        seal = ring(outer-.010, .023)
+        fill = ring(outer-.022, .040)
+        for i, a in enumerate(border):
+            j = (i+1) % len(border)
+            if j % 4:
+                k = i//4
+                corner = (side*outer, base if k < 2 else top, l if k in (0,3) else r)
+                m.quad(a, border[j], corner, corner, GREEN, 7, group)
+            m.quad(a, border[j], seal[j], seal[i], 0x156768, 7, "luggage_window")
+            m.quad(seal[i], seal[j], fill[j], fill[i], 0x254649, 0, "luggage_window")
+        for i in range(7):
+            m.quad(fill[i], fill[i+1], fill[-i-2], fill[-i-1], 0x0A7C81, 7, "luggage_window")
+        panel(m,side,inner,r,l,base,top,INSIDE,3,"luggage_liner")
+        return
     bevel = ring(outer-.016, .036)
     gasket = ring(outer-.019, .064)
     backing = ring(inner, .059)
@@ -561,8 +580,7 @@ def straight(m, n):
             loft(m,a[i:i+2],b[i:i+2],side,material)
         loft(m,[a[5], (side*3, 2, start)], [b[5], (side*3, 2, END)],side,PEARL)
         loft(m,[(side*3, 5.32, start),a[12]], [(side*3, 5.32, END),b[12]],side,GREEN)
-        slots = [(first+pitch*i, .49, None) for i in range(count)
-                 if not (i == 0 and side > 0 and n < 9)]
+        slots = [(first+pitch*i, .49, None) for i in range(count)]
         slots += [(z, half, index+(0 if side < 0 else 4)) for index, z in enumerate(doors)]
         if cab:
             slots.append((-1.55,.55,8 if side<0 else 9))
@@ -571,7 +589,7 @@ def straight(m, n):
             assert cursor <= z-span+.0001, (n, z, span, cursor)
             skin(m,side,cursor,z-span,2,5.32,3,2.86)
             if ident is None:
-                window(m,side,z)
+                window(m,side,z,blank=n<9 and side>0 and z==first)
             else:
                 # A plug leaf slides into a solid service bay, away from the adjacent window.
                 front = z < 0

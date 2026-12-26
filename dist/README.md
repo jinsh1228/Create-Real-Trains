@@ -1,8 +1,12 @@
-# Create: Real Trains 0.2.7
+# Create: Real Trains 0.2.8
 
-**[最新の配布JAR（0.2.7）をダウンロード](create-real-trains-0.2.7.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.8）をダウンロード](create-real-trains-0.2.8.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
+
+## 0.2.8のE5系
+
+[帯色の切り替え](../docs/e5.md)を追加し、3等級の座席の表地、荷物置場と閉塞窓を更新しました。既存のE5系には標準のピンクの帯が付きます。
 
 ## 0.2.7の運行管理と乗換検索
 

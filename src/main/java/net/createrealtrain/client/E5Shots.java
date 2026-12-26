@@ -56,6 +56,24 @@ public final class E5Shots {
                 car -> E235Interaction.setDoor(car, 12, open)));
     }
 
+    public static void stripe(boolean purple) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        server.execute(() -> {
+            var player = server.getPlayerList().getPlayers().getFirst();
+            var test = trial.train().carriages;
+            var dye = new net.minecraft.world.item.ItemStack(purple
+                    ? net.minecraft.world.item.Items.PURPLE_DYE : net.minecraft.world.item.Items.WET_SPONGE);
+            var car = test.getLast().anyAvailableEntity();
+            if (car == null || !E235Interaction.paintE5(car, player, dye)
+                    || test.stream().anyMatch(c -> (net.createrealtrain.E5Stripe.finish(c) != 0) != purple)) {
+                LogUtils.getLogger().error("E5 stripe check failed on test formation");
+                phase = Phase.ERROR;
+                return;
+            }
+            LogUtils.getLogger().info("E5 stripe check passed: {} cars, purple={}",test.size(),purple);
+        });
+    }
+
     public static void doors(boolean open) {
         var server = Minecraft.getInstance().getSingleplayerServer();
         server.execute(() -> {

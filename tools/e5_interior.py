@@ -3,7 +3,9 @@ Reference dimensions and seat variants are documented in docs/e5-interior.md.
 The E514 faces -Z like the E523. Its saloon faces +Z toward Tokyo.
 """
 from math import cos, sin, radians
+from random import Random
 from PIL import Image, ImageDraw
+from e5_cabin_trim import saloon_trim, luggage
 
 # first row Z from the -Z end, row pitch, number of bays, aisle centre
 ROWS = {
@@ -79,7 +81,104 @@ def label(m, center, toward, width, height, *args, group="cabin", **kwargs):
     m.decal(center, (z*width, 0, -x*width), (0, height, 0), key, image, 3, group)
 
 
-def upholstery(m, x, z, half, bottom, top, front, thickness, rake, face, edge, group="cabin"):
+def textile(m, style, part):
+    """Original upholstery tiles shared by every seat, including the moving pieces."""
+    key = f"seat-{style}-{part}"
+    if key in _LABELS:
+        return m.atlas.decal(key, _LABELS[key])
+    w, h = {"back": (128, 208), "pad": (128, 112), "front": (128, 32),
+            "wing": (48, 160), "pillow": (128, 68), "calf": (128, 76),
+            "arm": (32, 112), "net": (108, 42), "roll": (64, 96)}[part]
+    rng = Random(key)
+    leather = style == "gran"
+    green = style == "green"
+    pillow = part == "pillow"
+    net = part == "net"
+    # Broken horizontal bars in warm and cool grey. On the Green Car the
+    # staggered lozenges follow the contours of overlapping cloud banks.
+    tones = {"warm": (122, 104, 99), "cool": (99, 100, 111),
+             "green": (91, 69, 57), "gran": (224, 201, 171)}
+    base = tones[style]
+    if pillow:
+        base = (250, 245, 234) if leather else (243, 242, 238)
+    elif net:
+        base = (51, 43, 39) if green else (87, 83, 82)
+    im = Image.new("RGBA", (w, h))
+    pixels = im.load()
+    for y in range(h):
+        v = y/(h-1)
+        row = y//4
+        phase = (row*23 + row*row*3) % 61
+        for x in range(w):
+            u = x/(w-1)
+            side = min(x, w-1-x)
+            edge = min(side, y, h-1-y)
+            # Soft roll at the seams and a shallow depression along the centre.
+            lift = 7*sin(3.14*u) + 4*sin(3.14*v) - 28*max(0, 1-edge/8)**2
+            if net:
+                lift += 53 if (x+y)%9 < 2 or (x-y)%9 < 2 else -8
+                lift -= 19*(1-v)
+            elif pillow:
+                lift += 3*sin(x*.52+sin(y*.17)) + rng.randint(-4, 4)
+                lift -= 15*(1-sin(3.14*u))**3 * (1+sin(y*.45+x*.03))
+                lift -= 12*max(0, 1-abs(v-.8)*10)
+            elif leather:
+                lift += rng.randint(-5, 5) + 8*sin(u*6.28+.33)*sin(v*3.14)
+                lift += 13*max(0, 1-abs(u-.16)*8)
+                if part in ("back", "pad", "calf"):
+                    # Recessed, perforated centre. A narrow unpunched margin
+                    # borders the twin rows of top stitching.
+                    lift -= 9*sin(3.14*u)**4
+                    if edge > 10 and not y%4 and (x+2*(y//4))%4 == 0:
+                        lift -= 42
+                    if part == "back":
+                        lift -= 13*max(0, 1-abs(v-.72-.04*sin(3.14*u))*19)
+            elif green:
+                ridge = y+11*sin(x*.057+y*.014)+6*sin(x*.099-y*.044)
+                band = int(ridge//15)
+                diamond = abs((x+band*5)%10-5)+abs(ridge%15-7.5)*.53
+                lift += (-13, 6, 21, -7, 13, -1)[band%6]
+                lift += 19 if diamond < 3 else -9 if diamond > 6 else 0
+                lift += rng.randint(-8, 8) + 5*((x+y)%2)
+            else:
+                bar = (x+phase+row//5*11)%61
+                lift += (31 if bar < 28 else -24 if bar < 39 else 9) if y%4 < 3 else -17
+                lift += 12*sin(x*.089+row*.47) + rng.randint(-11, 11)
+                lift -= 13 if (x+y)%3 == 0 else 0
+            pixels[x,y] = tuple(max(0, min(255, round(c+lift))) for c in base)+(255,)
+    g = ImageDraw.Draw(im)
+    if not net:
+        shadow = "#b5ab9b" if pillow else "#947458" if leather else "#433a38"
+        thread = "#fffdf4" if pillow else "#fff1d6" if leather else "#cbb097" if green else "#c6bbba"
+        g.rounded_rectangle((1,1,w-2,h-2), radius=5, outline=shadow)
+        if leather or pillow:
+            g.rounded_rectangle((2,2,w-3,h-3), radius=4, outline=thread)
+        for margin in ((5,8) if leather and not pillow else (5,)):
+            for x in (margin, w-1-margin):
+                for y in range(margin, h-margin-2, 5):
+                    g.line((x,y,x,y+2), fill=thread)
+            for y in (margin,h-1-margin):
+                for x in range(margin,w-margin-2,5):
+                    g.line((x,y,x+2,y), fill=thread)
+    _LABELS[key] = im
+    return m.atlas.decal(key, im)
+
+
+def cushion(m, x, z, half, low, high, start, end, paint, style, part, group="cabin"):
+    """UVs on the existing six faces, with the seat top oriented along the car."""
+    a, b, c, d = ((x+dx,low,z+dz) for dx,dz in
+                  ((-half,start),(half,start),(half,end),(-half,end)))
+    e, f, g, h = ((px,high,pz) for px,_,pz in (a,b,c,d))
+    pad = part in ("pad", "arm")
+    for q in ((a,b,c,d),(a,d,h,e),(c,b,f,g)):
+        m.quad(*q, paint, 3, group)
+    m.quad(h,g,f,e, textile(m,style,part) if pad else paint, 3, group)
+    m.quad(b,a,e,f, textile(m,style,"front") if part == "pad" else paint, 3, group)
+    m.quad(d,c,g,h, paint if pad else textile(m,style,part), 3, group)
+
+
+def upholstery(m, x, z, half, bottom, top, front, thickness, rake, face, edge,
+               group="cabin", pillow=False):
     """A padded back with four narrow chamfers; rake is the total change in z."""
     def p(dx, y, depth):
         return (x+dx, y, z+front+depth+rake*(y-bottom)/(top-bottom))
@@ -90,10 +189,37 @@ def upholstery(m, x, z, half, bottom, top, front, thickness, rake, face, edge, g
     inset = abs(lip)
     j, k = p(-half+inset, bottom+inset, 0), p(half-inset, bottom+inset, 0)
     l, n = p(half-inset, top-inset, 0), p(-half+inset, top-inset, 0)
-    for q in ((a, b, f, e), (b, c, g, f), (c, d, h, g), (d, a, e, h), (e, f, g, h),
+    cloth = isinstance(face, tuple) and not pillow and group == "cabin"
+    for q in ((a, b, f, e), (c, d, h, g),
               (a, j, k, b), (b, k, l, c), (c, l, n, d), (d, n, j, a)):
         m.quad(*q, edge, 3, group)
-    m.quad(j, n, l, k, face, 3, group)
+    trim = edge
+    if cloth:
+        u0, v0, u1, v1 = face
+        trim = (u0, v0, u0+.23*(u1-u0), v1)
+    m.quad(f, b, c, g, trim, 3, group)
+    m.quad(a, e, h, d, trim, 3, group)
+    # The GranClass shell faces the opposite end of the carriage.
+    reverse = group.startswith("gran_back_") and thickness > 0 and isinstance(face,tuple)
+    m.quad(e, f, g, h, face if reverse or cloth else edge, 3, group)
+    if not pillow:
+        m.quad(k, j, n, l, edge if reverse else face, 3, group)
+        return
+    # A soft, raised neck roll. Keep the four edges of the
+    # pillow exactly on the existing chamfers and move with the chair back.
+    left, right = (k,j) if thickness > 0 else (j,k)
+    high_l, high_r = (l,n) if thickness > 0 else (n,l)
+    centre_z = -.036 if thickness > 0 else .036
+    def point(t, y, amount):
+        return p((left[0]-x)*(1-2*t), y, amount*centre_z)
+    lower, upper = bottom+inset, top-inset
+    inside = [point(.17,lower+.034,1),point(.83,lower+.034,1),
+              point(.83,upper-.031,.6),point(.17,upper-.031,.6)]
+    r, s, t, u = inside
+    for q, tint in (((left,right,s,r),0xd8d5cd), ((right,high_r,t,s),0xe4e1db),
+                    ((high_r,high_l,u,t),0xf8f5ee), ((high_l,left,r,u),0xece9df)):
+        m.quad(*q, tint, 3, group)
+    m.quad(r,s,t,u,face,3,group)
 
 
 def socket(m, x, y, z, face):
@@ -107,6 +233,7 @@ def socket(m, x, y, z, face):
 
 def standard_seat(m, n, x, z, column, end):
     green = n == 9
+    style = "green" if green else "warm" if n % 2 else "cool"
     pitch, half = (1.08, .466) if green else (.89, .393)
     if green:
         cloth, border, stripe, shell, arm = 0x887266, 0x614e42, 0xbfa78e, 0x604f46, 0x695142
@@ -116,34 +243,25 @@ def standard_seat(m, n, x, z, column, end):
         cloth, border, stripe, shell, arm = 0x85868d, 0x646870, 0xa4a6ad, 0x9e9da0, 0xcac7c2
     m.box(x-.13, 2, z-.15, x+.13, 2.56, z+.16, GRAPHITE)
     m.box(x-half, 2.48, z-.35, x+half, 2.61, z+.33, border)
-    m.box(x-half, 2.61, z-.42, x+half, 2.79, z+.33, cloth)
+    cushion(m, x, z, half, 2.61, 2.79, -.42, .33, cloth, style, "pad")
     m.box(x-half+.02, 2.66, z-.425, x+half-.02, 2.683, z-.422, stripe)
-    upholstery(m, x, z, half, 2.66, 4.04, .18, .162, .158, cloth, border)
-    # Woven vertical ribs, interrupted by short staggered stitches.
-    for k in range(-2, 3):
-        t = x + k*.115
-        y = 2.84 + .065 * (k % 3)
-        front = z + .177 + .158*(y-2.66)/1.38
-        m.quad((t, y, front), (t, y+.63, front+.072),
-               (t+.024, y+.63, front+.072), (t+.024, y, front), stripe if k%2 else border)
-    upholstery(m, x, z, half*.82, 3.60, 4.035, .184, .145, .049, 0xf7f5ef, 0xe1ded7)
+    upholstery(m, x, z, half, 2.66, 4.04, .18, .162, .158, textile(m, style, "back"), border)
+    upholstery(m, x, z, half*(.76 if green else .72), 3.60, 4.035, .184, .145, .049,
+               textile(m, style, "pillow"), 0xe1ded7, pillow=True)
     # Vertical tray, drop latch, literature pocket, bottle ring and a small instruction label.
     m.box(x-half+.04, 2.60, z+.42, x+half-.04, 3.55, z+.472, shell)
     m.box(x-half+.077, 3.01, z+.476, x+half-.077, 3.482, z+.508, 0xbeae99 if green else 0xd0cdca)
     m.box(x-.058, 3.443, z+.51, x+.058, 3.525, z+.534, GRAPHITE)
     m.box(x-.16, 3.22, z+.51, x+.16, 3.31, z+.513, MILK)
     label(m, (x, 3.264, z+.516), (0, 1), .304, .083, "枕は上下に動きます", "Adjustable headrest", MILK, 0x584f43)
-    m.box(x-half+.09, 2.72, z+.473, x+half-.09, 2.94, z+.51, GRAPHITE if green else 0x7d7977)
+    cushion(m, x, z, half-.09, 2.72, 2.94, .473, .51, GRAPHITE if green else 0x7d7977, style, "net")
     m.box(x-half+.06, 2.926, z+.47, x+half-.06, 2.953, z+.529, CHARCOAL if green else 0x686967)
-    for dx in (-.2, -.1, 0, .1, .2):
-        m.quad((x+dx, 2.72, z+.512), (x+dx+.012, 2.72, z+.512), (x+dx+.075, 2.924, z+.512),
-               (x+dx+.063, 2.924, z+.512), INOX if green else 0xa09b96)
     m.box(x+half-.22, 3.014, z+.509, x+half-.09, 3.067, z+.544, INOX)
     if not green and column in (1, 2, 3):
         socket(m, x, 2.646, z+.48, 1)
     if green:
         # Separate padded calf rest and bronze-trimmed seat shell.
-        upholstery(m, x, z, half*.91, 2.17, 2.65, -.48, .132, .045, cloth, border)
+        upholstery(m, x, z, half*.91, 2.17, 2.65, -.48, .132, .045, textile(m, style, "calf"), border)
         m.box(x-half, 3.73, z+.484, x+half, 3.77, z+.517, 0xb4a38b)
     for side in SIDES:
         if side == 1 and not end:
@@ -205,7 +323,7 @@ def bolster(m, a, z):
     m.box(a-.070, 2.48, z-.177, a+.070, 3.134, z+.581, WALNUT)
     m.box(a-.075, 3.087, z-.214, a+.075, 3.137, z+.617, SILVER)
     m.box(a-.079, 3.137, z-.224, a+.079, 3.218, z+.633, LEATHER)
-    m.box(a-.073, 3.218, z-.217, a+.073, 3.238, z+.149, IVORY)
+    cushion(m, a, z, .073, 3.218, 3.238, -.217, .149, IVORY, "gran", "arm")
 
 
 def gran_seat(m, x, z, seat):
@@ -241,19 +359,20 @@ def gran_seat(m, x, z, seat):
         m.box(x0-.019, 3.21, z-.137, x0+.019, 3.995, z-.102, SILVER)
         m.box(x0-.019, 3.99, z-.799, x0+.019, 4.025, z-.139, SILVER)
     m.box(x-.49, 2.53, z-.36, x+.49, 2.79, z+.388, LEATHER, 3, pad)
-    m.box(x-.392, 2.77, z-.31, x+.392, 2.814, z+.382, IVORY, 3, pad)
+    cushion(m, x, z, .392, 2.77, 2.814, -.31, .382, IVORY, "gran", "pad", pad)
     for s in SIDES:
-        m.box(x+s*.404, 2.67, z-.27, x+s*.496, 2.841, z+.32, LEATHER, 3, pad)
+        cushion(m, x+s*.45, z, .046, 2.67, 2.841, -.27, .32, LEATHER, "gran", "arm", pad)
     # Model the moving parts in the same rest pose used by E5Instruments.seat.
     upholstery(m, x, z, .491, 2.677, 4.022, -.339, .157, -.205, LEATHER, SAND, back)
-    upholstery(m, x, z, .294, 2.795, 3.682, -.202, .081, -.136, LEATHER, SAND, back)
+    upholstery(m, x, z, .294, 2.795, 3.682, -.202, .081, -.136, textile(m,"gran","back"), SAND, back)
     for side in SIDES:
-        upholstery(m, x+side*.389, z, .098, 2.803, 3.69, -.208, .118, -.134, IVORY, SAND, back)
-        upholstery(m, x+side*.4, z, .104, 3.655, 3.991, -.349, .179, -.052, LEATHER, SAND, back)
+        upholstery(m, x+side*.389, z, .098, 2.803, 3.69, -.208, .118, -.134, textile(m,"gran","wing"), SAND, back)
+        upholstery(m, x+side*.4, z, .104, 3.655, 3.991, -.349, .179, -.052, textile(m,"gran","roll"), SAND, back)
     upholstery(m, x, z, .426, 3.64, 4.014, -.335, .164, -.052, SAND, LEATHER, back)
-    upholstery(m, x, z, .343, 3.647, 3.954, -.127, -.126, -.026, 0xfffbf1, 0xe8e0cf, back)
+    upholstery(m, x, z, .343, 3.647, 3.954, -.127, -.126, -.026,
+               textile(m,"gran","pillow"), 0xe8e0cf, back, pillow=True)
     m.box(x-.429, 2.12, z+.23, x+.429, 2.72, z+.365, SAND, 3, leg)
-    m.box(x-.401, 2.183, z+.356, x+.401, 2.679, z+.414, IVORY, 3, leg)
+    cushion(m, x, z, .401, 2.183, 2.679, .356, .414, IVORY, "gran", "calf", leg)
     m.box(x-.401, 2.132, z+.245, x+.401, 2.198, z+.467, 0x6d5748, 3, leg)
 
 
@@ -378,18 +497,6 @@ def end_wall(m, z, ident, cab):
               *(("乗務員室", "Crew only") if cab else ("自動ドア", "Sliding door")), group=group)
 
     m.box(-.755, 2.002, z-.077, .755, 2.021, z+.077, SILVER)
-
-
-def luggage(m, z, reach=.63, side=1):
-    for s in SIDES:
-        m.box(side*1.03, 2.01, z+s*(reach-.048), side*2.782, 4.408, z+s*reach, 0xb7afa5)
-    for y in (2.095, 3.176, 4.316):
-        m.box(side*1.025, y, z-reach, side*2.777, y+.062, z+reach, GRAPHITE)
-        m.box(side*1.012, y+.042, z-reach, side*1.069, y+.091, z+reach, SILVER)
-        for a in (.19, .37, .55, .73, .91, 1.09, 1.27, 1.45):
-            m.box(side*(1.027+a), y+.062, z-reach+.034, side*(1.052+a), y+.073, z+reach-.034, INOX)
-    m.box(side*1.023, 4.314, z-reach, side*1.082, 4.529, z+reach, 0x464848)
-    label(m, (side*1.018, 4.419, z), (-side, 0), .708, .182, "荷物置場", "Baggage", 0x464848)
 
 
 def rooms(m, start, end, text, english, second=None, wood=False, sides=SIDES):
@@ -606,6 +713,7 @@ def interior(m, n):
     last = first + (count-1)*pitch
     start, end = first-(1.22 if n == 10 else 1.13), last+(1.24 if n == 10 else 1.13)
     deck(m, n, start, end, aisle)
+    saloon_trim(m, n, start, end, aisle, pitch, count)
     if n in (1, 10):
         desk(m)
     if n < 9:

@@ -1,0 +1,504 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "e5Snow": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "e5-new-one-face",
+      "camera": [
+        17.95,
+        -58.52,
+        -23,
+        38,
+        6
+      ],
+      "wait": 42,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-new-one-profile",
+      "camera": [
+        26.5,
+        -59.4,
+        -0.55,
+        90,
+        0
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-new-one-skirt",
+      "camera": [
+        16.7,
+        -60.5,
+        -8.4,
+        90,
+        -2
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-cab",
+      "camera": [
+        8.1,
+        -58.24,
+        -5.24,
+        180,
+        9
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-blank-1",
+      "camera": [
+        14.4,
+        -59.55,
+        3.47,
+        90,
+        0
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-blank-2",
+      "camera": [
+        14.1,
+        -59.37,
+        20.93,
+        90,
+        1
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-blank-2-sea",
+      "camera": [
+        2.9,
+        -59.37,
+        20.93,
+        -90,
+        1
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-rack",
+      "camera": [
+        8.71,
+        -58.67,
+        21.65,
+        -139,
+        12
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-rack-side",
+      "camera": [
+        8.49,
+        -58.92,
+        20.77,
+        -90,
+        4
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-ordinary",
+      "camera": [
+        8.84,
+        -58.1,
+        21.7,
+        0,
+        5
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-ordinary-mid",
+      "camera": [
+        8.82,
+        -58.45,
+        26.2,
+        179,
+        12
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-ordinary-two",
+      "camera": [
+        8.81,
+        -58.66,
+        24.15,
+        -34,
+        13
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-ordinary-three",
+      "camera": [
+        8.76,
+        -58.58,
+        24.2,
+        36,
+        14
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-ordinary-odd",
+      "camera": [
+        8.74,
+        -58.47,
+        62.43,
+        45,
+        14
+      ],
+      "wait": 25
+    },
+    {
+      "name": "e5-green",
+      "camera": [
+        8.5,
+        -58.1,
+        248.3,
+        0,
+        5
+      ],
+      "wait": 46
+    },
+    {
+      "name": "e5-green-pair",
+      "camera": [
+        8.5,
+        -58.65,
+        252.2,
+        -39,
+        14
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-green-seat",
+      "camera": [
+        8.45,
+        -58.54,
+        255.3,
+        38,
+        14
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-green-rack",
+      "camera": [
+        8.58,
+        -58.9,
+        266.31,
+        61,
+        5
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-granclass",
+      "camera": [
+        8.12,
+        -58.1,
+        278,
+        0,
+        6
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-gran-front",
+      "camera": [
+        8.12,
+        -58.28,
+        285.9,
+        180,
+        9
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-gran-pair",
+      "camera": [
+        8.09,
+        -58.63,
+        282.62,
+        -146,
+        12
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-gran-solo",
+      "camera": [
+        8.1,
+        -58.56,
+        282.3,
+        142,
+        12
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-gran-upholstery",
+      "camera": [
+        8.12,
+        -58.72,
+        281.76,
+        -48,
+        13
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-new-plate",
+      "camera": [
+        3.4,
+        -59.73,
+        286.4,
+        -90,
+        -6
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-new-profile",
+      "camera": [
+        -7.7,
+        -59.5,
+        287,
+        -90,
+        0
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-new-side",
+      "camera": [
+        -1.55,
+        -59,
+        294,
+        -90,
+        0
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-new-window",
+      "camera": [
+        1,
+        -58.19,
+        297,
+        -90,
+        -5
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-new-cab-low",
+      "camera": [
+        0.2,
+        -59.01,
+        309,
+        216,
+        6
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-new-train",
+      "camera": [
+        -4.5,
+        -58.3,
+        314,
+        212,
+        4
+      ],
+      "wait": 16
+    },
+    {
+      "name": "e5-purple",
+      "camera": [
+        -4.5,
+        -58.3,
+        314,
+        212,
+        4
+      ],
+      "wait": 45,
+      "e5Stripe": true,
+      "commands": [
+        "gamemode creative @a"
+      ]
+    },
+    {
+      "name": "e5-purple-side",
+      "camera": [
+        -7.7,
+        -59.5,
+        287,
+        -90,
+        0
+      ],
+      "wait": 24
+    },
+    {
+      "name": "e5-purple-door",
+      "camera": [
+        3.4,
+        -59.73,
+        286.4,
+        -90,
+        -6
+      ],
+      "wait": 70,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-purple-nose",
+      "camera": [
+        0.2,
+        -59.01,
+        309,
+        216,
+        6
+      ],
+      "wait": 75,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-pink",
+      "camera": [
+        -4.5,
+        -58.3,
+        314,
+        212,
+        4
+      ],
+      "wait": 49,
+      "e5Stripe": false
+    },
+    {
+      "name": "e5-night-head",
+      "camera": [
+        -2,
+        -52,
+        -33,
+        -20,
+        18
+      ],
+      "wait": 44,
+      "commands": [
+        "gamerule doDaylightCycle false",
+        "weather clear 1200",
+        "time set midnight"
+      ]
+    },
+    {
+      "name": "e5-white",
+      "camera": [
+        10.1,
+        -56.95,
+        -15.2,
+        13,
+        4
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-red",
+      "camera": [
+        10.1,
+        -56.95,
+        -15.2,
+        13,
+        4
+      ],
+      "wait": 40,
+      "e5Reverse": true
+    },
+    {
+      "name": "e5-night-tail",
+      "camera": [
+        -2,
+        -52,
+        -33,
+        -20,
+        18
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-night-back",
+      "camera": [
+        -1,
+        -53,
+        326,
+        196,
+        14
+      ],
+      "wait": 26
+    },
+    {
+      "name": "e5-forward-again",
+      "camera": [
+        -2,
+        -52,
+        -33,
+        -20,
+        18
+      ],
+      "wait": 34,
+      "e5Reverse": false
+    },
+    {
+      "name": "e5-winter",
+      "commands": [
+        "weather rain 1200",
+        "time set 10800"
+      ],
+      "camera": [
+        17,
+        -54,
+        -24,
+        31,
+        17
+      ],
+      "wait": 395
+    },
+    {
+      "name": "e5-snow-panto",
+      "camera": [
+        1,
+        -53,
+        187,
+        -55,
+        14
+      ],
+      "wait": 120
+    },
+    {
+      "name": "e5-snow-track",
+      "camera": [
+        -2.5,
+        -58.28,
+        -123,
+        -33,
+        2
+      ],
+      "wait": 100
+    }
+  ]
+}

@@ -30,7 +30,7 @@
           "item": "create_real_trains:incomplete_power_module"
         },
         {
-          "item": "electroenergetics:copper_wire"
+          "item": "create:copper_sheet"
         }
       ],
       "results": [

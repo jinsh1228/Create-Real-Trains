@@ -1,7 +1,5 @@
 package net.createrealtrain;
 
-import com.george_vi.electroenergetics.CEEElectricTrainSoundTypes;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import com.mojang.authlib.GameProfile;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
@@ -14,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.UUID;
 import net.createtraincontrol.train.MasconInputPacket;
-import net.createtraincontrol.train.TractionConfig;
 import net.createtraincontrol.train.TrainMascon;
 import net.createtraincontrol.train.TrainTraction;
 import net.minecraft.core.BlockPos;
@@ -69,7 +66,7 @@ public final class Seibu2071GameTests {
             double startedAt;
 
             void place() {
-                h.assertTrue(E235TestPower.voltage(world,battery,TractionConfig.NOMINAL_VOLTAGE.get()),"Physical catenary test supply");
+                h.assertTrue(E235TestPower.voltage(world,battery,E235TestPower.LIVE_VOLTAGE),"Physical catenary test supply");
                 driver.setPos(first.getX()+4,first.getY()+1,first.getZ());
                 driver.setYRot(180);
                 var before=Set.copyOf(Create.RAILWAYS.trains.keySet());
@@ -95,9 +92,14 @@ public final class Seibu2071GameTests {
                 cab=train.carriages.getFirst().anyAvailableEntity();
                 h.assertTrue(train.doubleEnded && train.carriages.stream().map(Seibu2071::number).toList().equals(Seibu2071.NUMBERS),
                     "8 vehicles in their 2071F positions");
-                var electrical=(ICEETrainExtension)train;
-                h.assertTrue(electrical.getElectricTrainData().pantographs.size()==3
-                        && electrical.getSoundType()==CEEElectricTrainSoundTypes.DC.get(),"Three PT7116 pickups and the native DC drive sound");
+                h.assertTrue(java.util.stream.IntStream.range(0, train.carriages.size())
+                        .filter(index -> E235Power.raised(train, index)).boxed().toList().equals(java.util.List.of(1, 3, 5)),
+                    "PT7116 collectors belong to 2171, 2271 and 2371");
+                h.assertTrue(E235Power.setCar(train, driver, 7, false) && !E235Power.raised(train, 1)
+                        && E235Power.raised(train, 3) && E235Power.raised(train, 5)
+                        && !E235Power.setCar(train, driver, 8, true),
+                    "Isolate one present pickup, leave adjacent cars unchanged and reject cab cars");
+                h.assertTrue(E235Power.setCar(train, driver, 7, true), "Restore isolated PT7116");
                 var assembly=TrainTraction.state(train).assembly;
                 h.assertTrue(assembly.valid() && assembly.ratedElectric()==3_120_000
                         && assembly.cars().stream().allMatch(c->c.gto()+c.igbt()+c.sic()==0),
@@ -134,17 +136,17 @@ public final class Seibu2071GameTests {
                 driver.setPos(cab.toGlobalVector(desk.getCenter(),1));
                 if (sequence==260) {
                     h.assertTrue(E235Power.energized(train),"Stopped pantographs must contact the live wire " + reading());
-                    h.assertTrue(TrainMascon.authorized(driver,cab,desk),"CFS must accept the driver in the powered cab");
+                    h.assertTrue(TrainMascon.authorized(driver,cab,desk),"CRT must accept the driver in the powered cab");
                 }
                 int notch=Math.min(5,(sequence-260)/5);
                 TrainMascon.receive(driver,new MasconInputPacket(cab.getId(),desk,notch,1,false,sequence,false));
                 if (sequence==310) h.assertTrue(TrainMascon.session(train)!=null && TrainMascon.session(train).notch()==5,
-                    "CFS must retain the driving session " + reading());
+                    "CRT must retain the driving session " + reading());
             }
 
             void finish() {
                 h.assertTrue(Math.abs(train.speed)*72>18 && Math.abs(cab.getZ()-startedAt)>25 && !train.derailed
-                        && E235Power.energized(train),"The complete consist must take power in the CFS driving session " + reading());
+                        && E235Power.energized(train),"The complete consist must take power in the CRT driving session " + reading());
                 double cap=TrainTraction.state(train).assembly.performance().nominalSpeed()*72;
                 h.assertTrue(Math.abs(cap-Seibu2071.MAX_SPEED)<.2,"Seibu stock keeps its own 105 km/h speed limit, got " + cap);
                 LoggerFactory.getLogger(Seibu2071GameTests.class).info("2071F traction verified {}", reading());
@@ -155,11 +157,10 @@ public final class Seibu2071GameTests {
             }
 
             String reading() {
-                var electrical=((ICEETrainExtension)train).getElectricTrainData();
                 var traction=TrainTraction.state(train);
                 return "speed=" + 72*train.speed + " travel=" + Math.abs(cab.getZ()-startedAt)
-                    + " CEE=" + electrical.lastVoltage + " CFS=" + traction.voltage + " watts=" + traction.mechanicalWatts
-                    + " pickup=" + electrical.pantographs.stream().map(p->p.pos).toList() + " stall=" + train.carriageWaitingForChunks
+                    + " feeder=" + net.createtraincontrol.power.RailPower.voltage(train) + " traction=" + traction.voltage + " watts=" + traction.mechanicalWatts
+                    + " stall=" + train.carriageWaitingForChunks
                     + " release=" + traction.release.holding() + " driver=" + cab.getControllingPlayer().isPresent();
             }
         }

@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * One block with two CEE terminals at the back. Empty hand: choose the next app. Simple GPU in hand: install it. Sneaking with an empty
+ * One block with two power terminals at the back. Empty hand: choose the next app. Simple GPU in hand: install it. Sneaking with an empty
  * hand: take the simple GPU out.
  */
 public final class MicrocomputerBlock extends ControlComputerBlock {

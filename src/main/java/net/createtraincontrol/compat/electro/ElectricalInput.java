@@ -1,6 +1,6 @@
 package net.createtraincontrol.compat.electro;
 
-/** A CEE solution is valid for this tick and its immediate successor, at the solved resistance. */
+/** A sample from the supply is valid for this tick and its immediate successor, at the solved resistance. */
 public final class ElectricalInput {
     private volatile double squared, solvedResistance;
     private volatile long suppliedAt = Long.MIN_VALUE;

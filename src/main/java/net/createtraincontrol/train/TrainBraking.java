@@ -1,7 +1,5 @@
 package net.createtraincontrol.train;
 
-import com.george_vi.electroenergetics.config.CEEConfigs;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.EdgePointType;
@@ -327,9 +325,9 @@ public final class TrainBraking {
     }
 
     private static boolean powered(Train train, TrainTraction.State state) {
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
+        var data = TrainElectric.get(train);
         return data.hasCreativeSource || data.accumulatorCharge > .001
-            || state.voltage > CEEConfigs.server().voltageValues.trainMinVoltage.get();
+            || TrainElectric.live(train, state.voltage);
     }
 
     /** Whether the drive can regenerate now: the conditions {@link #afterControl} measures under, before the speed has changed. */
@@ -371,6 +369,11 @@ public final class TrainBraking {
         return DriveSoundState.braking(ratedWatts > 0 ? soundWatts / ratedWatts : 0);
     }
 
+    /** Return only energy that was not already stored on the train. */
+    public double lineReturnWatts() {
+        return settledTick == TrainTraction.currentTick() ? Math.max(0, brakeWatts - recoveredWatts) : 0;
+    }
+
     public double recoveredWatts() {
         return TrainTraction.currentTick() - settledTick <= 1 ? recoveredWatts : 0;
     }
@@ -382,37 +385,37 @@ public final class TrainBraking {
             nativeDebit = 0;
             nativeCredit = 0;
         }
-        nativeBefore = ((ICEETrainExtension)train).getElectricTrainData().accumulatorCharge;
+        nativeBefore = TrainElectric.get(train).accumulatorCharge;
     }
 
     public double afterNative(Train train) {
         if (feeTick != TrainTraction.currentTick()) {
             return 0;
         }
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
+        var data = TrainElectric.get(train);
         double change = data.accumulatorCharge - nativeBefore;
         if (!Double.isFinite(change)) {
             return 0;
         }
-        double debitLimit = 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorOnTrain.get();
+        double debitLimit = 1d / TrainElectric.DISCHARGE_TICKS;
         double debit = Math.min(debitLimit, Math.max(0, -change));
         nativeDebit += debit;
         nativeCredit += Math.max(0, change);
         var assisting = TrainTraction.state(train);
         if (change > 0 && assisting != null && assisting.batteryAssistWatts > 0) {
-            // CEE charges on the timer whenever the line is live; a battery assisting the drive is discharging instead.
+            // The bus charges on the timer whenever the line is live; a battery assisting the drive is discharging instead.
             data.accumulatorCharge -= change;
             nativeCredit -= change;
             Create.RAILWAYS.markTracksDirty();
             return debit;
         }
-        // CEE can finish its asynchronous simulation after ServerTick.Post. Reconcile that
+        // A charge transfer can finish after ServerTick.Post. Reconcile that
         // actual charge change against the already-settled brake, without replaying its work.
         if (settledTick == feeTick && brakeWatts > 0 && measuredNow() && !data.hasCreativeSource && data.accumulators > 0) {
             var state = TrainTraction.state(train);
             double scale = joulesPerCharge(state);
             double accepted = recoveredWatts / 20 / scale;
-            double rate = 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorChargeOnTrain.get();
+            double rate = 1d / TrainElectric.CHARGE_TICKS;
             double excess = Math.max(0, accepted - Math.max(0, rate - nativeCredit));
             recoveredWatts = Math.max(0, accepted - excess) * scale * 20;
             data.accumulatorCharge = Math.clamp(data.accumulatorCharge + debit - excess, 0, data.accumulators);
@@ -424,9 +427,9 @@ public final class TrainBraking {
     }
 
     public static double joulesPerCharge(TrainTraction.State state) {
-        // A conservative gameplay conversion to CEE's timed units, not a new kWh battery capacity.
+        // A conservative gameplay conversion to timed charge units, not a new kWh battery capacity.
         return Math.max(500_000, state.ratedElectric / state.efficiency)
-            * CEEConfigs.server().trainValues.ticksPerAccumulatorOnTrain.get() / 20d;
+            * TrainElectric.DISCHARGE_TICKS / 20d;
     }
 
     public synchronized void settle(Train train, TrainTraction.State state) {
@@ -452,20 +455,20 @@ public final class TrainBraking {
         brakeWatts = Math.min(pendingJoules * 20, state.ratedElectric) * state.efficiency * fade;
         soundWatts = brakeWatts;
         brakedTick = tick;
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
+        var data = TrainElectric.get(train);
         double scale = joulesPerCharge(state);
         if (data.accumulators > 0 && Double.isFinite(data.accumulatorCharge) && !data.hasCreativeSource) {
             double charge = Math.clamp(data.accumulatorCharge, 0, data.accumulators);
             double refunded = feeTick == tick ? nativeDebit : 0;
             double charged = feeTick == tick ? nativeCredit : 0;
             double room = Math.max(0, data.accumulators - charge - refunded);
-            double chargeLimit = 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorChargeOnTrain.get();
+            double chargeLimit = 1d / TrainElectric.CHARGE_TICKS;
             double rate = charged >= chargeLimit * (1 - 1e-9) ? 0 : chargeLimit - charged;
             double recovered = Math.min(Math.min(room, rate), Math.min(brakeWatts, data.accumulators * 500_000d) / 20 / scale);
             recoveredWatts = recovered * scale * 20;
-            // CEE charges a full timed driving tick even when braking. Refund only its measured debit,
+            // The bus charges a full timed driving tick even when braking. Refund only its measured debit,
             // then charge the instruments' existing auxiliary load rather than inventing traction demand.
-            double auxiliary = refunded > 0 || state.voltage <= CEEConfigs.server().voltageValues.trainMinVoltage.get()
+            double auxiliary = refunded > 0 || !TrainElectric.live(train, state.voltage)
                 ? Math.max(1, train.carriages.size()) * 2000d / 20 / scale : 0;
             data.accumulatorCharge = Math.clamp(charge + refunded + recovered - auxiliary, 0, data.accumulators);
             Create.RAILWAYS.markTracksDirty();

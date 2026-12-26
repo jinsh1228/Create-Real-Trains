@@ -20,13 +20,9 @@ public final class DisplayBoardPonderScenes {
             .pointAt(util.vector().centerOf(4, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.rotateCameraY(180);
-        var wires = new com.george_vi.electroenergetics.ponder.WireConnectionInstructions(scene);
-        for (int node = 0; node < 2; node++) {
-            wires.createConnection(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(5, 1, 5)),
-                new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(2, 2, 3)), com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
-        }
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(5, 1, 5), util.vector().centerOf(2, 2, 3), 110);
         scene.overlay().showText(120)
-            .text("Plain boards have no terminals. Place one power board in the rectangle and wire its two CEE terminals on the back. It feeds every board of the screen: at 120 V each panel uses 20 W, and no rotation is needed.")
+            .text("Put one power board in the rectangle. Its rear FE port or a nearby railway substation powers the whole screen. Each panel uses 20 W.")
             .pointAt(util.vector().centerOf(2, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.rotateCameraY(-180);
@@ -49,7 +45,7 @@ public final class DisplayBoardPonderScenes {
         scene.markAsFinished();
     }
 
-    /** The power board: the board of a screen that carries the two CEE terminals. */
+    /** The power board: the board of a screen that carries the power input. */
     public static void powerBoard(SceneBuilder scene, SceneBuildingUtil util) {
         scene.title("lcd_power_board", "A power board for the screen");
         scene.configureBasePlate(0, 0, 7);
@@ -58,13 +54,9 @@ public final class DisplayBoardPonderScenes {
         scene.world().showSection(util.select().fromTo(0, 1, 0, 6, 5, 6), Direction.DOWN);
         scene.world().modifyBlockEntity(util.grid().at(4, 2, 3), DisplayBoardBlockEntity.class, board -> board.previewForPonder(3, 2, true));
         scene.rotateCameraY(180);
-        var wires = new com.george_vi.electroenergetics.ponder.WireConnectionInstructions(scene);
-        for (int node = 0; node < 2; node++) {
-            wires.createConnection(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(5, 1, 5)),
-                new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(2, 2, 3)), com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
-        }
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(5, 1, 5), util.vector().centerOf(2, 2, 3), 110);
         scene.overlay().showText(120)
-            .text("The power board is a LCD board with the two CEE terminals on its back. Place it in the rectangle and wire the terminals; the plain LCD boards around it are powered through it.")
+            .text("The power board has an FE input at the back. It supplies every panel in the rectangle and can also draw from a nearby railway substation.")
             .pointAt(util.vector().centerOf(2, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.rotateCameraY(-180);
@@ -85,13 +77,9 @@ public final class DisplayBoardPonderScenes {
         scene.world().modifyBlockEntity(util.grid().at(4, 2, 3), DisplayBoardBlockEntity.class,
             board -> board.previewMicroForPonder(3, 2, java.util.List.of(net.minecraft.network.chat.Component.literal("64 RPM"))));
         scene.rotateCameraY(180);
-        var wires = new com.george_vi.electroenergetics.ponder.WireConnectionInstructions(scene);
-        for (int node = 0; node < 2; node++) {
-            wires.createConnection(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(5, 1, 5)),
-                new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(2, 2, 3)), com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
-        }
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(5, 1, 5), util.vector().centerOf(2, 2, 3), 110);
         scene.overlay().showText(120)
-            .text("The power board with a microcomputer has a microcomputer built in. Wire its terminals and the screen it belongs to runs one app by itself.")
+            .text("Supply the microcomputer power board with FE or a nearby railway substation. Its built-in computer runs one app on this screen.")
             .pointAt(util.vector().centerOf(2, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.overlay().showControls(util.vector().centerOf(2, 2, 3), net.createmod.catnip.math.Pointing.DOWN, 60).rightClick();

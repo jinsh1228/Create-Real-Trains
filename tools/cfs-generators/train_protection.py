@@ -146,8 +146,8 @@ def generate():
              'I': f'{g.MOD}:basic_ic', 'P': 'create:precision_mechanism'})
 
     g.shaped('underfloor_compressor', ['SCS', 'FMF', 'SPS'], {'S': steel, 'C': 'create:copper_sheet', 'F': 'create:fluid_pipe',
-             'M': 'electroenergetics:red_electric_motor', 'P': 'create:mechanical_pump'})
-    g.shaped('underfloor_resistance_controller', ['SIS', 'WGW', 'SCS'], {'S': steel, 'I': 'create:iron_sheet', 'W': 'electroenergetics:copper_wire',
+             'M': g.MOD + ':traction_motor', 'P': 'create:mechanical_pump'})
+    g.shaped('underfloor_resistance_controller', ['SIS', 'WGW', 'SCS'], {'S': steel, 'I': 'create:iron_sheet', 'W': 'create:copper_sheet',
              'G': 'create:cogwheel', 'C': 'create:copper_sheet'})
     for scene, unit in (('speed_limit_sign', None), ('train_ats', 'underfloor_ats'), ('train_compressor', 'underfloor_compressor'),
                         ('train_resistance_controller', 'underfloor_resistance_controller')):

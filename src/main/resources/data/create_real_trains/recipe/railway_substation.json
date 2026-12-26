@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QWQ",
+    "SBS",
+    "MEM"
+  ],
+  "key": {
+    "B": {
+      "item": "create:brass_casing"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "M": {
+      "item": "minecraft:smooth_stone"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "S": {
+      "item": "create:shaft"
+    },
+    "W": {
+      "item": "create_real_trains:high_capacity_wire"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:railway_substation",
+    "count": 1
+  }
+}

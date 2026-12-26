@@ -13,7 +13,6 @@ public final class CreateRealTrain {
         E235Stock.register(bus);
         net.createrealtrain.diy.DiyPassengerDoors.register(bus);
         net.createrealtrain.diy.DiySeats.register(bus);
-        E235Power.register(bus);
         net.createrealtrain.platform.PlatformDoors.register(bus);
         net.createrealtrain.platform.PlatformAlarm.register(bus);
         net.createrealtrain.integration.OnboardSystems.register(bus);

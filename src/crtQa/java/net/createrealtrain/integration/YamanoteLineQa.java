@@ -1,10 +1,7 @@
 package net.createrealtrain.integration;
 
-import com.george_vi.electroenergetics.CEEBlocks;
-import com.george_vi.electroenergetics.content.connector.ConnectorBlock;
-import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
-import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
+import net.createtraincontrol.power.DevWires;
+import net.createtraincontrol.power.RailPower;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.decoration.slidingDoor.DoorControl;
@@ -23,8 +20,6 @@ import net.createrealtrain.E235TestPower;
 import net.createrealtrain.YamanoteTrainQa;
 import net.createrealtrain.platform.PlatformDoors;
 import net.createrealtrain.platform.YamanoteGateQa;
-import net.createtraincontrol.registry.CTWires;
-import net.createtraincontrol.train.HighCapacityCatenary;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -75,17 +70,12 @@ public final class YamanoteLineQa {
     public Train train() { return train; }
     public String[] itinerary() { return STOPS.stream().map(Stop::name).toArray(String[]::new); }
 
+    private static int wireHeight(int z) {
+        return Boolean.getBoolean("createrealtrain.audioQa") && z >= 1230 && z <= 1370 ? 7 : 6;
+    }
+
     public void verifyGrid() {
-        var network=InfrastructureSavedData.load(level);
-        var contact=((HighCapacityCatenary.Access)network).frontier$catenaryData();
-        long spans=contact.values().stream().filter(HighCapacityCatenary.Data.class::isInstance).count();
-        long cableEnds=network.getNodes().stream().flatMap(node -> network.getConnections(node).stream())
-            .map(network::getConnectionData)
-            .filter(wire -> wire!=null && wire.wireType()==CTWires.HIGH_CAPACITY.get()).count();
-        // Each of the 154 supports ties the along-track feeder to the contact wire.
-        if (spans!=153 || cableEnds!=2*(153+154+6*8))
-            throw new IllegalStateException("Damaged traction supply: " + spans + "/153 contact spans, "
-                + cableEnds + "/710 feeder cable ends");
+        DevWires.verifyLine(level, new BlockPos(RAIL_X, RAIL_Y, FIRST), LAST, YamanoteLineQa::wireHeight, LINE_VOLTAGE, 8);
     }
 
     public List<BlockPos> platform(String name) {
@@ -112,16 +102,15 @@ public final class YamanoteLineQa {
                 if (substations.isEmpty()) {
                     wireLine();
                     verifyGrid();
-                    LoggerFactory.getLogger("E235-Line").info("Laid {} m of track, reinforced catenary and three 11-car platforms",LAST-FIRST);
+                    LoggerFactory.getLogger("E235-Line").info("Laid {} m of track, electrified track and three 11-car platforms",LAST-FIRST);
                 }
-                // Give the CEE block entity its first tick to initialise its scroll setting.
                 if (++waitTicks<=5) return false;
                 var point = new BlockPos(RAIL_X,RAIL_Y,DISPATCH+PITCH*5);
                 if (substations.stream().allMatch(b -> E235TestPower.voltage(level,b,LINE_VOLTAGE))
                         && TrackGraphHelper.getGraphLocationAt(level,point,Direction.AxisDirection.POSITIVE,new Vec3(0,0,-1))!=null) {
                     phase=Phase.FORMATION;
                     waitTicks=0;
-                } else if (waitTicks>500) throw new IllegalStateException("Catenary battery or main line track graph did not initialize");
+                } else if (waitTicks>500) throw new IllegalStateException("Substation or main line track graph did not initialize");
             }
             case FORMATION -> {
                 int z = DISPATCH+(CARS/2-cars)*PITCH;
@@ -141,12 +130,12 @@ public final class YamanoteLineQa {
                 var entity=train.carriages.get(carIndex).anyAvailableEntity();
                 if (entity==null || entity.getContraption()==null || !E235Power.energized(train)) {
                     if (++waitTicks>600) {
-                        var power=((ICEETrainExtension)train).getElectricTrainData();
+                        long raised = java.util.stream.IntStream.range(0, train.carriages.size())
+                            .filter(i -> E235Power.raised(train, i)).count();
                         throw new IllegalStateException("Line power or entity unavailable: car=" + carIndex + " entity=" + entity
-                            + " contraption=" + (entity!=null && entity.getContraption()!=null)
-                            + " voltage=" + power.lastVoltage + " node=" + power.trainNode
-                            + " contacts=" + power.pantographs.stream().filter(p -> p.active && p.pos!=null).count()
-                            + "/" + power.pantographs.size());
+                            + " contraption=" + (entity != null && entity.getContraption() != null)
+                            + " voltage=" + RailPower.voltage(train) + " wired=" + RailPower.wired(train)
+                            + " raised=" + raised);
                     }
                     return false;
                 }
@@ -190,44 +179,15 @@ public final class YamanoteLineQa {
     }
 
     private void wireLine() {
-        // A separately supported feeder and regular drop leads carry traction current alongside the contact wire.
-        var network = InfrastructureSavedData.load(level);
-        var heavy = CTWires.HIGH_CAPACITY.get();
-        int feedZ = FIRST+18*69;
-        java.util.function.IntUnaryOperator wireHeight = z ->
-            Boolean.getBoolean("createrealtrain.audioQa") && z>=1230 && z<=1370 ? 7 : 6;
-        substations.add(E235TestPower.build(level,new BlockPos(RAIL_X,RAIL_Y,feedZ),FIRST-feedZ,LAST-feedZ,true,wireHeight));
-        for (int support : new int[]{6,27,48,90,111,132,151})
-            substations.add(E235TestPower.build(level,new BlockPos(RAIL_X,RAIL_Y,FIRST+18*support),0,0,true));
-        for (var source : substations)
-            level.setChunkForced(Math.floorDiv(source.getX(),16),Math.floorDiv(source.getZ(),16),true);
-        BlockPos previous=null;
-        for (int z=FIRST;;z=Math.min(LAST,z+18)) {
-            var mast=new BlockPos(4,RAIL_Y+7,z);
-            for (int y=RAIL_Y;y<mast.getY();y++)
-                level.setBlock(new BlockPos(mast.getX(),y,z),Blocks.POLISHED_ANDESITE.defaultBlockState(),2);
-            level.setBlockAndUpdate(mast,CEEBlocks.CONNECTOR.getDefaultState().setValue(ConnectorBlock.FACING,Direction.UP));
-            network.registerOrUpdateNodes(mast,List.of(0));
-            var node=new InWorldNode(0,mast);
-            if (previous!=null) network.connect(new InWorldNode(0,previous),node,heavy);
-            network.connect(node,new InWorldNode(0,new BlockPos(RAIL_X,RAIL_Y+wireHeight.applyAsInt(z),z)),heavy);
-            previous=mast;
-            if (z==LAST) break;
+        int feedZ = FIRST + 18 * 69;
+        substations.add(E235TestPower.build(level, new BlockPos(RAIL_X, RAIL_Y, feedZ), FIRST - feedZ, LAST - feedZ,
+            true, YamanoteLineQa::wireHeight));
+        for (int support : new int[] {6, 27, 48, 90, 111, 132, 151}) {
+            var rail = new BlockPos(RAIL_X, RAIL_Y, FIRST + 18 * support);
+            substations.add(E235TestPower.build(level, rail, 0, 0, true, YamanoteLineQa::wireHeight));
         }
-        // The native source, contact wire and feeder use distinct terminals. Split traction current between
-        // the local contact feed and two higher-level branches serving the feeder on either side of the site.
         for (var source : substations) {
-            var positive = new InWorldNode(1,source);
-            for (int direction : new int[]{-1,1}) {
-                var terminator = new BlockPos(source.getX()+1,RAIL_Y+8,source.getZ()+direction*2);
-                for (int y=RAIL_Y;y<terminator.getY();y++)
-                    level.setBlock(new BlockPos(terminator.getX(),y,terminator.getZ()),Blocks.SMOOTH_STONE.defaultBlockState(),2);
-                level.setBlockAndUpdate(terminator,CEEBlocks.CONNECTOR.getDefaultState().setValue(ConnectorBlock.FACING,Direction.UP));
-                network.registerOrUpdateNodes(terminator,List.of(0));
-                var terminal = new InWorldNode(0,terminator);
-                network.connect(positive,terminal,heavy);
-                network.connect(terminal,new InWorldNode(0,new BlockPos(4,RAIL_Y+7,source.getZ()+direction*18)),heavy);
-            }
+            level.setChunkForced(Math.floorDiv(source.getX(), 16), Math.floorDiv(source.getZ(), 16), true);
         }
     }
 

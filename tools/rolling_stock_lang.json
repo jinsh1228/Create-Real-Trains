@@ -1,0 +1,510 @@
+{
+  "block.create_real_trains.platform_sos_button": [
+    "Platform Emergency Stop Button",
+    "列車非常停止ボタン"
+  ],
+  "block.create_real_trains.platform_sos_signal": [
+    "Platform Emergency Signal",
+    "列車非常停止合図機"
+  ],
+  "subtitles.create_real_trains.sos_loop": [
+    "Platform emergency buzzer sounds",
+    "ホームの非常停止ブザーが鳴る"
+  ],
+  "subtitles.create_real_trains.sos_end": [
+    "Platform emergency buzzer stops",
+    "ホームの非常停止ブザーが止まる"
+  ],
+  "message.create_real_trains.sos_permission": [
+    "Creative mode or permission level 2 required to link or reset",
+    "設定と復帰にはクリエイティブまたは権限レベル2が必要です"
+  ],
+  "message.create_real_trains.sos_missing": [
+    "Select a station again in this dimension",
+    "このディメンションで駅を選び直してください"
+  ],
+  "message.create_real_trains.sos_copied": [
+    "Selected %s. Sneak-use the console on buttons and signals",
+    "%s を選択。設定器でボタンと合図機をスニーク右クリックしてください"
+  ],
+  "message.create_real_trains.sos_select": [
+    "Sneak-use the ATOS console on a train station first",
+    "ATOS 放送設定器で対象の駅をスニーク右クリックしてください"
+  ],
+  "message.create_real_trains.sos_busy": [
+    "Reset the alarm before changing its station",
+    "警報を解除してから再設定してください"
+  ],
+  "message.create_real_trains.sos_linked": [
+    "Linked to %s",
+    "%s に連動"
+  ],
+  "message.create_real_trains.sos_powered": [
+    "Turn off the rear redstone input first",
+    "背面のレッドストーン入力を切ってください"
+  ],
+  "message.create_real_trains.sos_local": [
+    "No station assigned. Redstone output only",
+    "駅未設定。レッドストーン出力のみ作動します"
+  ],
+  "message.create_real_trains.sos_pressed": [
+    "Emergency stop at %s",
+    "%s の非常停止を作動しました"
+  ],
+  "message.create_real_trains.sos_other": [
+    "Another button remains pressed at %s",
+    "%s の別のボタンが作動中です"
+  ],
+  "message.create_real_trains.sos_reset": [
+    "Emergency stop at %s reset",
+    "%s の非常停止を解除しました"
+  ],
+  "item.create_real_trains.atos_console": [
+    "ATOS Station Announcement Controller",
+    "ATOS 放送設定器"
+  ],
+  "message.create_real_trains.variant_stop": [
+    "Stop the train on the track before changing its equipment or paint.",
+    "編成を線路上に停車させてから操作してください"
+  ],
+  "message.create_real_trains.rapid_limit": [
+    "Series 1000 has a top speed of 120 km/h",
+    "1000番台の最高速度は120 km/hです"
+  ],
+  "item.create_real_trains.e235_1000_kit": [
+    "E235 Series 1000 Conversion Kit",
+    "E235系1000番台 改造キット"
+  ],
+  "message.create_real_trains.kit_help": [
+    "Use on a stopped train to convert or toggle rescue power. Sneak-use to restore Series 0.",
+    "停車中の車体を右クリックで改造、再度使うと非常走行の入切。スニーク併用で0番台に戻す"
+  ],
+  "message.create_real_trains.paint_help": [
+    "Use dye to paint the train or a wet sponge to restore its factory finish.",
+    "染料で編成を塗装。濡れたスポンジで標準色に戻す"
+  ],
+  "message.create_real_trains.stock_0": [
+    "Restored E235 Series 0",
+    "E235系0番台に戻しました"
+  ],
+  "message.create_real_trains.stock_1000": [
+    "Converted to E235 Series 1000. Use again during an outage to enable rescue power.",
+    "E235系1000番台に改造しました。停電時はもう一度使うと非常走行できます"
+  ],
+  "message.create_real_trains.eps_on": [
+    "Rescue power on  EPS %s%%  Limit %s km/h",
+    "非常走行 入　EPS %s%%　上限 %s km/h"
+  ],
+  "message.create_real_trains.eps_off": [
+    "Rescue power off  EPS %s%%",
+    "非常走行 切　EPS %s%%"
+  ],
+  "message.create_real_trains.eps_live": [
+    "Overhead supply active  EPS %s%%",
+    "架線から給電中です　EPS %s%%"
+  ],
+  "message.create_real_trains.eps_motor": [
+    "Rescue power requires a motor car",
+    "非常走行には電動車が必要です"
+  ],
+  "message.create_real_trains.eps_empty": [
+    "EPS depleted. Recharge under a live overhead wire.",
+    "非常走行用電池が空です。架線から充電してください"
+  ],
+  "message.create_real_trains.painted": [
+    "Repainted the consist",
+    "編成を塗装しました"
+  ],
+  "message.create_real_trains.paint_reset": [
+    "Restored the factory finish",
+    "編成を標準色に戻しました"
+  ],
+  "key.create_real_trains.audio.departure_ja": [
+    "Departure PA (Japanese, Shikoku Metan)",
+    "乗降促進放送（日本語・四国めたん）"
+  ],
+  "subtitles.create_real_trains.e235_departure_ja": [
+    "The doors are closing. Please do not rush onto the train.",
+    "扉が閉まります。駆け込み乗車はおやめください。"
+  ],
+  "subtitles.create_real_trains.e235_departure_en": [
+    "Please stand clear of the closing doors.",
+    "Please stand clear of the closing doors."
+  ],
+  "message.create_real_trains.lcd_info": [
+    "Updated service information for this train",
+    "この編成の運行情報を設定しました"
+  ],
+  "message.create_real_trains.lcd_info_invalid": [
+    "Enter a line name of up to 96 characters. Use | to separate Japanese and English names.",
+    "路線名は96文字以内で指定してください。日英の区切りには | を使えます。"
+  ],
+  "message.create_real_trains.lcd_line": [
+    "Selected linear route maps",
+    "直線の停車駅案内に切り替えました"
+  ],
+  "message.create_real_trains.lcd_transfers": [
+    "%1$s  [%2$s]  %3$s",
+    "%1$s　［%2$s］%3$s"
+  ],
+  "message.create_real_trains.lcd_auto": [
+    "Automatic + additions",
+    "自動＋追加"
+  ],
+  "message.create_real_trains.lcd_manual": [
+    "Manual",
+    "手動"
+  ],
+  "message.create_real_trains.lcd_transfer_error": [
+    "Use a station key and up to 12 unique lines. Format each line as Japanese|English|ID|#RRGGBB.",
+    "駅名と路線名を確認してください。路線は「日本語|英語|記号|#RRGGBB」の形式で12件までです"
+  ],
+  "message.create_real_trains.lcd_loop_error": [
+    "Enter Route|English|#RRGGBB|Direction|English direction.",
+    "「路線名|英語名|#RRGGBB|方向|英語の方向」の形式で指定してください"
+  ],
+  "message.create_real_trains.lcd_loop": [
+    "Selected loop maps. Point-to-point, returning and long services use linear maps.",
+    "環状線の案内を選択しました。片道・折返し・長いダイヤは直線で表示します"
+  ],
+  "subtitles.create_real_trains.e235_info_update": [
+    "Service information chime",
+    "運行情報更新チャイム"
+  ],
+  "subtitles.create_real_trains.e235_emergency": [
+    "Attention, please. The emergency brakes have been applied.",
+    "急停車します。ご注意ください。"
+  ],
+  "message.create_real_trains.battery": [
+    "Auxiliary battery %s%%  %s",
+    "非常用蓄電池 %s%%  %s"
+  ],
+  "message.create_real_trains.supply_normal": [
+    "Normal supply",
+    "通常給電"
+  ],
+  "message.create_real_trains.supply_reserve": [
+    "Emergency lighting",
+    "予備灯点灯"
+  ],
+  "message.create_real_trains.supply_dark": [
+    "Discharged",
+    "残量なし"
+  ],
+  "message.create_real_trains.ad_changed": [
+    "Changed advertising throughout the train.",
+    "編成の広告画面を切り替えました。"
+  ],
+  "subtitles.create_real_trains.platform_stand_back": [
+    "Please stand back",
+    "お下がりください"
+  ],
+  "subtitles.create_real_trains.e235_brake_release": [
+    "E235 brakes release",
+    "E235系のブレーキが緩む"
+  ],
+  "item.create_real_trains.e235_saha_4611": [
+    "SaHa E235-4611 Yamanote Car 10",
+    "サハE235-4611 山手線10号車"
+  ],
+  "message.create_real_trains.saha_position": [
+    "Couple SaHa E235-4611 immediately behind the first cab car.",
+    "サハE235-4611は最初の先頭車の直後に連結します。"
+  ],
+  "item.create_real_trains.seibu_2071_cab": [
+    "Seibu New 2000 Series, Kiyose Centenary (Cab Car)",
+    "西武新2000系 清瀬駅開業100周年（先頭車）"
+  ],
+  "item.create_real_trains.seibu_2071_motor": [
+    "Seibu New 2000 Series, Kiyose Centenary (Motor Car)",
+    "西武新2000系 清瀬駅開業100周年（中間電動車）"
+  ],
+  "message.create_real_trains.couple_stock": [
+    "Couple cars of the same train type",
+    "同じ車種の車両を連結してください"
+  ],
+  "message.create_real_trains.seibu_order": [
+    "Set 2071 takes a cab car, six motor cars, then the rear cab car",
+    "2071編成は先頭車・中間電動車6両・反対側の先頭車の順に組みます"
+  ],
+  "subtitles.create_real_trains.seibu_door_open": [
+    "Seibu pneumatic train doors open",
+    "西武新2000系のドアが排気して開く"
+  ],
+  "subtitles.create_real_trains.seibu_door_close": [
+    "Seibu pneumatic train doors close",
+    "西武新2000系のドアが排気して閉まる"
+  ],
+  "block.create_real_trains.e235_passenger_door": [
+    "E235 Passenger Door",
+    "E235系 客用ドア"
+  ],
+  "block.create_real_trains.yamanote_platform_gate": [
+    "Yamanote Platform Gate (Single Opening)",
+    "山手線ホームドア（1開口）"
+  ],
+  "block.create_real_trains.e235_seat": [
+    "E235 Bench Seat",
+    "E235系 ロングシート"
+  ],
+  "block.create_real_trains.e235_seat_handrail": [
+    "E235 Seat-End Handrail",
+    "E235系 座席端の手すり"
+  ],
+  "block.create_real_trains.e235_seat_pole": [
+    "E235 Seat Grab Pole",
+    "E235系 座席前の握り棒"
+  ],
+  "item.create_real_trains.e235_0": [
+    "E235-0 KuHa E235-12 (Yamanote car 11)",
+    "E235系0番台 クハE235-12（山手線11号車）"
+  ],
+  "message.create_real_trains.straight": [
+    "Use the midpoint of 27 straight, level standard-gauge track blocks.",
+    "配置には前後13ブロックずつの水平な標準直線軌道が必要です"
+  ],
+  "message.create_real_trains.clear": [
+    "Clear the E235 car's loading gauge and the track of other trains.",
+    "配置する車両の周囲に空間を確保してください"
+  ],
+  "message.create_real_trains.graph": [
+    "The straight track is not connected to a usable Create railway graph.",
+    "この直線軌道の線路グラフを確認してください"
+  ],
+  "message.create_real_trains.stop_first": [
+    "Stop the train to open a door.",
+    "停車中にドアを開けられます"
+  ],
+  "message.create_real_trains.recover": [
+    "The owner can recover the empty, stationary car.",
+    "乗客がいない停車中に所有者が回収できます"
+  ],
+  "item.create_real_trains.yamanote_platform_doors": [
+    "Yamanote Platform Doors (One Car)",
+    "山手線ホームドア（1両分）"
+  ],
+  "block.create_real_trains.platform_door_section": [
+    "Yamanote Platform Door",
+    "山手線ホームドア"
+  ],
+  "block.create_real_trains.platform_edge": [
+    "Yamanote Platform Coping",
+    "山手線ホーム縁材（軌道側切欠き）"
+  ],
+  "block.create_real_trains.platform_tactile": [
+    "Yamanote Tactile Paving with Inner Line",
+    "山手線ホーム点状ブロック（内方線付き）"
+  ],
+  "message.create_real_trains.collector_missing": [
+    "Couple a MoHa E235 motor coach with a pantograph.",
+    "パンタグラフを搭載したモハE235を連結してください。"
+  ],
+  "message.create_real_trains.collector_up": [
+    "Pantographs raised.",
+    "パンタグラフを上げました。"
+  ],
+  "message.create_real_trains.te_on": [
+    "Emergency braking and train protection radio active.",
+    "緊急防護作動　非常制動・防護発報"
+  ],
+  "message.create_real_trains.te_stop_first": [
+    "Stop, then Shift + right-click the red button to reset.",
+    "停車後、緊急ボタンをShift＋右クリックで復帰"
+  ],
+  "message.create_real_trains.te_driver": [
+    "Only the driver or train owner can reset the emergency switch.",
+    "復帰には運転権限が必要です"
+  ],
+  "message.create_real_trains.te_reset": [
+    "Protection radio reset. Pantographs remain down.",
+    "防護発報を解除しました。パンタグラフは降下中です"
+  ],
+  "message.create_real_trains.collector_down": [
+    "Pantographs lowered.",
+    "パンタグラフを下げました。"
+  ],
+  "message.create_real_trains.media_remote_source": [
+    "Open the video player on a powered LCD you can edit.",
+    "編集できる給電中の液晶で動画プレーヤーを開いてください。"
+  ],
+  "message.create_real_trains.poster_template": [
+    "Use a named sheet of paper or a filled map.",
+    "名前を付けた紙、または絵の入った地図を使ってください。"
+  ],
+  "message.create_real_trains.poster_updated": [
+    "Updated the carriage advertisement.",
+    "車内広告を更新しました。"
+  ],
+  "subtitles.create_real_trains.platform_open": [
+    "Platform door opening chime sounds",
+    "ホームドアの開扉チャイムが鳴る"
+  ],
+  "subtitles.create_real_trains.platform_close": [
+    "Platform door closing chime sounds",
+    "ホームドアの閉扉チャイムが鳴る"
+  ],
+  "subtitles.create_real_trains.car_door_open": [
+    "Train door opens",
+    "電車のドアが開く"
+  ],
+  "subtitles.create_real_trains.car_door_close": [
+    "Train door closes",
+    "電車のドアが閉まる"
+  ],
+  "message.create_real_trains.platform_alignment": [
+    "Use the platform top beside the car, 2 blocks from the track centre.",
+    "車体の真横で、線路中心から2ブロック離れたホーム上面を選んでください。"
+  ],
+  "message.create_real_trains.platform_coping": [
+    "Use the kit on platform coping or a FramedBlocks deck. At the car midpoint the platform-side half of the floor must be level with the top of the block.",
+    "ホーム縁材かFramedBlocksの床の上面に設置してください。編成1両分の中央で、ホーム側半分に水平な足場が必要です。"
+  ],
+  "message.create_real_trains.media_train_linked": [
+    "Copied the video address to the car item.",
+    "車両アイテムに広告動画のアドレスを登録しました。"
+  ],
+  "message.create_real_trains.media_train_cleared": [
+    "Cleared the video on the car item.",
+    "車両アイテムの広告動画を解除しました。"
+  ],
+  "message.create_real_trains.media_train_denied": [
+    "The owner or a Creative player can change the source while stopped.",
+    "編成の持ち主またはクリエイティブのプレイヤーが、停車中に変更できます。"
+  ],
+  "message.create_real_trains.platform_clear": [
+    "The platform edge needs a clear space 26 blocks long, 1 block wide and 2 blocks high.",
+    "この1両分のホームドアを設置するには、ホーム端に26×1×2の空間が必要です。"
+  ],
+  "message.create_real_trains.platform_no_train": [
+    "No stationary E235 is aligned with these platform doors.",
+    "停車位置の合ったE235系がありません。"
+  ],
+  "item.create_real_trains.e235_motor": [
+    "E235 MoHa E235 motor coach",
+    "E235系 モハE235（中間電動車）"
+  ],
+  "message.create_real_trains.cab_first": [
+    "Place a cab car first, then use this car on its rear coupling.",
+    "最初に先頭車を配置し、最後尾の連結器にこの車両を使ってください"
+  ],
+  "message.create_real_trains.couple_end": [
+    "Couple to the free rear end of your stationary train.",
+    "停車中の編成の最後尾に連結してください"
+  ],
+  "message.create_real_trains.couple_height": [
+    "Recover and redeploy the older train at the new scale before coupling.",
+    "以前の車両を回収して新しい縮尺で再配置してから連結してください。"
+  ],
+  "message.create_real_trains.speed_near": [
+    "Stand beside the E235 or board it to choose its speed profile.",
+    "設定するE235系に乗るか、車体のそばに立ってください。"
+  ],
+  "message.create_real_trains.speed_owner": [
+    "Only the train owner, an operator or a creative player can change this setting.",
+    "編成の所有者、オペレーター、クリエイティブのプレイヤーが設定できます。"
+  ],
+  "message.create_real_trains.speed_motor": [
+    "Couple a powered E235 coach before selecting a test profile.",
+    "高速試験には中間電動車を連結してください。"
+  ],
+  "message.create_real_trains.speed_160": [
+    "160 km/h test profile selected. The train follows its timetable, signals and available overhead power.",
+    "160 km/h試験モードを選択しました。時刻表・信号・架線電圧に従って運転します。"
+  ],
+  "message.create_real_trains.speed_express": [
+    "160 km/h test service selected. The train runs non-stop between Nishi-Nippori and Komagome.",
+    "160 km/h試験運転を開始します。西日暮里―駒込を直通し、田端を通過します。"
+  ],
+  "message.create_real_trains.speed_normal": [
+    "Normal service profile selected.",
+    "通常運転に戻しました。"
+  ],
+  "message.create_real_trains.speed_manual": [
+    "Manual driving uses a forward limit of 160 km/h. Leave the controls to change the automatic service.",
+    "マスコン手動運転中は前進上限160 km/hです。自動運転の設定は運転終了後に変更できます。"
+  ],
+  "key.categories.create_real_trains.audio": [
+    "E235 Spatial Audio",
+    "E235系・立体音響"
+  ],
+  "key.create_real_trains.audio.normal": [
+    "E235 horn (driver)",
+    "通常警笛（E235系運転士）"
+  ],
+  "key.create_real_trains.audio.emergency": [
+    "E235 emergency horn (driver)",
+    "非常警笛（E235系運転士）"
+  ],
+  "key.create_real_trains.audio.normal_alt": [
+    "E235 horn (alternate)",
+    "通常警笛（予備キー）"
+  ],
+  "key.create_real_trains.audio.emergency_alt": [
+    "E235 emergency horn (alternate)",
+    "非常警笛（予備キー）"
+  ],
+  "key.create_real_trains.audio.mute": [
+    "Toggle exterior pass-by sound",
+    "車外通過音をオン・オフ"
+  ],
+  "createrealtrain.audio.on": [
+    "E235 pass-by sound enabled",
+    "E235系の車外通過音を有効にしました"
+  ],
+  "createrealtrain.audio.off": [
+    "E235 pass-by sound off",
+    "E235系の車外通過音を停止しました"
+  ],
+  "key.create_real_trains.audio.rail": [
+    "Select rail joint sound",
+    "継ぎ目の音色を選択"
+  ],
+  "key.create_real_trains.audio.mark": [
+    "Mark start / end of section",
+    "区間の始点・終点を指定"
+  ],
+  "key.create_real_trains.audio.undo": [
+    "Undo last section",
+    "区間指定の取り消し"
+  ],
+  "createrealtrain.audio.rail.balanced": [
+    "E235 standard",
+    "E235系 標準"
+  ],
+  "createrealtrain.audio.rail.native": [
+    "CTCS default",
+    "CTCS標準"
+  ],
+  "createrealtrain.audio.rail.smooth": [
+    "Smooth",
+    "継ぎ目なし"
+  ],
+  "createrealtrain.audio.rail.shibuya": [
+    "Shibuya",
+    "渋谷・硬質"
+  ],
+  "createrealtrain.audio.rail.shinjuku": [
+    "Shinjuku",
+    "新宿・重低音"
+  ],
+  "createrealtrain.audio.rail.tokyo": [
+    "Tokyo",
+    "東京・金属質"
+  ],
+  "createrealtrain.audio.mode": [
+    "E235 joints • %s",
+    "E235系の継ぎ目　%s"
+  ],
+  "createrealtrain.audio.first": [
+    "Marked start for %s. Press again at end.",
+    "始点を指定しました。終点でもう一度押すと「%s」を適用します"
+  ],
+  "createrealtrain.audio.marked": [
+    "Applied %s to section %s. Other tracks use default.",
+    "「%s」を区間 %s に適用しました。範囲外は標準に戻ります"
+  ],
+  "createrealtrain.audio.remaining": [
+    "%s rail sections remain",
+    "継ぎ目の指定区間は残り %s 件です"
+  ]
+}

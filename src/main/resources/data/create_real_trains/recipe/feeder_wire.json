@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "WSW",
+    " Q "
+  ],
+  "key": {
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "S": {
+      "item": "create:shaft"
+    },
+    "W": {
+      "item": "create_real_trains:high_capacity_wire"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:feeder_wire",
+    "count": 1
+  }
+}

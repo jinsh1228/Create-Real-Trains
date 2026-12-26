@@ -25,13 +25,24 @@ public final class BoardClient {
     public static void register(IEventBus modEventBus) {
         DisplayBoardBlockEntity.pasteHandler = BoardClient::pasteMediaUrl;
         ControlComputerEntity.fanSounds = RackSounds::tick;
+        MediaFiles.reload();
+        modEventBus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) ->
+            event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> {
+                MediaFiles.reload();
+                BoardVideos.clear();
+                BoardImages.clear();
+            }));
         DesktopAppClient.register();
         InfoLinkToolClient.register();
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerBlockEntityRenderer(CTBlocks.DISPLAY_BOARD_ENTITY.get(), BoardRenderer::new);
             event.registerBlockEntityRenderer(CTBlocks.CONTROL_COMPUTER_ENTITY.get(), ComputerFrontRenderer::new);
         });
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> BoardImages.sweep());
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
+            BoardImages.sweep();
+            BoardVideos.sweep();
+        });
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> BoardVideos.clear());
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> BoardImages.clear());
     }
 

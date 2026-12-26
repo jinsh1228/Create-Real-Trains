@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TTT",
+    "WPW",
+    "TTT"
+  ],
+  "key": {
+    "P": {
+      "item": "create_real_trains:catenary_mast"
+    },
+    "T": {
+      "item": "create:track"
+    },
+    "W": {
+      "item": "create_real_trains:high_capacity_wire"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:electrified_track",
+    "count": 6
+  }
+}

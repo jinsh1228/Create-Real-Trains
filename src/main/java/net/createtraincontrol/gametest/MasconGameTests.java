@@ -1,5 +1,7 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
@@ -12,11 +14,8 @@ import net.createtraincontrol.train.MasconNotch;
 import net.createtraincontrol.train.TrainMascon;
 import net.createtraincontrol.train.TrainTraction;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
@@ -40,7 +39,7 @@ public class MasconGameTests {
     }
 
     private static Driver driver(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("electroenergetics:red_electric_motor"));
+        var motor = RailBlocks.MOTOR.get();
         var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_SIC.get().defaultBlockState(), motor.defaultBlockState(), motor.defaultBlockState());
         TrainTractionGameTests.body(rig, 0, Blocks.IRON_BLOCK.defaultBlockState(), 2000);
         var entity = rig.entities().getFirst();
@@ -52,7 +51,7 @@ public class MasconGameTests {
         var player = FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "MasconTest"));
         player.setPos(entity.position().add(2, 1, 0));
         entity.setControllingPlayer(player.getUUID());
-        ((com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension)rig.train()).getElectricTrainData().hasCreativeSource = true;
+        TrainElectric.get(rig.train()).hasCreativeSource = true;
         rig.train().targetSpeed = 2;
         TrainTraction.update(h.getLevel(), rig.train());
         Driver driver = new Driver(rig, player, controls);
@@ -307,7 +306,7 @@ public class MasconGameTests {
         try {
             var train = driver.rig.train();
             var state = TrainTraction.state(train);
-            var data = ((com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension)train).getElectricTrainData();
+            var data = TrainElectric.get(train);
             data.hasCreativeSource = false;
             data.accumulators = 1;
             data.accumulatorCharge = .5;

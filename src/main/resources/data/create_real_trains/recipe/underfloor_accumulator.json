@@ -14,7 +14,7 @@
       "item": "create:copper_sheet"
     },
     "A": {
-      "item": "electroenergetics:accumulator"
+      "item": "create:electron_tube"
     },
     "B": {
       "item": "create_real_trains:electronic_control_board"

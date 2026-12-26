@@ -3,7 +3,6 @@ package net.createtraincontrol.train;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -19,7 +18,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
-/** Zero-slot mounted data: Create owns persistence and unmounting, CEE owns the live timed charge. */
+/** Zero-slot mounted data: Create owns persistence and unmounting, the train bus owns the live timed charge. */
 public class TrainBatteryStorage extends WrapperMountedItemStorage<ItemStackHandler> {
     public static final MapCodec<TrainBatteryStorage> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
         Codec.doubleRange(0, 1).fieldOf("charge").forGetter(storage -> storage.charge),
@@ -50,28 +49,26 @@ public class TrainBatteryStorage extends WrapperMountedItemStorage<ItemStackHand
                 }
             }
         }
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
+        var data = TrainElectric.get(train);
+        data.mount(batteries);
         for (var battery : batteries) {
-            if (!battery.boundTrain.equals(train.id.toString())) {
-                data.accumulatorCharge = Math.clamp(data.accumulatorCharge + battery.charge, 0, data.accumulators);
-                battery.boundTrain = train.id.toString();
-            }
+            battery.boundTrain = train.id.toString();
         }
         return List.copyOf(batteries);
     }
 
     public static double fraction(Train train) {
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
+        var data = TrainElectric.get(train);
         return data.accumulators <= 0 || !Double.isFinite(data.accumulatorCharge) ? 0
             : Math.clamp(data.accumulatorCharge / data.accumulators, 0, 1);
     }
 
     public static void sync(Train train) {
         var state = TrainTraction.state(train);
-        if (state != null && state.batteries != null) {
-            double fraction = fraction(train);
-            state.batteries.forEach(battery -> battery.charge = fraction);
-        }
+        if (state == null) return;
+        double fraction = fraction(train);
+        TrainElectric.get(train).saveReserve(train, fraction);
+        if (state.batteries != null) state.batteries.forEach(battery -> battery.charge = fraction);
     }
 
     @Override

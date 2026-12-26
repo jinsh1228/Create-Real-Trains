@@ -35,7 +35,7 @@ final class TrainVisionQa {
     static OnboardSystems.State arrival(OnboardSystems.State s,long tick) {
         if (start<0) start=tick;
         return new OnboardSystems.State(s.vehicle(),5,route(false),s.collectorHeight(),s.posters(),
-            s.flowerMonth(),s.flowerSince(),s.cabLights(),info(true,start),s.cab());
+            s.flowerMonth(),s.flowerSince(),s.cabLights(),info(true,start),s.cab(),s.snow());
     }
 
     static boolean visit(Minecraft mc,CarriageContraptionEntity car,int tick) {

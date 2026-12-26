@@ -114,7 +114,7 @@ public final class E235Formation {
     }
 
     private static void refresh(ServerLevel world, Train train) {
-        E235Power.refresh(train);
+        E235Variant.stop(train);
         var data = TrainAssemblyData.get(world);
         data.trains().remove(train.id);
         data.setDirty();

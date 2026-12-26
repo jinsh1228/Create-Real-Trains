@@ -35,8 +35,9 @@ GitHubの文書に載せるスクリーンショットは、実際のゲーム�
 }
 ```
 
-- `racks` は `[{"pos": [x, y, z], "facing": "north", "clusters": 12, "running": true}]` の形で、撮影の前にサーバーラックを置きます。`pos` は正面から見て右下・手前のセル、`facing` は正面の向きです。`clusters` は収めるCPUクラスタの数です。`running` を付けると、ラックの後ろにCEEのクリエイティブ電池を置いて120 Vで配線し、30 tick後に12枚のラックを起動して前面のランプを点灯させます。設定例は `docs/shots/control-computer.json` です。
+- `racks` は `[{"pos": [x, y, z], "facing": "north", "clusters": 12, "running": true}]` の形で、撮影の前にサーバーラックを置きます。`pos` は正面から見て右下・手前のセル、`facing` は正面の向きです。`clusters` は収めるCPUクラスタの数です。`running` を付けると、ラックの背面端子に撮影用電源を接続して12枚のクラスタを起動します。設定例は `docs/shots/control-computer.json` です。
 - `board` は `{"pos": [x, y, z], "size": [幅, 高さ], "mode": "home"}` の形で、液晶ディスプレイボードに表示する画面を指定します。`mode` は `logo`・`home`・`start`・`image` などで、設定例は `docs/shots/control-computer.json` です。
+- [電化線路・信号機・番線表示器・E235系](shots/power.json) は `./gradlew runClient -Pstandalone -PdocShots=docs/shots/power.json` で撮影します。`wireRoutes` に始点と終点の線路の座標を指定します。`stockCar` は先頭車の設置位置と連結順（0、1、2）を受け取ります。`captureCommands` は撮影直前に実行するコマンドの配列です。`contactArc` は通電している中間車のすり板で撮影用に1回発光させ、実際の配信・描画・音の経路を確認します。通常の走行では発生条件を満たしたときだけ放電します。
 - `frames` は連続するtickの画面をその枚数だけ `<name>-00.png` からの連番で保存します。`tools/doc_shots.py` は、`frames` のある場面を毎秒20枚のGIFにまとめます。
 - `camera` は `[x, y, z, 向き(yaw), 見下ろす角度(pitch)]` です。撮影中のプレイヤーはクリエイティブで飛行し、既定ではHUDと手を隠します（`"hud": true` で表示）。
 - `"useItem": true` は、手に持ったアイテムを空中で右クリックします（`slot` と組み合わせる）。

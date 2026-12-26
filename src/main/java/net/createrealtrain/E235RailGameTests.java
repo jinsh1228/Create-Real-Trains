@@ -1,7 +1,5 @@
 package net.createrealtrain;
 
-import com.george_vi.electroenergetics.simulation.util.CholeskySolver;
-import com.george_vi.electroenergetics.simulation.util.SparseMatrix;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.contraptions.Contraption;
@@ -111,45 +109,13 @@ public final class E235RailGameTests {
     }
 
     @GameTest(template = "rail_yard")
-    public static void feederVoltages(GameTestHelper h) {
-        var random=new java.util.Random(235);
-        for (int n:new int[]{1,7,128,128,193,256,256}) {
-            var standard=new SparseMatrix(n);
-            var fast=CatenaryCircuit.take(n);
-            if (fast==null) fast=new SparseMatrix(n);
-            var circuits=new SparseMatrix[]{standard,fast};
-            var loads=new double[n];
-            for (int i=0;i<n;i++) {
-                loads[i]=random.nextDouble()*1500;
-                standard.data[i].add(i,.25);
-                fast.data[i].add(i,.25);
-            }
-            for (int i=1;i<n;i++) for (int edge=0;edge<2;edge++) {
-                int j=edge==0 ? i-1 : random.nextInt(i);
-                double g=.1+random.nextDouble()*6;
-                for (var network:circuits) {
-                    network.data[i].add(i,g);
-                    network.data[j].add(j,g);
-                    network.data[i].add(j,-g);
-                    network.data[j].add(i,-g);
-                }
-            }
-            var expected=CholeskySolver.solve(standard,loads);
-            h.assertTrue(java.util.Arrays.equals(expected,CatenaryCircuit.solve(fast,loads)),"Voltage mismatch for "+n+" nodes");
-            if (CatenaryCircuit.reusable(n)) {
-                CatenaryCircuit.release(fast);
-                h.assertTrue(CatenaryCircuit.take(n+1)==null,"Grid changed size");
-                var empty=CatenaryCircuit.take(n);
-                h.assertTrue(empty==fast && CatenaryCircuit.take(n)==null,"Grid must have a single owner");
-                for (var row:empty.data) {
-                    h.assertTrue(row.getFlatNzSize()==0,"Stale grid indices");
-                    for (int col=0; col<n; col++) h.assertTrue(row.get(col)==0,"Stale grid value");
-                }
-                CatenaryCircuit.release(empty);
-            }
-        }
-        var unpowered=new SparseMatrix(128);
-        h.assertTrue(java.util.Arrays.equals(new double[128],CatenaryCircuit.solve(unpowered,new double[128])),"Disconnected circuit");
+    public static void collectorAssignment(GameTestHelper h) {
+        var assigned = java.util.stream.IntStream.range(0, 11)
+            .filter(i -> E235Power.carriesPS33(11, 11 - i)).boxed().toList();
+        h.assertTrue(assigned.equals(java.util.List.of(2, 5, 8)), "PS33H on cars 9, 6 and 3 in carriage order");
+        h.assertTrue(E235Power.carriesPS33(3, 2), "Short formations retain the powered coach");
+        h.assertTrue(Seibu2071.NUMBERS.stream().filter(Seibu2071::hasPantograph).toList()
+            .equals(java.util.List.of(2171, 2271, 2371)), "Seibu collectors are assigned by vehicle type");
         h.succeed();
     }
 

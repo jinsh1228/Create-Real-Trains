@@ -2,8 +2,6 @@ package net.createtraincontrol.registry;
 
 import net.createtraincontrol.CreateTrainControl;
 
-import com.george_vi.electroenergetics.CEERegistries;
-import com.george_vi.electroenergetics.content.railway_electrification.sound_effects.sound_types.ElectricTrainSoundType;
 import com.simibubi.create.api.contraption.storage.fluid.MountedFluidStorageType;
 import com.simibubi.create.api.registry.CreateRegistries;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -25,7 +23,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class CTTrains {
     private static final DeferredRegister<MountedFluidStorageType<?>> STORAGES = DeferredRegister.create(CreateRegistries.MOUNTED_FLUID_STORAGE_TYPE, CreateTrainControl.MOD_ID);
-    private static final DeferredRegister<ElectricTrainSoundType> SOUNDS = DeferredRegister.create(CEERegistries.ELECTRIC_TRAIN_SOUND_TYPE.key(), CreateTrainControl.MOD_ID);
     private static final DeferredRegister<net.minecraft.sounds.SoundEvent> AUDIO = DeferredRegister.create(net.minecraft.core.registries.Registries.SOUND_EVENT, CreateTrainControl.MOD_ID);
     public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> VVVF_AUDIO = AUDIO.register("vvvf_synth",
         () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(CreateTrainControl.location("vvvf_synth")));
@@ -60,14 +57,6 @@ public final class CTTrains {
                 return be instanceof UnderfloorBlockEntity tank ? new UnderfloorTankStorage(tank.tank().getFluid(), tank.fuelCredit()) : null;
             }
         });
-    public static final DeferredHolder<ElectricTrainSoundType, ElectricTrainSoundType> GTO_SOUND = SOUNDS.register("gto",
-        () -> new ElectricTrainSoundType(() -> net.createtraincontrol.client.sound.SynthTrainSoundBehaviour.gto(), CreateTrainControl.location("gto"), () -> soundBlocks(CTBlocks.UNDERFLOOR_GTO.get(), 100)));
-    public static final DeferredHolder<ElectricTrainSoundType, ElectricTrainSoundType> IGBT_SOUND = SOUNDS.register("igbt",
-        () -> new ElectricTrainSoundType(() -> net.createtraincontrol.client.sound.SynthTrainSoundBehaviour.igbt(), CreateTrainControl.location("igbt"), () -> soundBlocks(CTBlocks.UNDERFLOOR_IGBT.get(), 110)));
-
-    public static final DeferredHolder<ElectricTrainSoundType, ElectricTrainSoundType> SIC_SOUND = SOUNDS.register("sic",
-        () -> new ElectricTrainSoundType(() -> net.createtraincontrol.client.sound.SynthTrainSoundBehaviour.igbt(), CreateTrainControl.location("sic"), () -> soundBlocks(CTBlocks.UNDERFLOOR_SIC.get(), 120)));
-
     private static final DeferredRegister<com.simibubi.create.api.contraption.storage.item.MountedItemStorageType<?>> BATTERIES =
         DeferredRegister.create(CreateRegistries.MOUNTED_ITEM_STORAGE_TYPE, CreateTrainControl.MOD_ID);
     public static final DeferredHolder<com.simibubi.create.api.contraption.storage.item.MountedItemStorageType<?>,
@@ -88,23 +77,15 @@ public final class CTTrains {
         HANDLE.keySet().forEach(name -> LegacyIds.moved(AUDIO, "handle_" + name));
         LegacyIds.moved(STORAGES, "underfloor_tank");
         LegacyIds.moved(BATTERIES, "underfloor_accumulator");
-        for (String name : java.util.List.of("gto", "igbt", "sic")) LegacyIds.moved(SOUNDS, name);
         // Old track graphs and schedules name these by their CFS ids (see LegacyEdgePointMixin, LegacyScheduleInstructionMixin).
         for (String name : java.util.List.of("speed_limit", "follow_dispatch", "rail_service_pattern", "direction")) LegacyIds.moved(name);
     }
 
     private CTTrains() { }
 
-    private static Object2IntOpenHashMap<Block> soundBlocks(Block block, int priority) {
-        var map = new Object2IntOpenHashMap<Block>();
-        map.put(block, priority);
-        return map;
-    }
-
     public static void register(IEventBus bus) {
         STORAGES.register(bus);
         BATTERIES.register(bus);
-        SOUNDS.register(bus);
         AUDIO.register(bus);
         bus.addListener(CTTrains::capabilities);
         bus.addListener(net.createtraincontrol.train.ConfigReload::reloading);

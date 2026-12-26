@@ -1,7 +1,7 @@
 """Package the verified Koya / Semboku save. Development dependency: nbtlib 2.0.4.
 
 The save must come from `./gradlew -PkoyaWorld=build -PkoyaDesign=<design.json> runServer` and must hold no train.
-Usage: python3 tools/package_koya_world.py <save dir> <design.json> [--version 0.3] [--test-report report.json]
+Usage: python3 tools/package_koya_world.py <save dir> <design.json> [--version VERSION] [--test-report report.json]
 """
 import argparse
 import gzip
@@ -13,17 +13,17 @@ import zipfile
 
 import nbtlib
 
-ROOT = Path(__file__).resolve().parents[1]
+from railway_save import ROOT, VERSIONS, Catenary, dependencies, design_rails, version
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('save', type=Path)
     parser.add_argument('design', type=Path)
-    parser.add_argument('--version', default='0.3')
+    parser.add_argument('--version', default=VERSIONS['mod_version'], type=version)
     parser.add_argument('--test-report', type=Path)
     args = parser.parse_args()
-    name = f'cfs-nankai-koya-semboku-{args.version}'
+    name = f'crt-nankai-koya-semboku-{args.version}'
     source = args.save.resolve()
     design = json.loads(args.design.read_text(encoding='utf-8'))
     tracks = nbtlib.load(source / 'data/create_tracks.dat')['data']
@@ -48,14 +48,14 @@ def main():
         assert all(str(e[k]).strip() for k in ('Kanji', 'Kana', 'En')), f'Empty spelling for {n}'
     forced = nbtlib.load(source / 'data/chunks.dat')['data']['Forced']
     assert len(forced) == 0, 'Forced chunks must be released before packaging'
-    config = (source / 'serverconfig/create_frontier_science-server.toml').read_text()
-    assert 'nominalVoltage = 10000.0' in config, 'The world must carry nominalVoltage = 10000.0'
-    infrastructure = nbtlib.load(source / 'data/electroenergetics_infrastructure.dat')['data']
-    spans = {tuple(sorted((tuple(node['From']), tuple(c['Pos']))))
-             for node in infrastructure['Catenary'] for c in node['Connections']}
+    grid = Catenary(source, int(design['volts']), int(design['cat']))
+    paths = [line for line in design['cat_lines'] if len(line) > 1]
+    assert paths, 'No designed catenary routes'
+    for line in paths:
+        grid.check_path(design_rails(line, grid.height))
     level = nbtlib.load(source / 'level.dat')
     data = level['Data']
-    data['LevelName'] = nbtlib.String('CFS 南海高野線・泉北線')
+    data['LevelName'] = nbtlib.String('CRT 南海高野線・泉北線')
     spawn = design['spawn']
     data['SpawnX'], data['SpawnY'], data['SpawnZ'] = nbtlib.Int(spawn[0]), nbtlib.Int(spawn[1]), nbtlib.Int(spawn[2])
     data['SpawnAngle'] = nbtlib.Float(0)
@@ -64,10 +64,8 @@ def main():
     data['allowCommands'] = nbtlib.Byte(1)
     data.pop('Player', None)
     metadata = {
-        'world': name, 'cfs': args.version, 'minecraft': '1.21.1', 'neoforge': '21.1.249', 'create': '6.0.10',
-        'cee': '1.21.1-1.1.4', 'create_plant_ref': 'a052d23762fbee510409b0d8b4c783b308987b44',
-        'catenary_volts': design['volts'], 'platform_tracks': stations, 'signal_boundaries': signals,
-        'catenary_spans': len(spans), 'feeders': len(design['feeders']), 'catenary_holders': len({tuple(p) for line in design['cat_lines'] for p in line}),
+        'world': name, **dependencies(args.version), **grid.summary(),
+        'platform_tracks': stations, 'signal_boundaries': signals, 'catenary_paths': len(paths),
         'trains_in_save': 0,
         'stations': [{'name': n, 'spellings': [str(stored[n].get('Kanji', '')), str(stored[n].get('Kana', '')), str(stored[n].get('En', ''))]}
                      for n in sorted(expected)],
@@ -97,10 +95,10 @@ def main():
     assert output.stat().st_size <= 95 * 1024 * 1024, f'{output.stat().st_size} bytes exceeds the GitHub file limit'
     metadata['zip_bytes'] = output.stat().st_size
     metadata['sha256'] = hashlib.sha256(output.read_bytes()).hexdigest()
-    (output.parent / f'manifest-koya-{args.version}.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n')
+    (output.parent / f'manifest-crt-koya-{args.version}.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     sums = output.parent / 'SHA256SUMS'
-    existing = [line for line in sums.read_text().splitlines() if not line.endswith(output.name)] if sums.exists() else []
-    sums.write_text('\n'.join(existing + [f"{metadata['sha256']}  {output.name}"]) + '\n')
+    existing = [line for line in sums.read_text(encoding='utf-8').splitlines() if not line.endswith(output.name)] if sums.exists() else []
+    sums.write_text('\n'.join(existing + [f"{metadata['sha256']}  {output.name}"]) + '\n', encoding='utf-8')
     print(json.dumps({k: v for k, v in metadata.items() if k != 'stations'}, ensure_ascii=False, indent=2))
 
 

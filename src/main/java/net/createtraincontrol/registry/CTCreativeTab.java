@@ -16,6 +16,9 @@ public final class CTCreativeTab {
             .icon(() -> CTBlocks.UNDERFLOOR_IGBT.get().asItem().getDefaultInstance())
             .withTabsBefore(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(LegacyIds.FRONTIER, "main"))
             .displayItems((parameters, output) -> {
+                for (var item : net.createtraincontrol.power.RailBlocks.ITEMS.getEntries()) {
+                    output.accept(item.get());
+                }
                 for (var item : CTItems.all()) {
                     output.accept(item.get());
                 }

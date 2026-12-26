@@ -52,6 +52,7 @@ final class E235PaLibrary {
         programs.clear();
         try (var in=new InputStreamReader(resource("library.json"),StandardCharsets.UTF_8)) {
             var data=JsonParser.parseReader(in).getAsJsonObject();
+            var batch = new AudioStore.ImportBatch(server);
             int added=0;
             for (var row:data.getAsJsonObject("clips").entrySet()) {
                 String id=row.getKey();
@@ -59,7 +60,7 @@ final class E235PaLibrary {
                 try (var sound=resource(id+".ogg")) { bytes=sound.readAllBytes(); }
                 var clip=AudioStore.find(server,AudioStore.sha256(bytes)).orElse(null);
                 if (clip==null) {
-                    clip=AudioStore.put(server,"E235 "+id+" "+row.getValue().getAsString()+".ogg",bytes);
+                    clip=batch.put("E235 "+id+" "+row.getValue().getAsString()+".ogg",bytes);
                     added++;
                 }
                 clips.put(id,clip);

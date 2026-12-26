@@ -5,7 +5,7 @@ import java.net.URI;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Media policy for display boards without Create: Media Systems (images use built-in fetcher; video playback is disabled). */
+/** Address syntax shared by the clipboard, saved displays and train ads. Only clients fetch media. */
 public final class BoardMedia {
     private BoardMedia() { }
 
@@ -14,22 +14,24 @@ public final class BoardMedia {
         return true;
     }
 
-    /** External video streaming requires a standalone decoder and is disabled after CMS removal. */
-    public static boolean videoAvailable() {
-        return false;
-    }
-
     public static DisplayBoardBlockEntity create(BlockPos pos, BlockState state) {
         return new DisplayBoardBlockEntity(pos, state);
     }
 
     public static boolean validAddress(String url) {
-        if (url.length() > DisplayBoardBlockEntity.MAX_URL) {
+        if (url == null || url.length() > DisplayBoardBlockEntity.MAX_URL) {
             return false;
         }
         try {
             URI uri = URI.create(url);
-            return uri.getHost() != null && uri.getUserInfo() == null
+            if ("crt".equals(uri.getScheme())) {
+                return "media".equals(uri.getRawAuthority()) && uri.getRawQuery() == null
+                    && uri.getRawFragment() == null && uri.getRawPath().matches("/[a-z0-9_./-]{1,240}")
+                    && !uri.getRawPath().contains("..") && !uri.getRawPath().contains("//")
+                    && !uri.getRawPath().contains("/./") && !uri.getRawPath().endsWith("/");
+            }
+            return uri.getHost() != null && uri.getUserInfo() == null && uri.getRawFragment() == null
+                && uri.getPort() != 0 && uri.getPort() <= 65535
                 && ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()));
         } catch (IllegalArgumentException exception) {
             return false;

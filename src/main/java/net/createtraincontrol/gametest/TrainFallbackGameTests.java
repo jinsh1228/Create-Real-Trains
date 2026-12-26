@@ -1,6 +1,7 @@
 package net.createtraincontrol.gametest;
 
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.RailBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.infrastructure.config.AllConfigs;
@@ -10,10 +11,8 @@ import net.createtraincontrol.registry.CTBlocks;
 import net.createtraincontrol.train.TrainBrakeRelease;
 import net.createtraincontrol.train.TrainMascon;
 import net.createtraincontrol.train.TrainTraction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -93,9 +92,9 @@ public final class TrainFallbackGameTests {
 
     @GameTest(template = "test_empty", timeoutTicks = 3 * LAPSED)
     public static void motorsNeedElectricityAndABatteryIsEnough(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var train = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor).train();
-        var data = ((ICEETrainExtension) train).getElectricTrainData();
+        var data = TrainElectric.get(train);
         Create.RAILWAYS.trains.put(train.id, train);
         TrainTraction.update(h.getLevel(), train);
         h.runAfterDelay(LAPSED, () -> guarded(train, () -> {

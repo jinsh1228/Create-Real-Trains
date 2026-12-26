@@ -12,7 +12,7 @@ import net.minecraft.server.level.ServerLevel;
  * Rebuilt on placement, neighbours and load; never scans or loads chunks during normal display ticks.
  * <p>
  * A screen takes its power from one power board: the {@code lcd_power_board} or the {@code micro_lcd_power_board} in the
- * rectangle. Only that board keeps its CEE terminals. If there are several, the lowest one, and of those the one at the back-left
+ * rectangle. Only that board keeps its power terminals. If there are several, the lowest one, and of those the one at the back-left
  * corner side, keeps them; the others lose theirs. Without any power board the screen is valid but gets no power. A micro power
  * board that keeps its terminals registers the screen with its built-in microcomputer.
  */
@@ -79,7 +79,7 @@ public final class BoardStructure {
         for (BlockPos pos : found) {
             if (level.getBlockEntity(pos) instanceof DisplayBoardBlockEntity board) {
                 board.setStructure(controller, valid ? width : 1, valid ? height : 1, valid && feeder != null);
-                // Keep existing wires when the array is being rebuilt or a chunk is temporarily unavailable.
+                // Preserve the active power connector while rebuilding or waiting for an adjacent chunk.
                 if (valid) {
                     var state = board.getBlockState();
                     ((DisplayBoardBlock) state.getBlock()).updateTerminals(level, pos, state, pos.equals(feeder));

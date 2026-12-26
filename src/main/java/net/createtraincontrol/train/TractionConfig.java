@@ -20,7 +20,7 @@ public final class TractionConfig {
         builder.push("traction");
         ENABLED = builder.comment("Require real electric or diesel traction for all Create trains. Disable when another mod owns train physics.")
             .define("enabled", true);
-        NOMINAL_VOLTAGE = builder.comment("Nominal CEE catenary voltage in volts.").defineInRange("nominalVoltage", 3000d, 24d, 100_000d);
+        NOMINAL_VOLTAGE = builder.comment("Fallback nominal voltage for a supply without a section rating, in volts.").defineInRange("nominalVoltage", 3000d, 24d, 100_000d);
         MASS_UNIT_KG = builder.comment("Gameplay conversion of one Sable kpg to train kilograms, captured at assembly. Not a physical unit conversion.")
             .defineInRange("kilogramsPerSableUnit", 1000d, 1d, 100_000d);
         FALLBACK_BLOCK_KG = builder.comment("Solid full block mass without Sable for materials that have no known density. Shape and the hull plate scale it; captured at assembly.")

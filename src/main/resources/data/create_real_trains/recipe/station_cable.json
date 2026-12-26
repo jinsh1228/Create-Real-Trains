@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "WSW",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "S": {
+      "item": "create:shaft"
+    },
+    "W": {
+      "item": "create_real_trains:high_capacity_wire"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:station_cable",
+    "count": 1
+  }
+}

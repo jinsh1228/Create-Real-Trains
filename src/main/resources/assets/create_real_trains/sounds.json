@@ -965,5 +965,107 @@
         "stream": true
       }
     ]
+  },
+  "wire_tick": {
+    "subtitle": "subtitles.create_real_trains.catenary",
+    "sounds": [
+      {
+        "name": "create_real_trains:electric/tick0",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "create_real_trains:electric/tick1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "create_real_trains:electric/tick2",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "wire_arc": {
+    "subtitle": "subtitles.create_real_trains.catenary",
+    "sounds": [
+      {
+        "name": "create_real_trains:electric/arc0",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "create_real_trains:electric/arc1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "create_real_trains:electric/arc2",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "wire_trip": {
+    "subtitle": "subtitles.create_real_trains.catenary",
+    "sounds": [
+      {
+        "name": "create_real_trains:electric/trip0",
+        "attenuation_distance": 84
+      },
+      {
+        "name": "create_real_trains:electric/trip1",
+        "attenuation_distance": 84
+      },
+      {
+        "name": "create_real_trains:electric/trip2",
+        "attenuation_distance": 84
+      }
+    ]
+  },
+  "wire_shock": {
+    "subtitle": "subtitles.create_real_trains.shock",
+    "sounds": [
+      {
+        "name": "create_real_trains:electric/shock0",
+        "attenuation_distance": 42
+      },
+      {
+        "name": "create_real_trains:electric/shock1",
+        "attenuation_distance": 42
+      },
+      {
+        "name": "create_real_trains:electric/shock2",
+        "attenuation_distance": 42
+      }
+    ]
+  },
+  "wire_section": {
+    "subtitle": "subtitles.create_real_trains.catenary",
+    "sounds": [
+      {
+        "name": "create_real_trains:electric/section0",
+        "attenuation_distance": 84
+      },
+      {
+        "name": "create_real_trains:electric/section1",
+        "attenuation_distance": 84
+      },
+      {
+        "name": "create_real_trains:electric/section2",
+        "attenuation_distance": 84
+      }
+    ]
+  },
+  "wire_frost": {
+    "subtitle": "subtitles.create_real_trains.catenary",
+    "sounds": [
+      {
+        "name": "create_real_trains:electric/frost0",
+        "attenuation_distance": 84
+      },
+      {
+        "name": "create_real_trains:electric/frost1",
+        "attenuation_distance": 84
+      },
+      {
+        "name": "create_real_trains:electric/frost2",
+        "attenuation_distance": 84
+      }
+    ]
   }
 }

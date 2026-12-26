@@ -1,10 +1,15 @@
 package net.createtraincontrol.client;
 
+import net.createtraincontrol.computer.ControlComputerEntity;
+import net.createtraincontrol.power.DevWires;
+import net.createrealtrain.E235TestPower;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -47,6 +52,10 @@ public final class DocShots {
     private static List<JsonObject> shots;
     private static int shot = -1, step, wait, delay, ticks, jeiWaits, frame;
     private static boolean started, ready, done;
+    private static volatile E235TestPower.PhotoRun stockRun;
+    private static CompletableFuture<UUID> customCar;
+    private static UUID stagedTrain;
+    private static CompletableFuture<Void> customCheck;
 
     private DocShots() { }
 
@@ -62,6 +71,13 @@ public final class DocShots {
             shots.add(element.getAsJsonObject());
         }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(DocShots::client);
+        if (shots.stream().anyMatch(entry -> entry.has("stockRun"))) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) -> {
+                    var run = stockRun;
+                    if (run != null) run.tick(event.getServer());
+                });
+        }
     }
 
     private static boolean showRecipes(ItemStack stack) {
@@ -171,6 +187,22 @@ public final class DocShots {
         }
         wait = 0;
         delay = 0;
+        if (shot < 0 && spec.has("wireRoutes")) {
+            var routes = spec.remove("wireRoutes").getAsJsonArray();
+            var server = mc.getSingleplayerServer();
+            var dimension = mc.level.dimension();
+            server.execute(() -> {
+                var level = server.getLevel(dimension);
+                for (var route : routes) {
+                    var v = route.getAsJsonArray();
+                    var from = new net.minecraft.core.BlockPos(v.get(0).getAsInt(),v.get(1).getAsInt(),v.get(2).getAsInt());
+                    var to = new net.minecraft.core.BlockPos(v.get(3).getAsInt(),v.get(4).getAsInt(),v.get(5).getAsInt());
+                    LOG.info("DOC SHOTS: wired {} positions", net.createtraincontrol.power.TrackWiring.connect(level,from,to,null));
+                }
+            });
+            delay = 35;
+            return;
+        }
         if (shot < 0 || step > 4) {
             shot++;
             step = 0;
@@ -197,6 +229,35 @@ public final class DocShots {
                     mc.player.getInventory().selected = current.get("slot").getAsInt();
                 }
                 run(mc, current.getAsJsonArray("commands"));
+                // "customCar": [x, y, z] is the track under the central pantograph. Never build in a user's saved world.
+                if (current.has("customCar")) {
+                    if (spec.has("world")) {
+                        LOG.error("DOC SHOTS: customCar requires a fresh documentation world");
+                        done = true;
+                        mc.stop();
+                        return;
+                    }
+                    var request = current.getAsJsonArray("customCar");
+                    var rail = new BlockPos(request.get(0).getAsInt(), request.get(1).getAsInt(), request.get(2).getAsInt());
+                    var server = mc.getSingleplayerServer();
+                    var dimension = mc.level.dimension();
+                    var owner = mc.player.getUUID();
+                    customCar = CompletableFuture.supplyAsync(() -> DocTrain.assemble(server.getLevel(dimension), owner, rail), server);
+                }
+                if (current.has("toggleArm") && current.get("toggleArm").getAsBoolean() &&
+                    !spec.has("world") && stagedTrain!=null) {
+                    var server=mc.getSingleplayerServer();
+                    customCar=CompletableFuture.supplyAsync(() ->
+                        DocTrain.switchArm(stagedTrain,server.getPlayerList().getPlayers().getFirst()),server);
+                }
+                if (current.has("stockCar")) {
+                    var request=current.getAsJsonArray("stockCar");
+                    var pos=new net.minecraft.core.BlockPos(request.get(0).getAsInt(),request.get(1).getAsInt(),request.get(2).getAsInt());
+                    var server=mc.getSingleplayerServer();
+                    var dimension=mc.level.dimension();
+                    server.execute(()->net.createrealtrain.E235TestPower.photoCar(server.getLevel(dimension),
+                        server.getPlayerList().getPlayers().getFirst(),pos,request.get(3).getAsInt()));
+                }
                 if (current.has("camera")) {
                     var c = current.getAsJsonArray("camera");
                     double x = c.get(0).getAsDouble(), y = c.get(1).getAsDouble(), z = c.get(2).getAsDouble();
@@ -283,11 +344,54 @@ public final class DocShots {
                 delay = current.has("wait") ? current.get("wait").getAsInt() : 60;
             }
             case 3 -> {
+                if (customCar != null) {
+                    if (customCheck == null) customCheck = customCar.thenAcceptAsync(DocTrain::report, mc.getSingleplayerServer());
+                    if (!customCheck.isDone()) {
+                        step--;
+                        return;
+                    }
+                    try {
+                        customCheck.join();
+                        stagedTrain=customCar.join();
+                    } catch (java.util.concurrent.CompletionException e) {
+                        LOG.error("DOC SHOTS: custom carriage failed", e);
+                        done = true;
+                        mc.stop();
+                        return;
+                    }
+                    customCar = null;
+                    customCheck = null;
+                }
+                // Let weather, camera and chunks settle before rolling. Trigger on wheel travel, not elapsed client ticks.
+                if (current.has("stockRun")) {
+                    if (stockRun == null) {
+                        stockRun = new E235TestPower.PhotoRun(mc.level.dimension(), mc.player.getUUID(),
+                            current.get("stockRun").getAsDouble(),
+                            current.has("stockSpeed") ? current.get("stockSpeed").getAsDouble() : 14.4);
+                    }
+                    if (stockRun.failure() != null) {
+                        LOG.error("DOC SHOTS: E235 capture aborted: {}", stockRun.failure());
+                        done = true;
+                        mc.stop();
+                        return;
+                    }
+                    if (!stockRun.ready()) {
+                        step--;
+                        return;
+                    }
+                }
                 mc.getToasts().clear();
                 if (mc.gui != null) {
                     mc.gui.getChat().clearMessages(false);
                 }
                 delay = 2;
+                run(mc, current.getAsJsonArray("captureCommands"));
+                if (current.has("contactArc") && current.get("contactArc").getAsBoolean()) {
+                    var server = mc.getSingleplayerServer();
+                    var dimension = mc.level.dimension();
+                    server.execute(() -> net.createtraincontrol.power.RailPower.photoArc(server.getLevel(dimension)));
+                    delay = 0;
+                }
             }
             default -> {
                 String name = current.get("name").getAsString();
@@ -300,6 +404,11 @@ public final class DocShots {
                     return;
                 }
                 frame = 0;
+                var run = stockRun;
+                if (run != null) {
+                    stockRun = null;
+                    mc.getSingleplayerServer().execute(run::stop);
+                }
                 LOG.info("DOC SHOTS: saved {} ({}/{}), screen {}", name, shot + 1, shots.size(),
                     mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
                 delay = 5;
@@ -310,8 +419,7 @@ public final class DocShots {
     /**
      * "racks": [{"pos": [x,y,z], "facing": "north", "clusters": 12, "running": true}] places server racks. pos is the bottom front cell
      * on the right as seen from the front, and facing is the way the front looks. Each rack holds that many clusters .
-     * "running" (twelve clusters only) wires a CEE creative battery behind the rack to it at 120 V and switches the rack on, so the
-     * lamps on its front are lit.
+     * "running" (twelve clusters only) supplies the rear terminal from a test substation and boots the rack.
      */
     private static void rack(Minecraft mc, JsonObject r) {
         var p = r.getAsJsonArray("pos");
@@ -332,35 +440,16 @@ public final class DocShots {
                 net.createtraincontrol.computer.RackStructure.addCluster(level, base, front, player, true);
             }
             var terminal = net.createtraincontrol.computer.RackStructure.cell(base, front, 0, net.createtraincontrol.computer.RackStructure.REAR_TERMINAL);
-            if (running && level.getBlockEntity(terminal) instanceof net.createtraincontrol.computer.ControlComputerEntity computer) {
-                // A creative battery behind the rack, wired to it: CEE solves a rack without wires as unpowered each tick.
-                var battery = terminal.relative(front.getOpposite(), 2).relative(front.getClockWise());
-                level.setBlockAndUpdate(battery, BuiltInRegistries.BLOCK.get(
-                    ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery")).defaultBlockState());
-                int[] ticks = {0};
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) -> {
-                    // The battery's device needs about 25 ticks to appear.
-                    if (++ticks[0] != 30) {
-                        return;
-                    }
-                    var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).getDevice(battery,
-                        com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-                    source.voltage = 120;
-                    source.acFrequency = 0;
-                    var wires = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(level);
-                    for (int node = 0; node < 2; node++) wires.connect(
-                        new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, battery),
-                        new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, terminal),
-                        com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
-                    computer.bootNow();
-                });
+            if (running && level.getBlockEntity(terminal) instanceof ControlComputerEntity computer) {
+                DevWires.station(level, terminal);
+                computer.bootNow();
             }
         });
     }
 
     /**
      * "board": {"pos": [x,y,z], "size": [w,h], "mode": "logo|home|start|off|image|video|micro", "url": "...", "lines": ["..."]}.
-     * A placed board has no CEE power or computer link, so its screen is dark; this shows the client-side preview state
+     * A placed board has no FE supply or computer link, so its screen is dark; this shows the client-side preview state
      * (the one the Ponder scenes use) on the formed board at pos, as a powered, running computer would show it.
      */
     private static void board(Minecraft mc, JsonObject b) {

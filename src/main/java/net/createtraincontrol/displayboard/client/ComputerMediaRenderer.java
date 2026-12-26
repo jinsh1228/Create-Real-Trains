@@ -2,7 +2,6 @@ package net.createtraincontrol.displayboard.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
-import net.createtraincontrol.displayboard.BoardMedia;
 import net.createtraincontrol.displayboard.ComputerApp;
 import net.createtraincontrol.displayboard.ComputerApp.MediaControl;
 import net.createtraincontrol.displayboard.DisplayBoardBlockEntity;
@@ -91,14 +90,12 @@ final class ComputerMediaRenderer {
         float[] area = block(MediaControl.picture(video), w, h);
         float areaW = area[2] - area[0], areaH = area[1] - area[3];
         Component message = null;
-        if (video && !BoardMedia.videoAvailable()) {
-            message = ComputerApp.label("unavailable");
-        } else if (url.isEmpty()) {
+        if (url.isEmpty()) {
             message = ComputerApp.label(video ? "video_hint" : "image_hint");
-        } else if (!BoardMedia.allowed(url)) {
+        } else if (!MediaFiles.permits(url)) {
             message = ComputerApp.label("url_blocked");
         } else {
-            BoardPicture picture = BoardImages.get(url);
+            BoardPicture picture = video ? BoardVideos.get(board) : BoardImages.get(url);
             if (picture != null) {
                 float imageW = areaW, imageH = imageW * picture.height() / picture.width();
                 if (imageH > areaH) {
@@ -112,7 +109,8 @@ final class ComputerMediaRenderer {
                     Z_PICTURE, true, 0xffffffff);
                 return;
             }
-            message = Component.translatable("machine.create_real_trains.board.loading");
+            message = Component.translatable((video ? BoardVideos.failed(board) : BoardImages.failed(url))
+                ? "machine.create_real_trains.board.failed" : "machine.create_real_trains.board.loading");
         }
         ComputerDesktopRenderer.text(message, 0xc4ccd6, area[0] + areaW * .1f, area[3] + areaH * .55f, areaW * .8f, areaH * .07f, .5f, false,
             pose, buffers);

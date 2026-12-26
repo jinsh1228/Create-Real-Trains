@@ -1,7 +1,7 @@
 package net.createtraincontrol.dev;
 
-import net.createtraincontrol.registry.CTWires;
 
+import net.createtraincontrol.power.DevWires;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,8 +15,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
-import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
@@ -27,8 +25,6 @@ import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import com.simibubi.create.content.trains.track.TrackShape;
 import net.createtraincontrol.lcd.train.StationNames;
-import net.createtraincontrol.train.CeeVoltageSettings;
-import net.createtraincontrol.train.HighCapacityCatenary;
 import net.createtraincontrol.train.TractionConfig;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -37,10 +33,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -62,10 +56,6 @@ public final class KoyaTestWorld {
     private static final List<String> STATION_NAME = new ArrayList<>();
 
     private KoyaTestWorld() { }
-
-    private static Block cee(String id) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", id));
-    }
 
     private static void command(ServerLevel level, String text) {
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(), text);
@@ -280,21 +270,7 @@ public final class KoyaTestWorld {
                         count++;
                     }
                 }
-                for (JsonElement e : design.getAsJsonArray("cat_lines")) {
-                    for (JsonElement p : e.getAsJsonArray()) {
-                        level.setBlock(pos(p.getAsJsonArray()), cee("catenary_holder").defaultBlockState(), 3);
-                        count++;
-                    }
-                }
-                for (JsonElement e : design.getAsJsonArray("feeders")) {
-                    JsonObject f = e.getAsJsonObject();
-                    BlockPos source = new BlockPos(f.get("x").getAsInt(), f.get("y").getAsInt(), f.get("z").getAsInt());
-                    level.setBlock(source, cee("creative_battery").defaultBlockState(), 3);
-                    level.setBlock(source.east().below(), Blocks.DIRT.defaultBlockState(), 3);
-                    level.setBlock(source.east(), cee("ground_rod").defaultBlockState(), 3);
-                    sign(level, source.above(), "DC " + design.get("volts").getAsInt() + " V", "Feeder", "High capacity wire");
-                }
-                log.info("KOYA BUILD masts and holders: {} blocks in {} ms", count, (System.nanoTime() - t0) / 1_000_000);
+                log.info("KOYA BUILD support girders: {} blocks in {} ms", count, (System.nanoTime() - t0) / 1_000_000);
                 stage = 5;
             }
             case 5 -> {
@@ -384,53 +360,18 @@ public final class KoyaTestWorld {
     }
 
     private static void electrify(ServerLevel level) {
-        var log = LogUtils.getLogger();
-        var wires = InfrastructureSavedData.load(level);
-        Set<String> done = new HashSet<>();
-        int spans = 0;
-        for (JsonElement e : design.getAsJsonArray("cat_lines")) {
-            JsonArray line = e.getAsJsonArray();
-            for (int n = 1; n < line.size(); n++) {
-                if (connect(wires, done, pos(line.get(n - 1).getAsJsonArray()), pos(line.get(n).getAsJsonArray()))) { spans++; }
-            }
-        }
-        int bonds = 0;
-        for (JsonElement e : design.getAsJsonArray("bonds")) {
-            JsonArray pair = e.getAsJsonArray();
-            if (connect(wires, done, pos(pair.get(0).getAsJsonArray()), pos(pair.get(1).getAsJsonArray()))) { bonds++; }
-        }
+        int height = design.get("cat").getAsInt();
         double volts = design.get("volts").getAsDouble();
-        int feeders = 0;
-        for (JsonElement e : design.getAsJsonArray("feeders")) {
-            JsonObject f = e.getAsJsonObject();
-            BlockPos source = new BlockPos(f.get("x").getAsInt(), f.get("y").getAsInt(), f.get("z").getAsInt());
-            BlockPos holder = pos(f.getAsJsonArray("holder"));
-            CeeVoltageSettings.set(level, source, volts);
-            wires.connect(new InWorldNode(0, source), new InWorldNode(0, source.east()), CTWires.HIGH_CAPACITY.get());
-            wires.connect(new InWorldNode(1, source), new InWorldNode(0, holder), CTWires.HIGH_CAPACITY.get());
-            feeders++;
-        }
-        log.info("KOYA BUILD electrified: {} spans, {} bonds, {} feeders at {} V", spans, bonds, feeders, volts);
-    }
-
-    private static boolean connect(InfrastructureSavedData wires, Set<String> done, BlockPos a, BlockPos b) {
-        String key = a.asLong() < b.asLong() ? a.asLong() + ":" + b.asLong() : b.asLong() + ":" + a.asLong();
-        if (!done.add(key)) {
-            return false;
-        }
-        HighCapacityCatenary.connect(wires, a, b);
-        return true;
-    }
-
-    private static void sign(ServerLevel level, BlockPos pos, String... lines) {
-        level.setBlock(pos, Blocks.OAK_SIGN.defaultBlockState(), 3);
-        if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
-            var text = sign.getFrontText();
-            for (int n = 0; n < Math.min(4, lines.length); n++) {
-                text = text.setMessage(n, Component.literal(lines[n]));
+        int feeds = 0;
+        for (JsonElement e : design.getAsJsonArray("cat_lines")) {
+            var path = new ArrayList<BlockPos>();
+            for (var holder : e.getAsJsonArray()) {
+                path.add(pos(holder.getAsJsonArray()).below(height));
             }
-            sign.setText(text, true);
-            sign.setChanged();
+            feeds += DevWires.electrify(level, path, height, volts);
         }
+        LogUtils.getLogger().info("KOYA BUILD electrified: {} paths, {} test feeders at {} V",
+            design.getAsJsonArray("cat_lines").size(), feeds, volts);
     }
+
 }

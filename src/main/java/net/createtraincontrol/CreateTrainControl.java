@@ -7,7 +7,7 @@ import net.createtraincontrol.registry.CTDevices;
 import net.createtraincontrol.registry.CTDisplays;
 import net.createtraincontrol.registry.CTItems;
 import net.createtraincontrol.registry.CTTrains;
-import net.createtraincontrol.registry.CTWires;
+import net.createtraincontrol.power.RailBlocks;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -17,7 +17,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Create: Real Trains. Train traction, underfloor equipment, cabs, train LCDs, rail dispatch and railway power,
- * taken over from Create: Frontier Science. It needs Create and Create: Electro Energetics; what works with other mods is behind
+ * taken over from Create: Frontier Science. It needs Create; what works with other mods is behind
  * the flags of {@link Mods}. Rail dispatch runs on this mod's control computers with Railways Navigator's lines.
  */
 @Mod(CreateTrainControl.MOD_ID)
@@ -37,9 +37,9 @@ public class CreateTrainControl {
         CTItems.register(modEventBus);
         net.createtraincontrol.registry.LegacyIds.components(modEventBus);
         modEventBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, net.createtraincontrol.registry.LegacyIds::renamed);
-        CTWires.register(modEventBus);
-        NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.ElectricalContact::finishSimulation);
-        NeoForge.EVENT_BUS.register(net.createtraincontrol.item.HighCapacitySpoolItem.class);
+        RailBlocks.register(modEventBus, container);
+        net.createtraincontrol.wayside.Wayside.register(modEventBus);
+        net.createtraincontrol.platformsign.PlatformSigns.register(modEventBus);
         CTDevices.register(modEventBus);
         net.createtraincontrol.registry.CTAnnounce.register(modEventBus);
         net.createtraincontrol.announce.audio.Tts.register(container);

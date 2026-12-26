@@ -1,6 +1,5 @@
 package net.createrealtrain;
 
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
@@ -75,7 +74,7 @@ public final class CabProtection {
             data.putInt(SWITCH,index+1);
             senders.put(train,index);
             train.targetSpeed=0;
-            lower(train);
+            E235Power.lowerAll(train);
             transmit(train,true);
             message(driver,"on");
         }
@@ -93,11 +92,6 @@ public final class CabProtection {
             default -> "緊急防護作動　非常制動・防護発報";
         };
         player.displayClientMessage(Component.translatableWithFallback("message.create_real_trains.te_"+key,fallback),true);
-    }
-
-    private static void lower(Train train) {
-        var data=((ICEETrainExtension)train).getElectricTrainData();
-        for (var p:data.pantographs) p.active=false;
     }
 
     private static void transmit(Train train,boolean on) {
@@ -126,7 +120,7 @@ public final class CabProtection {
         int sender=first==null ? -1 : first.bogeyData.getInt(SWITCH)-1;
         if (sender>=0 && sender<train.carriages.size() && E235Formation.isE235(train)) {
             senders.put(train,sender);
-            lower(train);
+            E235Power.lowerAll(train);
             var car=train.carriages.get(sender).anyAvailableEntity();
             if (car!=null && car.level().getGameTime()%10==0) transmit(train,Math.abs(train.speed)>.00001);
         } else if (!senders.isEmpty()) senders.remove(train);

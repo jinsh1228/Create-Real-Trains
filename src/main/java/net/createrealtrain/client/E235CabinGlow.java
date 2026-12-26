@@ -34,6 +34,7 @@ public final class E235CabinGlow {
 
     @SubscribeEvent
     public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        VeilLighting.release();
         HeadlightProjection.release();
         CarMesh.invalidate();
     }
@@ -104,6 +105,7 @@ public final class E235CabinGlow {
                         *Mth.clamp((RANGE_FROM_CAMERA-distance)/9,0,1));
                 int color = doorway && opening>.4 ? 0xfff2db : 0xe3f0e4;
                 target.draw(level,view,model,buffers,origin,outward,range,strength,color);
+                if (target == CarWindowLight.INSTANCE) VeilLighting.window(origin,outward,color,range,strength);
             }
         }
     }

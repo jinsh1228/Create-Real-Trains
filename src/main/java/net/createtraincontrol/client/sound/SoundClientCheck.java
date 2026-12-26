@@ -3,10 +3,6 @@ package net.createtraincontrol.client.sound;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import com.george_vi.electroenergetics.content.railway_electrification.sound_effects.ElectricTrainSoundEntry;
-import com.george_vi.electroenergetics.content.railway_electrification.sound_effects.ElectricTrainSounds;
-import com.george_vi.electroenergetics.content.railway_electrification.sound_effects.sound_types.ElectricTrainSoundBehaviour;
-import com.george_vi.electroenergetics.content.railway_electrification.sound_effects.sound_types.ElectricTrainSoundType;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.entity.Carriage;
@@ -23,13 +19,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.slf4j.LoggerFactory;
 
-/** Opt-in audio fixture using native CEE sound entries and Create client trains, never normal gameplay. */
+/** Opt-in audio fixture using native drive packets and Create client trains, never normal gameplay. */
 public final class SoundClientCheck {
     private static final List<Train> TRAINS = new ArrayList<>();
-    private static final ElectricTrainSoundType FOREIGN = new ElectricTrainSoundType(() -> () -> new ElectricTrainSoundBehaviour() {
-        @Override
-        public void tick() { }
-    }, ResourceLocation.fromNamespaceAndPath("crt_audio_test", "foreign"), it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap::new);
     private static int warmup;
     private static int elapsed;
     private static int maximumVoices;
@@ -56,7 +48,7 @@ public final class SoundClientCheck {
         maximumVoices = 0;
         initialReads = VvvfAudio.STREAM_READS.get();
         initialBrakeFrames = VvvfAudio.BRAKE_FRAMES.get();
-        initialBridges = VvvfAudio.CEE_GAP_BRIDGES.get();
+        initialBridges = VvvfAudio.PACKET_GAP_BRIDGES.get();
         done = false;
         streamsContinuous = false;
         java.util.Arrays.fill(peakFrequency, 0);
@@ -76,7 +68,7 @@ public final class SoundClientCheck {
             streamsContinuous = checkStreamContinuation();
             initialReads = VvvfAudio.STREAM_READS.get();
             initialBrakeFrames = VvvfAudio.BRAKE_FRAMES.get();
-            initialBridges = VvvfAudio.CEE_GAP_BRIDGES.get();
+            initialBridges = VvvfAudio.PACKET_GAP_BRIDGES.get();
             for (int i = 0; i < 21; i++) {
                 var car = new Carriage(new CarriageBogey(AllBlocks.SMALL_BOGEY.get(), false, new CompoundTag()), null, 0);
                 var train = new Train(UUID.randomUUID(), null, null, new ArrayList<>(List.of(car)), new ArrayList<>(), false, 0);
@@ -84,7 +76,7 @@ public final class SoundClientCheck {
                 CreateClient.RAILWAYS.trains.put(train.id, train);
                 TRAINS.add(train);
             }
-            LoggerFactory.getLogger(SoundClientCheck.class).info("VVVF CLIENT CHECK START: pwmMotor={}, GTO/IGBT/SiC PWM, native CEE entries, duplicate anchors, foreign type, power interruption, voice cap, braking",
+            LoggerFactory.getLogger(SoundClientCheck.class).info("VVVF CLIENT CHECK START: pwmMotor={}, GTO/IGBT/SiC PWM, drive packets, duplicate anchors, foreign type, power interruption, voice cap, braking",
                 TrainSoundConfig.PWM_MOTOR.get());
         }
         double time = elapsed / 20d;
@@ -102,19 +94,10 @@ public final class SoundClientCheck {
             train.speed = 0;
             boolean enabled = i < active && power;
             boolean transientCeeGap = i < 3 && elapsed >= 150 && elapsed < 155;
-            var type = i == 20 ? FOREIGN : i % 3 == 0 ? CTTrains.GTO_SOUND.get() : i % 3 == 1 ? CTTrains.IGBT_SOUND.get() : CTTrains.SIC_SOUND.get();
             String profile = i % 3 == 0 ? "gto" : i % 3 == 1 ? "igbt" : "sic";
-            if (elapsed % 2 == 0) {
+            if (elapsed % 2 == 0 && !transientCeeGap && i != 20) {
                 TrainSoundPacket.accept(new TrainSoundPacket(train.id, elapsed, !enabled ? DriveSoundState.SILENT : braking
                     ? new DriveSoundState(DriveSoundState.BRAKE, 32, 32) : DriveSoundState.of(power, demand, demand ? 1 : 0, 1), profile, time >= 20 ? 0 : speed));
-            }
-            for (int anchor : new int[] {-1, 1}) {
-                var key = Pair.of(train.id, anchor);
-                if (enabled && !transientCeeGap) {
-                    ElectricTrainSounds.soundProperties.put(key, new ElectricTrainSoundEntry(0, 0, true, 7, type));
-                } else {
-                    ElectricTrainSounds.soundProperties.remove(key);
-                }
             }
         }
         for (int i = 0; i < 3; i++) {
@@ -135,11 +118,11 @@ public final class SoundClientCheck {
             boolean pass = maximumVoices <= TrainSoundConfig.VOICES.get() && maximumVoices > 0
                 && VvvfAudio.voices() == 0 && VvvfAudio.STREAM_READS.get() - initialReads > 100
                 && VvvfAudio.BRAKE_FRAMES.get() > initialBrakeFrames && streamsContinuous
-                && VvvfAudio.CEE_GAP_BRIDGES.get() - initialBridges == (TrainSoundConfig.MOTOR_VOLUME.get() > 0 ? 0 : 15) && speedFollowed;
+                && VvvfAudio.PACKET_GAP_BRIDGES.get() - initialBridges == (TrainSoundConfig.MOTOR_VOLUME.get() > 0 ? 0 : 15) && speedFollowed;
             LoggerFactory.getLogger(SoundClientCheck.class).info("VVVF CLIENT CHECK {}: peak voices {}, reads {}, brake frames {}, gap bridges {}, final voices {}",
                 pass ? "PASS" : "FAILED", maximumVoices, VvvfAudio.STREAM_READS.get() - initialReads,
                 VvvfAudio.BRAKE_FRAMES.get() - initialBrakeFrames,
-                VvvfAudio.CEE_GAP_BRIDGES.get() - initialBridges, VvvfAudio.voices());
+                VvvfAudio.PACKET_GAP_BRIDGES.get() - initialBridges, VvvfAudio.voices());
             LoggerFactory.getLogger(SoundClientCheck.class).info("VVVF AUTHORITATIVE SPEED {}: Create speed stayed zero; GTO/IGBT/SiC peak Hz {}",
                 speedFollowed ? "PASS" : "FAILED", java.util.Arrays.toString(peakFrequency));
             cleanup();
@@ -245,9 +228,6 @@ public final class SoundClientCheck {
     private static void cleanup() {
         for (var train : TRAINS) {
             CreateClient.RAILWAYS.trains.remove(train.id);
-            for (int anchor : new int[] {-1, 1}) {
-                ElectricTrainSounds.soundProperties.put(Pair.of(train.id, anchor), new ElectricTrainSoundEntry(0, 0, true, 1, FOREIGN));
-            }
         }
         TRAINS.clear();
         VvvfAudio.clear();

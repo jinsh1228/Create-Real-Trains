@@ -3,7 +3,7 @@ package net.createtraincontrol.compat;
 import net.neoforged.fml.ModList;
 
 /**
- * The optional mods this mod works with. Create and Create: Electro Energetics are the only ones it needs. Classes that name another
+ * The optional mods this mod works with. Create is the only required mod. Classes that name another
  * mod's types are loaded only behind these flags: the rail dispatch desktop apps and Navigator's readers, and {@code compat.media}.
  */
 public final class Mods {

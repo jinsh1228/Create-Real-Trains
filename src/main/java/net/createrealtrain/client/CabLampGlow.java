@@ -24,7 +24,7 @@ final class CabLampGlow {
     }
     private CabLampGlow() {}
 
-    static void draw(PoseStack.Pose pose,MultiBufferSource buffers,Vec3 eye,CabLights lights) {
+    static void draw(PoseStack.Pose pose,MultiBufferSource buffers,Vec3 eye,CabLights lights,float snowfall) {
         if (lights==CabLights.OFF || eye.z>=-17.25) return;
         boolean white=lights==CabLights.HEAD;
         var out=buffers.getBuffer(EMISSION);
@@ -45,6 +45,11 @@ final class CabLampGlow {
             float height=(white?.26f:.32f)+far*.14f;
             float gain=facing*(.3f+far*.7f);
             glow(out,pose,x,y,z-.004f,width,height,white,gain);
+            if (white && snowfall>0) {
+                float scatter=facing*snowfall;
+                glow(out,pose,x,y,z-.006f,.31f,.31f,true,scatter*.85f);
+                glow(out,pose,x,y,z-.008f,.69f,.64f,true,scatter*.24f);
+            }
         }
     }
 

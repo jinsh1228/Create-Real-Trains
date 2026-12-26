@@ -1,7 +1,8 @@
 package net.createtraincontrol.client;
 
+import net.createtraincontrol.power.DevWires;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.registry.CTBlocks;
-import net.createtraincontrol.registry.CTWires;
 
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
@@ -16,8 +17,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
-import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
@@ -61,17 +60,11 @@ public final class LongDistanceRailwayWorld {
     private static final List<List<BlockPos>> CATENARIES = new ArrayList<>();
     private static final Set<Long> CHUNKS = new HashSet<>();
     private static final java.util.Map<BlockPos, String> STATION_NAMES = new java.util.HashMap<>();
-    private static final List<BlockPos[]> SOURCES = new ArrayList<>();
-    private static final List<BlockPos[]> MASTS = new ArrayList<>();
     private static final List<BlockPos> LIMIT_SIGNS = new ArrayList<>();
     private static int ticks;
     private static boolean built, assembled, ready;
 
     private LongDistanceRailwayWorld() { }
-
-    private static Block cee(String name) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", name));
-    }
 
     private static void command(ServerLevel level, String text) {
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(), text);
@@ -147,42 +140,9 @@ public final class LongDistanceRailwayWorld {
         return samples;
     }
 
-    private static void catenary(ServerLevel level, List<Vec3> path) {
-        List<BlockPos> holders = new ArrayList<>();
-        Vec3 previous = null;
-        double since = 16;
-        for (Vec3 point : path) {
-            if (previous != null) { since += point.distanceTo(previous); }
-            previous = point;
-            if (since < 15.5) { continue; }
-            since = 0;
-            BlockPos holder = BlockPos.containing(point).above(CATENARY_HEIGHT);
-            if (holders.contains(holder)) { continue; }
-            load(level, holder);
-            level.setBlock(holder, cee("catenary_holder").defaultBlockState(), 3);
-            Vec3 tangent = path.get(Math.min(path.size() - 1, path.indexOf(point) + 1)).subtract(point);
-            MASTS.add(new BlockPos[] {holder, Math.abs(tangent.x) >= Math.abs(tangent.z) ? new BlockPos(0, 0, -3) : new BlockPos(3, 0, 0)});
-            holders.add(holder);
-        }
-        CATENARIES.add(holders);
-    }
-
-    private static void supportCatenaries(ServerLevel level) {
-        for (BlockPos[] data : MASTS) {
-            BlockPos holder = data[0], offset = data[1];
-            BlockPos mast = holder.offset(offset).atY(Y);
-            if (!level.getBlockState(mast).isAir()) { mast = holder.subtract(offset).atY(Y); }
-            if (!level.getBlockState(mast).isAir()) { continue; }
-            level.setBlock(mast.below(), Blocks.POLISHED_ANDESITE.defaultBlockState(), 2);
-            for (int y = Y; y < holder.getY(); y++) {
-                level.setBlock(new BlockPos(mast.getX(), y, mast.getZ()), AllBlocks.METAL_GIRDER.getDefaultState(), 2);
-            }
-            int distance = Math.abs(mast.getX() - holder.getX()) + Math.abs(mast.getZ() - holder.getZ());
-            for (int n = 0; n < distance; n++) {
-                level.setBlock(new BlockPos(mast.getX() + Integer.signum(holder.getX() - mast.getX()) * n,
-                    holder.getY() - 1, mast.getZ() + Integer.signum(holder.getZ() - mast.getZ()) * n), AllBlocks.METAL_GIRDER.getDefaultState(), 2);
-            }
-        }
+    private static void catenary(List<Vec3> path) {
+        // Include every half-block Bezier sample. Power and rendering share the same path.
+        CATENARIES.add(path.stream().map(BlockPos::containing).toList());
     }
 
     private static void station(ServerLevel level, int x, int z, boolean positive, String name) {
@@ -305,8 +265,8 @@ public final class LongDistanceRailwayWorld {
         west.addAll(curve(level, new BlockPos(628, Y, 352), Direction.SOUTH, new BlockPos(768, Y, 492), Direction.WEST));
         west.addAll(straight(level, 769, 492, 1663, 492));
         west.addAll(curve(level, new BlockPos(1664, Y, 492), Direction.EAST, new BlockPos(1792, Y, 480), Direction.WEST));
-        catenary(level, east);
-        catenary(level, west);
+        catenary(east);
+        catenary(west);
         // The unpowered branch climbs to the hill halt and descends again: two vertical S-curves of HILL blocks over 128.
         straight(level, 1793, 480, 1919, 480);
         curve(level, new BlockPos(1920, Y, 480), Direction.EAST, new BlockPos(2048, Y + HILL, 480), Direction.WEST);
@@ -319,7 +279,7 @@ public final class LongDistanceRailwayWorld {
             List<Vec3> siding = new ArrayList<>(straight(level, -32, z, 95, z));
             siding.addAll(curve(level, new BlockPos(96, Y, z), Direction.EAST, new BlockPos(256 + lane * 16, Y, 96), Direction.WEST));
             station(level, 0, z, true, NAMES[lane] + " DEPOT");
-            if (lane > 0) { catenary(level, siding); }
+            if (lane > 0) { catenary(siding); }
         }
         station(level, 448, 96, false, "01 Central EAST");
         station(level, 448, 108, true, "01 Central WEST");
@@ -332,9 +292,7 @@ public final class LongDistanceRailwayWorld {
         station(level, 2880, 480, false, "05 Forest Terminal EAST");
         station(level, 2864, 480, true, "05 Forest Terminal WEST");
         // A broad crossover permits returning trains to choose the other main track near the depot.
-        catenary(level, curve(level, new BlockPos(416, Y, 108), Direction.WEST, new BlockPos(320, Y, 96), Direction.EAST));
-        supportCatenaries(level);
-        prepareSources(level);
+        catenary(curve(level, new BlockPos(416, Y, 108), Direction.WEST, new BlockPos(320, Y, 96), Direction.EAST));
         for (int lane = 0; lane < 4; lane++) { signalPair(level, 48, lane * 16); }
         signalPair(level, 480, 96);
         signalPair(level, 480, 108);
@@ -397,7 +355,7 @@ public final class LongDistanceRailwayWorld {
             throw new IllegalStateException("Could not write the world's traction config override", e);
         }
         command(level, "tp @a 12 -59 -12 0 10");
-        for (String item : List.of("create:wrench", "create:goggles", "create:schedule", "create_real_trains:high_capacity_wire_spool",
+        for (String item : List.of("create:wrench", "create:goggles", "create:schedule", "create_real_trains:electrified_track",
             "create_real_trains:speed_limit_sign", "create_real_trains:underfloor_ats", "create_real_trains:underfloor_compressor", "create_real_trains:underfloor_resistance_controller")) {
             command(level, "give @a " + item);
         }
@@ -410,46 +368,13 @@ public final class LongDistanceRailwayWorld {
         return (StationBlockEntity)level.getBlockEntity(new BlockPos(0, Y, lane * 16 - 4));
     }
 
-    private static void prepareSources(ServerLevel level) {
-        for (List<BlockPos> path : CATENARIES) {
-            double distance = 512;
-            for (int i = 0; i < path.size(); i++) {
-                if (i > 0) { distance += Math.sqrt(path.get(i).distSqr(path.get(i - 1))); }
-                if (distance < 500 && i != path.size() - 1) { continue; }
-                distance = 0;
-                BlockPos holder = path.get(i), source = null;
-                for (BlockPos offset : List.of(new BlockPos(0, -CATENARY_HEIGHT, 8), new BlockPos(0, -CATENARY_HEIGHT, -8), new BlockPos(8, -CATENARY_HEIGHT, 0), new BlockPos(-8, -CATENARY_HEIGHT, 0))) {
-                    BlockPos candidate = holder.offset(offset);
-                    if (level.getBlockState(candidate).isAir() && level.getBlockState(candidate.east()).isAir()) { source = candidate; break; }
-                }
-                if (source == null) { throw new IllegalStateException("No clear feeder site near " + holder); }
-                load(level, source);
-                load(level, source.east());
-                level.setBlock(source, cee("creative_battery").defaultBlockState(), 3);
-                level.setBlock(source.east().below(), Blocks.DIRT.defaultBlockState(), 3);
-                level.setBlock(source.east(), cee("ground_rod").defaultBlockState(), 3);
-                SOURCES.add(new BlockPos[] {source, holder});
-                sign(level, source.above(), "DC " + (int)VOLTS + " V", "High capacity wire", "~512 m trunk spacing", "Test source");
-            }
-        }
-    }
-
     private static void electrify(ServerLevel level) {
-        var wires = InfrastructureSavedData.load(level);
-        int spans = 0;
-        for (List<BlockPos> path : CATENARIES) {
-            for (int i = 1; i < path.size(); i++) {
-                net.createtraincontrol.train.HighCapacityCatenary.connect(wires, path.get(i - 1), path.get(i));
-                spans++;
-            }
+        int feeds = 0;
+        for (var path : CATENARIES) {
+            feeds += DevWires.electrify(level, path, CATENARY_HEIGHT, VOLTS);
         }
-        for (BlockPos[] pair : SOURCES) {
-            BlockPos source = pair[0], holder = pair[1];
-            net.createtraincontrol.train.CeeVoltageSettings.set(level, source, VOLTS);
-            wires.connect(new InWorldNode(0, source), new InWorldNode(0, source.east()), CTWires.HIGH_CAPACITY.get());
-            wires.connect(new InWorldNode(1, source), new InWorldNode(0, holder), CTWires.HIGH_CAPACITY.get());
-        }
-        LoggerFactory.getLogger(LongDistanceRailwayWorld.class).info("LONG RAIL WORLD electrified: {} spans / {} actual {} V sources", spans, SOURCES.size(), VOLTS);
+        LoggerFactory.getLogger(LongDistanceRailwayWorld.class).info(
+            "LONG RAIL WORLD electrified: {} paths / {} test feeders at {} V", CATENARIES.size(), feeds, VOLTS);
     }
 
     private static void assemble(ServerLevel level, int lane) {
@@ -487,7 +412,7 @@ public final class LongDistanceRailwayWorld {
             underfloor(level, new BlockPos(2, -59, z - 1), CTBlocks.UNDERFLOOR_ATS.get(), Blocks.OAK_PLANKS);
         }
         if (lane == 3) {
-            // A CRT underfloor motor adds to the two CEE motors.
+            // A CRT underfloor motor adds to the two standalone traction motors.
             underfloor(level, new BlockPos(6, -59, z - 1), CTBlocks.UNDERFLOOR_MOTOR.get(), Blocks.OAK_PLANKS);
         }
         if (lane == 0) {
@@ -505,12 +430,12 @@ public final class LongDistanceRailwayWorld {
             createTank.setChanged();
         } else {
             for (int x : new int[] {4, 5}) {
-                level.setBlock(new BlockPos(x, -59, z), cee("red_electric_motor").defaultBlockState(), 3);
+                level.setBlock(new BlockPos(x, -59, z), RailBlocks.MOTOR.get().defaultBlockState(), 3);
             }
             for (int up = 2; up < CATENARY_HEIGHT - 3; up++) {
                 level.setBlock(new BlockPos(4, Y + up, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
             }
-            level.setBlock(new BlockPos(4, Y + CATENARY_HEIGHT - 3, z), cee("pantograph").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST), 3);
+            level.setBlock(new BlockPos(4, Y + CATENARY_HEIGHT - 3, z), RailBlocks.PANTOGRAPH.get().defaultBlockState(), 3);
         }
         if (lane > 0) {
             for (int x : new int[] {3, 4, 5, 6}) {
@@ -527,7 +452,7 @@ public final class LongDistanceRailwayWorld {
             level.setBlock(new BlockPos(0, -60, z + 4), CTBlocks.TRAIN_MONITOR.get().defaultBlockState()
                 .setValue(net.createtraincontrol.block.TrainMonitorBlock.FACING, Direction.SOUTH), 3);
         }
-        // Every train carries a cab LCD; the diesel one stays dark without the CEE auxiliary supply.
+        // Every train carries a cab LCD; the diesel one stays dark without the auxiliary supply.
         level.setBlock(new BlockPos(3, -58, z - 1), CTBlocks.TRAIN_LCD.get().defaultBlockState(), 3);
         var conductor = AllBlocks.BLAZE_BURNER.getDefaultState().setValue(BlazeBurnerBlock.HEAT_LEVEL, BlazeBurnerBlock.HeatLevel.SMOULDERING);
         level.setBlock(new BlockPos(2, -58, z), conductor, 3);

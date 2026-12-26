@@ -34,6 +34,26 @@
     "create_real_trains:silicon_ore",
     "create_real_trains:deepslate_silicon_ore",
     "create_real_trains:e235_seat_handrail",
-    "create_real_trains:e235_seat_pole"
+    "create_real_trains:e235_seat_pole",
+    "create_real_trains:railway_substation",
+    "create_real_trains:relay_substation",
+    "create_real_trains:railway_substation_part",
+    "create_real_trains:traction_motor",
+    "create_real_trains:pantograph",
+    "create_real_trains:catenary_mast",
+    "create_real_trains:signal_3",
+    "create_real_trains:signal_4",
+    "create_real_trains:signal_5",
+    "create_real_trains:shunting_signal",
+    "create_real_trains:signal_name",
+    "create_real_trains:route_indicator",
+    "create_real_trains:route_departure",
+    "create_real_trains:route_home",
+    "create_real_trains:route_matrix",
+    "create_real_trains:route_shunt",
+    "create_real_trains:ats_p_confirmation",
+    "create_real_trains:signal_bridge",
+    "create_real_trains:signal_mast",
+    "create_real_trains:platform_sign"
   ]
 }

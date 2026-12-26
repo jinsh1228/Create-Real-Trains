@@ -15,7 +15,7 @@ public final class TrainSoundConfig {
     static {
         var builder = new ModConfigSpec.Builder();
         builder.push("vvvf");
-        ENABLED = builder.comment("Use this mod's VVVF synthesis for its drives; otherwise use their previous CEE sounds. Rejoin the world after changing this setting.")
+        ENABLED = builder.comment("Use the built-in VVVF synthesis for traction drives. Rejoin the world after changing this setting.")
             .define("enabled", true);
         VOLUME = builder.defineInRange("volume", .5, 0, 1);
         MOTOR_VOLUME = builder.comment("Relative level of the additional rotation and gear whine; 0 disables only this layer.").defineInRange("motorVolume", .35, 0, 1);

@@ -21,7 +21,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /** A decoded clip as a sound: it follows {@code position}, at {@code gain} (faded to it), until it ends or {@code alive} turns false. */
-final class ClipSound extends AbstractTickableSoundInstance {
+public final class ClipSound extends AbstractTickableSoundInstance {
     /** Ticks to fade between silence and the full volume: short, so a melody isn't cut into. */
     private static final int FADE_TICKS = 4;
     private final ClipDecoder.Pcm pcm;
@@ -30,6 +30,13 @@ final class ClipSound extends AbstractTickableSoundInstance {
     private final DoubleSupplier gain;
     private final BooleanSupplier alive;
     private int loopFrom = -1;
+    private int offset;
+
+    public static ClipSound video(ClipDecoder.Pcm pcm, int offset, Vec3 origin, DoubleSupplier gain, BooleanSupplier alive) {
+        ClipSound sound = new ClipSound(pcm, SoundSource.BLOCKS, () -> origin, gain, alive);
+        sound.offset = offset;
+        return sound;
+    }
 
     ClipSound(ClipDecoder.Pcm pcm, SoundSource source, @Nullable Supplier<Vec3> position, DoubleSupplier gain,
               BooleanSupplier alive) {
@@ -76,7 +83,9 @@ final class ClipSound extends AbstractTickableSoundInstance {
 
     @Override
     public CompletableFuture<AudioStream> getStream(SoundBufferLibrary soundBuffers, Sound sound, boolean looping) {
-        return CompletableFuture.completedFuture(new Stream(pcm, loopFrom));
+        var stream = new Stream(pcm, loopFrom);
+        stream.at = offset;
+        return CompletableFuture.completedFuture(stream);
     }
 
     /** The decoded samples, handed to the engine in pieces; from {@code loopFrom} on they repeat, for at most 15 minutes. */

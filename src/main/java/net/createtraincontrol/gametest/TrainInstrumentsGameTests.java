@@ -1,12 +1,11 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
-import java.util.List;
 import java.util.UUID;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
-import com.george_vi.electroenergetics.mixin_interfaces.IPantographList;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.trains.entity.CarriageContraption;
 import net.minecraft.nbt.NbtOps;
@@ -19,11 +18,9 @@ import net.createtraincontrol.train.TrainTraction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -48,7 +45,7 @@ public class TrainInstrumentsGameTests {
     }
 
     private static Block motor() {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor"));
+        return RailBlocks.MOTOR.get();
     }
 
     private static TrainBatteryStorage mount(GameTestHelper h, TrainTractionGameTests.Rig rig, double charge) {
@@ -66,7 +63,7 @@ public class TrainInstrumentsGameTests {
     @GameTest(template = "test_empty")
     public static void batteryImportsOnceAndSurvivesMountedCodec(GameTestHelper h) {
         var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor().defaultBlockState());
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+        var data = TrainElectric.get(rig.train());
         data.accumulators = 1;
         var mounted = mount(h, rig, .625);
         h.assertTrue(mounted != null && mounted.getSlots() == 0, "The public Create storage hook mounts battery data without exposing an item menu");
@@ -82,7 +79,7 @@ public class TrainInstrumentsGameTests {
     @GameTest(template = "test_empty")
     public static void storedPowerCapsSicAndStopsWhenExhausted(GameTestHelper h) {
         var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_SIC.get().defaultBlockState(), motor().defaultBlockState(), motor().defaultBlockState());
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+        var data = TrainElectric.get(rig.train());
         data.accumulators = 1;
         TrainTractionGameTests.body(rig, 0, Blocks.IRON_BLOCK.defaultBlockState(), 2000);
         mount(h, rig, .8);
@@ -99,7 +96,7 @@ public class TrainInstrumentsGameTests {
         h.assertTrue(Math.abs(state.mechanicalWatts - 1000000) < 1, "Two cells supply the requested SiC work without exceeding the installed rating");
         double before = data.accumulatorCharge;
         TrainTraction.accountBattery(rig.train());
-        h.assertTrue(data.accumulatorCharge < before, "Battery traction consumes real CEE timed charge even without a circuit solver callback");
+        h.assertTrue(data.accumulatorCharge < before, "Battery traction consumes a timed charge off the wire");
         data.accumulatorCharge = 0;
         TrainTraction.update(h.getLevel(), rig.train());
         h.assertTrue(state.mechanicalWatts == 0 && rig.train().maxSpeed() == 0, "An exhausted battery cannot accelerate or provide a positive available speed");
@@ -109,18 +106,19 @@ public class TrainInstrumentsGameTests {
     @GameTest(template = "test_empty")
     public static void batteryUnmountUsesTheLiveSharedFraction(GameTestHelper h) {
         var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor().defaultBlockState());
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
-        data.accumulators = 2;
+        var data = TrainElectric.get(rig.train());
         var mounted = mount(h, rig, 0);
         TrainTraction.invalidate(rig.train());
         TrainTraction.update(h.getLevel(), rig.train());
+        // Simulate another battery connected to the train bus.
+        data.accumulators = 2;
         data.accumulatorCharge = .5;
         com.simibubi.create.Create.RAILWAYS.trains.put(rig.train().id, rig.train());
         try {
             var pos = new BlockPos(7, 2, 7);
             var battery = (UnderfloorBlockEntity)h.getBlockEntity(pos);
             mounted.unmount(h.getLevel(), battery.getBlockState(), h.absolutePos(pos), battery);
-            h.assertTrue(battery.batteryCharge() == .25, "Unmount takes the current CEE share, not a stale previous tick or the whole train pool");
+            h.assertTrue(battery.batteryCharge() == .25, "Unmount takes the current charge fraction, not a stale previous tick or the whole train pool");
             TrainBatteryStorage.sync(rig.train());
             h.assertTrue(mounted.charge() == .25, "The mounted codec snapshot receives the same normalized share");
         } finally {
@@ -164,18 +162,16 @@ public class TrainInstrumentsGameTests {
         try {
             var contraption = new CarriageContraption(Direction.EAST);
             h.assertTrue(contraption.assemble(h.getLevel(), h.absolutePos(anchor)), "The real glued Copycat battery assembles with native Create");
-            h.assertTrue(((IPantographList)contraption).electroEnergetics$getAccumulators() == 1, "CEE's own capture hook recognizes the new battery tag");
             var captured = contraption.getBlocks().get(new BlockPos(1, 0, 0));
             h.assertTrue(captured.nbt() != null && captured.nbt().getCompound("Material").getString("Name").equals("minecraft:glass"),
                 "Copycat floor material is captured with the battery enclosure");
             var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState());
             contraption.removeBlocksFromWorld(h.getLevel(), BlockPos.ZERO);
             rig.train().carriages.getFirst().setContraption(h.getLevel(), contraption);
-            h.assertTrue(((ICEETrainExtension)rig.train()).getElectricTrainData().accumulators == 1, "Native carriage installation adds exactly one accumulator to the train");
             TrainTraction.invalidate(rig.train());
             TrainTraction.update(h.getLevel(), rig.train());
-            h.assertTrue(TrainTraction.state(rig.train()).batteries.size() == 1
-                && ((ICEETrainExtension)rig.train()).getElectricTrainData().accumulatorCharge == .75,
+            h.assertTrue(TrainTraction.state(rig.train()).batteries.size() == 1 && TrainElectric.get(rig.train()).accumulators == 1
+                && TrainElectric.get(rig.train()).accumulatorCharge == .75,
                 "Native mounted storage lifecycle imports the saved charge, without counting the battery as a motor");
         } finally {
             glue.discard();
@@ -204,7 +200,7 @@ public class TrainInstrumentsGameTests {
             && monitor.read("train_max_speed").value() == 120, "Station metrics convert ticks to km/h and W to kW exactly once");
         var off = example(false, 0, 0, false);
         h.assertTrue(!off.powered() && example(false, .5, 0, false).powered(),
-            "The monitor needs actual CEE supply or charge, including while parked");
+            "The monitor needs actual line supply or charge, including while parked");
         h.succeed();
     }
     @GameTest(template = "test_empty", timeoutTicks = 100)
@@ -229,7 +225,7 @@ public class TrainInstrumentsGameTests {
             rig.train().graph = station.edgePoint.determineGraphLocation().graph;
             rig.train().setCurrentStation(point);
             point.reserveFor(rig.train());
-            ((ICEETrainExtension)rig.train()).getElectricTrainData().hasCreativeSource = true;
+            TrainElectric.get(rig.train()).hasCreativeSource = true;
             rig.train().speed = 0;
             TrainTraction.update(h.getLevel(), rig.train());
             var monitor = (TrainMonitorBlockEntity)h.getBlockEntity(monitorPos);

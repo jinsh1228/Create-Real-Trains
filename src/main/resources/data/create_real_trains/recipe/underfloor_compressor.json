@@ -17,7 +17,7 @@
       "item": "create:fluid_pipe"
     },
     "M": {
-      "item": "electroenergetics:red_electric_motor"
+      "item": "create_real_trains:traction_motor"
     },
     "P": {
       "item": "create:mechanical_pump"

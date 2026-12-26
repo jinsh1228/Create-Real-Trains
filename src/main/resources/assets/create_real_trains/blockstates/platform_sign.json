@@ -1,0 +1,100 @@
+{
+  "variants": {
+    "design=classic,facing=north": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 0
+    },
+    "design=classic,facing=east": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 90
+    },
+    "design=classic,facing=south": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 180
+    },
+    "design=classic,facing=west": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 270
+    },
+    "design=nippori,facing=north": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 0
+    },
+    "design=nippori,facing=east": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 90
+    },
+    "design=nippori,facing=south": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 180
+    },
+    "design=nippori,facing=west": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 270
+    },
+    "design=tokyo,facing=north": {
+      "model": "create_real_trains:block/platform_sign_slim",
+      "y": 0
+    },
+    "design=tokyo,facing=east": {
+      "model": "create_real_trains:block/platform_sign_slim",
+      "y": 90
+    },
+    "design=tokyo,facing=south": {
+      "model": "create_real_trains:block/platform_sign_slim",
+      "y": 180
+    },
+    "design=tokyo,facing=west": {
+      "model": "create_real_trains:block/platform_sign_slim",
+      "y": 270
+    },
+    "design=tokai,facing=north": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 0
+    },
+    "design=tokai,facing=east": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 90
+    },
+    "design=tokai,facing=south": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 180
+    },
+    "design=tokai,facing=west": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 270
+    },
+    "design=okayama,facing=north": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 0
+    },
+    "design=okayama,facing=east": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 90
+    },
+    "design=okayama,facing=south": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 180
+    },
+    "design=okayama,facing=west": {
+      "model": "create_real_trains:block/platform_sign_silver",
+      "y": 270
+    },
+    "design=haruda,facing=north": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 0
+    },
+    "design=haruda,facing=east": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 90
+    },
+    "design=haruda,facing=south": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 180
+    },
+    "design=haruda,facing=west": {
+      "model": "create_real_trains:block/platform_sign",
+      "y": 270
+    }
+  }
+}

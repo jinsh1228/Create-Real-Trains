@@ -3,7 +3,7 @@ package net.createtraincontrol.train;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import com.george_vi.electroenergetics.CEETags;
+import net.createtraincontrol.power.RailBlocks;
 import com.simibubi.create.content.decoration.copycat.CopycatBlockEntity;
 import com.simibubi.create.content.trains.bogey.AbstractBogeyBlock;
 import net.createtraincontrol.block.UnderfloorBlock;
@@ -82,11 +82,8 @@ public final class TrainMass {
         if (state.getBlock() instanceof AbstractBogeyBlock<?>) {
             return BOGEY_KG;
         }
-        if (state.is(CEETags.TRAIN_ELECTRIC_MOTOR)) {
+        if (state.is(RailBlocks.MOTOR.get())) {
             return UnderfloorKind.MOTOR.kilograms;
-        }
-        if (state.is(CEETags.TRAIN_ACCUMULATOR)) {
-            return UnderfloorKind.BATTERY.kilograms;
         }
         if (BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("createdieselgenerators:diesel_engine")) {
             return UnderfloorKind.DIESEL.kilograms;

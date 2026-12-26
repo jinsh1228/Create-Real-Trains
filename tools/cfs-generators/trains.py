@@ -41,19 +41,15 @@ def generate():
     steel = f'{g.PLANT}:stainless_steel_sheet'
     g.shaped('underfloor_diesel_engine', ['SSS', 'MEM', 'SCS'], {'S': steel, 'M': 'create:precision_mechanism',
              'E': 'createdieselgenerators:diesel_engine', 'C': 'create:copper_sheet'})
-    g.shaped('underfloor_motor', [' S ', 'SMS', ' S '], {'S': steel, 'M': 'electroenergetics:red_electric_motor'})
+    g.shaped('underfloor_motor', [' S ', 'SMS', ' S '], {'S': steel, 'M': g.MOD + ':traction_motor'})
     underfloor_fuel_tank(g)
-    g.write_json(g.DATA / 'electroenergetics/tags/block/train_electric_motor.json',
-                 {'replace': False, 'values': [f'{g.MOD}:underfloor_gto_vvvf', f'{g.MOD}:underfloor_igbt_vvvf', f'{g.MOD}:underfloor_sic_vvvf', f'{g.MOD}:underfloor_motor']})
     underfloor_scene(g)
     g.facing_state('train_monitor')
     g.write_json(g.ASSETS / 'models/item/train_monitor.json', {'parent': g.MOD + ':block/train_monitor'})
     g.shaped('underfloor_accumulator', ['SSS', 'CAC', 'CBC'], {'S': steel, 'C': 'create:copper_sheet',
-             'A': 'electroenergetics:accumulator', 'B': g.MOD + ':electronic_control_board'})
+             'A': 'create:electron_tube', 'B': g.MOD + ':electronic_control_board'})
     g.shaped('train_monitor', ['SGS', 'EBE', 'SPS'], {'S': steel, 'G': g.MOD + ':lcd_module',
              'E': g.MOD + ':electronic_control_board', 'B': g.MOD + ':basic_ic', 'P': 'create:precision_mechanism'})
-    g.write_json(g.DATA / 'electroenergetics/tags/block/train_accumulator.json',
-                 {'replace': False, 'values': [g.MOD + ':underfloor_accumulator']})
     g.write_json(g.DATA / g.MOD / 'loot_table/blocks/underfloor_accumulator.json', {
         'type': 'minecraft:block', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item',
         'name': g.MOD + ':underfloor_accumulator', 'functions': [{'function': 'minecraft:copy_custom_data',
@@ -127,7 +123,7 @@ def underfloor_scene(g):
         item = g.compound([g.named(8, 'id', g.text('minecraft:oak_planks')), g.named(3, 'count', g.integer(1))])
         nbt = g.compound([g.named(8, 'id', g.text(f'{g.MOD}:underfloor_equipment')), g.named(10, 'Material', material), g.named(10, 'Item', item)])
         s.block(x, 1, 3, f'{g.MOD}:{name}', nbt=nbt)
-    s.block(5, 1, 5, 'electroenergetics:red_electric_motor')
+    s.block(5, 1, 5, g.MOD + ':traction_motor')
     s.block(7, 1, 5, f'{g.MOD}:underfloor_motor', nbt=nbt)
     s.save(g.ASSETS / 'ponder/underfloor_traction.nbt')
 
@@ -310,46 +306,34 @@ def sound_profiles(g):
                                    'approximated by synchronous sine-triangle PWM. Speed conversion and resonances are game calibration.')))
 
 
+def substation_cells(g, scene, x, y, z):
+    """The main transformer, including its upper model and both shaft gaps."""
+    scene.block(x, y, z, g.MOD + ':railway_substation')
+    for i in range(36):
+        if i not in (3, 4, 5):
+            scene.block(x + i % 3 - 1, y + i // 9, z + i // 3 % 3 - 1,
+                        g.MOD + ':railway_substation_part', part=str(i))
+
+
 def substation(g):
-    """A passive, wired CEE transformer station; no source or artificial voltage boost."""
-    import struct
-    s = g.Structure(9, 5)
-    for x in range(9):
-        for z in range(9):
-            s.block(x, 0, z, 'minecraft:dirt' if (x, z) == (7, 6) else 'minecraft:smooth_stone')
-    for z, facing, turns in ((4, 'south', 40), (5, 'north', 10)):
-        nbt = g.compound([g.named(8, 'id', g.text('electroenergetics:transformer_core')),
-                          g.named(3, 'ScrollValue', g.integer(turns))])
-        s.block(4, 1, z, 'electroenergetics:transformer_core', nbt=nbt, facing=facing, logged_state='oillogged')
-    for x in (2, 3, 5, 6):
-        for z in range(3, 7):
-            for y in (1, 2):
-                s.block(x, y, z, 'electroenergetics:radiator_panel', facing='west' if x < 4 else 'east',
-                        roll='false', logged_state='dry')
-    for z in (3, 6):
-        s.block(4, 1, z, 'electroenergetics:radiator_panel', facing='north' if z == 3 else 'south',
-                roll='false', logged_state='dry')
-    s.block(7, 1, 6, 'electroenergetics:ground_rod')
-    s.block(7, 2, 2, 'electroenergetics:catenary_holder', style='standard', waterlogged='false')
-    wires = []
-    for source, target in (((0, 4, 1, 5), (0, 7, 2, 2)), ((1, 4, 1, 5), (0, 7, 1, 6))):
-        # InWorldNode.CODEC is [terminal, x, y, z], encoded as an NBT int array.
-        def node(name, values):
-            return g.named(11, name, g.integer(4) + b''.join(g.integer(v) for v in values))
-        length = sum((a - b) ** 2 for a, b in zip(source[1:], target[1:])) ** .5 + 1
-        wires.append(g.compound([node('Node1', source), node('Node2', target),
-            g.named(8, 'WireType', g.text('electroenergetics:iron_bus')), g.named(6, 'Length', struct.pack('>d', length)),
-            g.named(5, 'Temperature', struct.pack('>f', 0)), g.compounds('Attachments', [])]))
-    extra = [g.named(10, 'electroenergetics_data', g.compound([g.compounds('Connections', wires)]))]
-    s.save(g.ASSETS / 'ponder/traction_substation.nbt', extra)
-    s.save(g.DATA / g.MOD / 'structure/traction_substation.nbt', extra)
-    s.save(g.ROOT / 'docs/schematics/traction_substation.nbt', extra)
+    """A hand crank feeds the parent substation through an X-axis shaft."""
+    s = g.Structure(9, 5, 'minecraft:smooth_stone')
+    substation_cells(g, s, 4, 1, 4)
+    s.block(3, 1, 4, 'create:shaft', axis='x', waterlogged='false')
+    s.block(2, 1, 4, 'create:hand_crank', facing='west', waterlogged='false')
+    s.block(7, 1, 6, g.MOD + ':relay_substation')
+    for y in (1, 2):
+        s.block(7, y, 2, g.MOD + ':catenary_mast')
+    for z in range(2, 7):
+        s.block(6, 1, z, 'create:track', shape='zo', waterlogged='false', has_be='false')
+    s.save(g.ASSETS / 'ponder/traction_substation.nbt')
+    s.save(g.DATA / g.MOD / 'structure/traction_substation.nbt')
+    s.save(g.ROOT / 'docs/schematics/traction_substation.nbt')
     g.Structure(25, 9).save(g.DATA / g.MOD / 'structure/test_substations.nbt')
 
 
 def railway_power(g):
-    """CEE schematic metadata carries actual feed wiring and two catenary spans."""
-    import struct
+    """The scene overlay draws the contact wire between the two masts."""
     s = g.Structure(15, 9)
     for x in range(15):
         for z in range(15):
@@ -368,10 +352,10 @@ def railway_power(g):
                         nbt = g.compound([g.named(8, 'id', g.text(g.MOD + ':underfloor_equipment')), g.named(10, 'Material', material), g.named(10, 'Item', item)])
                         s.block(x, 2, depth, g.MOD + ':underfloor_gto_vvvf', nbt=nbt)
                     else:
-                        s.block(x, 2, depth, 'electroenergetics:red_electric_motor', facing='east', logged_state='dry', roll='false')
+                        s.block(x, 2, depth, g.MOD + ':traction_motor')
                 else:
                     s.block(x, 2, depth, 'minecraft:oak_slab', type='top', waterlogged='false')
-        s.block(7, 3, z, 'electroenergetics:pantograph', facing='east', double='false')
+        s.block(7, 3, z, g.MOD + ':pantograph')
         for x in (4, 12):
             back = 5 if z == 7 else 13
             for y in range(1, 6):
@@ -380,25 +364,11 @@ def railway_power(g):
                 if depth != z:
                     s.block(x, 6, depth, 'create:metal_girder', axis='z', waterlogged='false')
             s.block(x, 6, back, 'create:metal_girder', axis='z', waterlogged='false')
-            s.block(x, 6, z, 'electroenergetics:catenary_holder', style='standard', waterlogged='false')
-    s.block(1, 1, 4, 'electroenergetics:creative_battery', facing='up', ac='false')
-    s.block(1, 1, 6, 'electroenergetics:ground_rod')
-    s.block(13, 1, 13, 'electroenergetics:creative_battery', facing='up', ac='false')
-    s.block(14, 1, 13, 'electroenergetics:ground_rod')
-    def array(name, values):
-        return g.named(11, name, g.integer(len(values)) + b''.join(g.integer(v) for v in values))
-    connections = []
-    for a, b in (((1, 1, 1, 4), (0, 4, 6, 7)), ((0, 1, 1, 4), (0, 1, 1, 6)),
-                 ((0, 4, 6, 7), (0, 4, 6, 11)), ((1, 13, 1, 13), (0, 12, 6, 11)),
-                 ((0, 13, 1, 13), (0, 14, 1, 13))):
-        length = sum((a[i] - b[i]) ** 2 for i in range(1, 4)) ** .5 + 1
-        connections.append(g.compound([array('Node1', a), array('Node2', b),
-            g.named(8, 'WireType', g.text('electroenergetics:iron_bus')),
-            g.named(6, 'Length', struct.pack('>d', length)), g.named(5, 'Temperature', struct.pack('>f', 0)), g.compounds('Attachments', [])]))
-    catenary = [g.compound([array('Pos1', (4, 6, z)), array('Pos2', (12, 6, z))]) for z in (7, 11)]
-    extra = [g.named(10, 'electroenergetics_data', g.compound([g.compounds('Connections', connections), g.compounds('Catenary', catenary)]))]
+            s.block(x, 6, z, g.MOD + ':catenary_mast')
+    substation_cells(g, s, 1, 1, 4)
+    s.block(13, 1, 13, g.MOD + ':relay_substation')
     for scene in ('train_power_flow', 'train_power_budget', 'train_grid_sag', 'train_dynamics', 'train_high_capacity'):
-        s.save(g.ASSETS / 'ponder' / (scene + '.nbt'), extra)
+        s.save(g.ASSETS / 'ponder' / (scene + '.nbt'))
 
 
 def instruments(g):
@@ -412,8 +382,8 @@ def instruments(g):
         item = g.compound([g.named(8, 'id', g.text('minecraft:oak_planks')), g.named(3, 'count', g.integer(1))])
         nbt = g.compound([g.named(8, 'id', g.text(g.MOD + ':underfloor_equipment')), g.named(10, 'Material', material), g.named(10, 'Item', item)])
         s.block(x, 2, 4, g.MOD + ':' + name, nbt=nbt)
-    s.block(5, 2, 4, 'electroenergetics:red_electric_motor', facing='east', roll='false', logged_state='dry')
-    s.block(4, 3, 4, 'electroenergetics:pantograph', facing='east', double='false')
+    s.block(5, 2, 4, g.MOD + ':traction_motor')
+    s.block(4, 3, 4, g.MOD + ':pantograph')
     s.block(5, 2, 3, 'minecraft:oak_planks')
     s.block(5, 3, 3, g.MOD + ':train_monitor', facing='north')
     s.block(3, 3, 4, 'create:controls', facing='west')
@@ -423,15 +393,14 @@ def instruments(g):
             s.block(x, y, 2, 'create:metal_girder', x='false', z='false', waterlogged='false')
         for z in (2, 3):
             s.block(x, 6, z, 'create:metal_girder', x='false', z='true', waterlogged='false')
-        s.block(x, 6, 4, 'electroenergetics:catenary_holder', style='standard', waterlogged='false')
+        s.block(x, 6, 4, g.MOD + ':catenary_mast')
     for name in ('train_accumulator', 'train_monitor'):
         s.save(g.ASSETS / 'ponder' / (name + '.nbt'))
 
 
 def high_capacity_wires(g):
-    g.shaped('high_capacity_wire', ['CCC', 'CSC', 'CCC'], {'C': 'electroenergetics:copper_wire',
-             'S': g.PLANT + ':stainless_steel_sheet'}, 4)
+    g.shaped('high_capacity_wire', ['CCC', 'CSC', 'CCC'], {'C': 'create:copper_sheet',
+             'S': 'create:iron_sheet'}, 4)
     g.shaped('high_capacity_wire_spool', [' W ', 'WSW', ' W '], {'W': g.MOD + ':high_capacity_wire',
-             'S': 'electroenergetics:empty_spool'})
-    g.write_json(g.ASSETS / 'models/item/high_capacity_wire.json', {'parent': 'electroenergetics:item/copper_wire'})
-    g.write_json(g.ASSETS / 'models/item/high_capacity_wire_spool.json', {'parent': 'electroenergetics:item/copper_wire_spool'})
+             'S': 'create:shaft'})
+    # The installation kit and conductor use the authored item models in src/main/resources.

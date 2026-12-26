@@ -1,12 +1,6 @@
 package net.createtraincontrol.displayboard.client;
 
 import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -17,13 +11,11 @@ import javax.imageio.ImageIO;
 import com.mojang.blaze3d.platform.NativeImage;
 
 import net.createtraincontrol.CreateTrainControl;
-import net.createtraincontrol.displayboard.BoardMedia;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 
-/** Images are client-only, bounded and never fetched or decoded from a render/server tick. CMS exposes no image API. */
+/** Images are client-only, bounded and never fetched or decoded from a render/server tick. */
 public final class BoardImages {
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private static final ThreadPoolExecutor WORKERS = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8), task -> {
         Thread thread = new Thread(task, "CRT board image");
         thread.setDaemon(true);
@@ -40,6 +32,11 @@ public final class BoardImages {
     }
 
     private BoardImages() { }
+
+    static boolean failed(String url) {
+        Entry entry = CACHE.get(url);
+        return entry != null && !entry.error.isEmpty();
+    }
 
     public static BoardPicture get(String url) {
         Entry entry = CACHE.get(url);
@@ -90,28 +87,7 @@ public final class BoardImages {
     }
 
     private static NativeImage read(String url) throws Exception {
-        URI uri = URI.create(url);
-        byte[] bytes = null;
-        for (int redirects = 0; redirects <= 5; redirects++) {
-            if (!BoardMedia.allowed(uri.toString())) {
-                throw new IllegalArgumentException("Host is not allowed by CMS");
-            }
-            var response = HTTP.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(20)).build(), HttpResponse.BodyHandlers.ofInputStream());
-            try (InputStream body = response.body()) {
-                if (response.statusCode() >= 300 && response.statusCode() < 400) {
-                    uri = uri.resolve(response.headers().firstValue("location").orElseThrow());
-                    continue;
-                }
-                if (response.statusCode() != 200) {
-                    throw new IllegalArgumentException("HTTP " + response.statusCode());
-                }
-                bytes = body.readNBytes((8 << 20) + 1);
-                break;
-            }
-        }
-        if (bytes == null || bytes.length > 8 << 20) {
-            throw new IllegalArgumentException("Image exceeds the byte limit");
-        }
+        byte[] bytes = MediaFiles.read(url, 8 << 20);
         try (var stream = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(stream);
             if (!readers.hasNext()) {

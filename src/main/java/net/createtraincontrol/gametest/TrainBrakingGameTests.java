@@ -1,5 +1,7 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
@@ -7,8 +9,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.UUID;
-import com.george_vi.electroenergetics.config.CEEConfigs;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import net.createtraincontrol.train.TrainBraking;
 import net.createtraincontrol.train.TrainMonitorData;
 import net.createtraincontrol.train.TrainTraction;
@@ -16,11 +16,9 @@ import net.createtraincontrol.train.sound.DriveSoundState;
 import net.createtraincontrol.train.sound.TrainSoundPacket;
 import net.createtraincontrol.train.sound.VvvfProfile;
 import net.createtraincontrol.train.sound.VvvfSynth;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -29,9 +27,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class TrainBrakingGameTests {
     private static TrainTractionGameTests.Rig rig(GameTestHelper h, Block controller) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor"));
+        var motor = RailBlocks.MOTOR.get();
         var rig = TrainTractionGameTests.rig(h, 1, controller.defaultBlockState(), motor.defaultBlockState(), motor.defaultBlockState());
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+        var data = TrainElectric.get(rig.train());
         data.accumulators = 2;
         data.accumulatorCharge = 1;
         TrainTraction.update(h.getLevel(), rig.train());
@@ -42,19 +40,19 @@ public class TrainBrakingGameTests {
     public static void nativeControlledBrakingRecoversWithoutChangingTheBrakeForce(GameTestHelper h) {
         var rig = rig(h, CTBlocks.UNDERFLOOR_IGBT.get());
         var train = rig.train();
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
+        var data = TrainElectric.get(train);
         var state = TrainTraction.state(train);
         train.speed = .75;
         train.targetSpeed = 0;
         double expected = train.speed - train.acceleration();
         double before = train.speed;
         state.brakes.beforeNative(train);
-        data.accumulatorCharge -= 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorOnTrain.get();
+        data.accumulatorCharge -= 1d / TrainElectric.DISCHARGE_TICKS;
         state.brakes.afterNative(train);
         train.approachTargetSpeed(1);
         h.assertTrue(Math.abs(train.speed - expected) < 1e-8, "The composed native braking call retains Create's deceleration exactly");
         state.brakes.settle(train, state);
-        h.assertTrue(data.accumulatorCharge > 1 && data.accumulatorCharge <= 2, "Measured CEE driving debit is corrected and real braking increases SOC");
+        h.assertTrue(data.accumulatorCharge > 1 && data.accumulatorCharge <= 2, "Measured driving debit is corrected and real braking increases SOC");
         double loss = .5 * state.assembly.performance().kilograms() * 400 * (before * before - train.speed * train.speed);
         h.assertTrue(state.brakes.recoveredWatts() > 0 && state.brakes.recoveredWatts() / 20 <= loss * state.efficiency + 1e-7,
             "Recovered work cannot exceed lost kinetic energy after inverter efficiency");
@@ -77,7 +75,7 @@ public class TrainBrakingGameTests {
         state.brakes.settle(reverse.train(), state);
         h.assertTrue(state.brakes.recoveredWatts() > 0 && reverse.train().speed < 0, "Counter-braking in reverse recovers before reaching zero");
         var coast = rig(h, CTBlocks.UNDERFLOOR_GTO.get());
-        var data = ((ICEETrainExtension)coast.train()).getElectricTrainData();
+        var data = TrainElectric.get(coast.train());
         coast.train().speed = .7;
         coast.train().speed = 0;
         var coastState = TrainTraction.state(coast.train());
@@ -97,7 +95,7 @@ public class TrainBrakingGameTests {
     public static void fullAndAbsentBatteriesKeepBrakingSoundAndMechanicalBrakes(GameTestHelper h) {
         for (boolean full : new boolean[] {true, false}) {
             var rig = rig(h, CTBlocks.UNDERFLOOR_SIC.get());
-            var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+            var data = TrainElectric.get(rig.train());
             data.accumulatorCharge = full ? 2 : 0;
             data.accumulators = full ? 2 : 0;
             var state = TrainTraction.state(rig.train());
@@ -124,12 +122,12 @@ public class TrainBrakingGameTests {
             state.brakes.settle(rig.train(), state);
             h.assertTrue(state.brakes.recoveredWatts() <= state.ratedElectric * state.efficiency + 1e-7,
                 "Even an abrupt controlled stop is bounded by installed electric rating and efficiency");
-            var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
-            h.assertTrue(data.accumulatorCharge - 1 <= 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorChargeOnTrain.get() + 1e-8,
-                "Regeneration respects CEE's configured timed charge rate");
+            var data = TrainElectric.get(rig.train());
+            h.assertTrue(data.accumulatorCharge - 1 <= 1d / TrainElectric.CHARGE_TICKS + 1e-8,
+                "Regeneration respects the timed charge rate");
         }
         var empty = rig(h, CTBlocks.UNDERFLOOR_IGBT.get());
-        var emptyData = ((ICEETrainExtension)empty.train()).getElectricTrainData();
+        var emptyData = TrainElectric.get(empty.train());
         emptyData.accumulatorCharge = 0;
         empty.train().speed = .7;
         empty.train().targetSpeed = 0;
@@ -146,7 +144,7 @@ public class TrainBrakingGameTests {
     public static void derailedStalledCreativeAndDieselDoNotGenerateBatteryCharge(GameTestHelper h) {
         for (int mode = 0; mode < 4; mode++) {
             var rig = rig(h, mode == 3 ? CTBlocks.UNDERFLOOR_DIESEL.get() : CTBlocks.UNDERFLOOR_IGBT.get());
-            var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+            var data = TrainElectric.get(rig.train());
             rig.train().derailed = mode == 0;
             rig.train().carriages.getFirst().stalled = mode == 1;
             data.hasCreativeSource = mode == 2;
@@ -164,10 +162,10 @@ public class TrainBrakingGameTests {
     @GameTest(template = "test_empty")
     public static void nativeGridChargeAndRegenerationShareTheChargeRateBudget(GameTestHelper h) {
         var rig = rig(h, CTBlocks.UNDERFLOOR_IGBT.get());
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+        var data = TrainElectric.get(rig.train());
         var state = TrainTraction.state(rig.train());
         state.voltage = 3000;
-        double credit = 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorChargeOnTrain.get();
+        double credit = 1d / TrainElectric.CHARGE_TICKS;
         state.brakes.beforeNative(rig.train());
         data.accumulatorCharge += credit;
         state.brakes.afterNative(rig.train());
@@ -176,9 +174,9 @@ public class TrainBrakingGameTests {
         rig.train().approachTargetSpeed(1);
         state.brakes.settle(rig.train(), state);
         h.assertTrue(Math.abs(data.accumulatorCharge - 1 - credit) < 1e-10 && state.brakes.recoveredWatts() == 0,
-            "Native CEE charging cannot be duplicated by a second full-speed regeneration path");
+            "Line charging cannot be duplicated by a second full-speed regeneration path");
         var late = rig(h, CTBlocks.UNDERFLOOR_IGBT.get());
-        var lateData = ((ICEETrainExtension)late.train()).getElectricTrainData();
+        var lateData = TrainElectric.get(late.train());
         var lateState = TrainTraction.state(late.train());
         lateState.voltage = 3000;
         late.train().speed = .7;
@@ -195,65 +193,53 @@ public class TrainBrakingGameTests {
     }
 
     @GameTest(template = "test_empty", batch = "regeneration_dispatch")
-    public static void actualCeeCompletionEventAccountsAllNativeBatteryDebits(GameTestHelper h) {
-        var rig = rig(h, CTBlocks.UNDERFLOOR_IGBT.get());
-        var train = rig.train();
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
-        var state = TrainTraction.state(train);
-        var sd = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(h.getLevel());
-        var builder = new com.george_vi.electroenergetics.simulation.CircuitBuilder(java.util.Set.of());
-        var results = new com.george_vi.electroenergetics.simulation.SimulationResults(new double[0], 1,
-            new it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap<>(), builder, sd);
-        train.speed = .75;
-        train.targetSpeed = 0;
-        com.simibubi.create.Create.RAILWAYS.trains.put(train.id, train);
-        try {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                new com.george_vi.electroenergetics.events.FinishElectricSimulationEvent(results, h.getLevel(), sd));
-            h.assertTrue(data.accumulatorCharge < 1, "The real CEE event dispatcher performs its timed driving debit");
+    public static void lineReceivesOnlyBrakingEnergyThatDoesNotFitInStorage(GameTestHelper h) {
+        for (boolean full : new boolean[] {false, true}) {
+            var train = rig(h, CTBlocks.UNDERFLOOR_IGBT.get()).train();
+            var bus = TrainElectric.get(train);
+            bus.nominalOverride = bus.voltageOverride = 1500;
+            bus.accumulatorCharge = full ? 2 : 1;
+            TrainTraction.update(h.getLevel(), train);
+            var state = TrainTraction.state(train);
+            train.speed = .75;
+            train.targetSpeed = 0;
             train.approachTargetSpeed(1);
+            TrainTraction.accountBattery(train);
             state.brakes.settle(train, state);
-            h.assertTrue(data.accumulatorCharge > 1, "Public-event settlement restores actual CEE debit and recovers charge without relying on a mocked event order");
-        } finally {
-            com.simibubi.create.Create.RAILWAYS.trains.remove(train.id);
+            double stored = state.brakes.recoveredWatts();
+            double returned = state.brakes.lineReturnWatts();
+            h.assertTrue(stored + returned > 0 && stored + returned <= state.ratedElectric,
+                "The two destinations share the same finite braking power");
+            if (full) {
+                h.assertTrue(stored == 0 && returned > 0 && bus.accumulatorCharge == 2,
+                    "Full storage leaves braking energy available for other trains");
+            } else {
+                h.assertTrue(stored > 0 && Math.abs(stored - (bus.accumulatorCharge - 1) * 20 * TrainBraking.joulesPerCharge(state)) < .01,
+                    "Only the energy accepted by the cells is credited");
+            }
         }
         h.succeed();
     }
 
     @GameTest(template = "test_empty", batch = "regeneration_dispatch")
-    public static void asynchronousCeeCompletionDoesNotDoubleBillOrOvercharge(GameTestHelper h) {
+    public static void repeatedSettlementDoesNotDoubleBillOrOvercharge(GameTestHelper h) {
         for (boolean braking : new boolean[] {false, true}) {
-            var rig = rig(h, CTBlocks.UNDERFLOOR_IGBT.get());
-            var train = rig.train();
-            var data = ((ICEETrainExtension)train).getElectricTrainData();
+            var train = rig(h, CTBlocks.UNDERFLOOR_IGBT.get()).train();
+            var data = TrainElectric.get(train);
             var state = TrainTraction.state(train);
-            var sd = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(h.getLevel());
-            var builder = new com.george_vi.electroenergetics.simulation.CircuitBuilder(java.util.Set.of());
-            var results = new com.george_vi.electroenergetics.simulation.SimulationResults(new double[0], 1,
-                new it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap<>(), builder, sd);
             train.speed = .75;
             train.targetSpeed = braking ? 0 : .75;
-            if (braking) {
-                train.approachTargetSpeed(1);
-            } else {
-                state.usingBattery = true;
-            }
+            if (braking) train.approachTargetSpeed(1);
+            else state.usingBattery = true;
             TrainTraction.accountBattery(train);
             state.brakes.settle(train, state);
-            com.simibubi.create.Create.RAILWAYS.trains.put(train.id, train);
-            try {
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                    new com.george_vi.electroenergetics.events.FinishElectricSimulationEvent(results, h.getLevel(), sd));
-                double expected = 1 - 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorOnTrain.get();
-                h.assertTrue(braking ? data.accumulatorCharge > 1 : Math.abs(data.accumulatorCharge - expected) < 1e-10,
-                    "A real CEE callback after Post refunds only duplicate drive debit, including a brake already settled this tick");
-                double once = data.accumulatorCharge;
-                state.brakes.settle(train, state);
-                TrainTraction.accountBattery(train);
-                h.assertTrue(data.accumulatorCharge == once, "Late completion cannot replay work or timed consumption");
-            } finally {
-                com.simibubi.create.Create.RAILWAYS.trains.remove(train.id);
-            }
+            double expected = 1 - 1d / TrainElectric.DISCHARGE_TICKS;
+            h.assertTrue(braking ? data.accumulatorCharge > 1 : Math.abs(data.accumulatorCharge - expected) < 1e-10,
+                "Accounting distinguishes brake recovery from a powered driving tick");
+            double once = data.accumulatorCharge;
+            state.brakes.settle(train, state);
+            TrainTraction.accountBattery(train);
+            h.assertTrue(data.accumulatorCharge == once, "Repeated accounting cannot replay work or timed consumption");
         }
         h.succeed();
     }
@@ -263,7 +249,7 @@ public class TrainBrakingGameTests {
     public static void brakingMeasuredBeforeTheTickCounterMovesIsSettledByTheNextServerTick(GameTestHelper h) {
         var rig = rig(h, CTBlocks.UNDERFLOOR_IGBT.get());
         var train = rig.train();
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
+        var data = TrainElectric.get(train);
         var state = TrainTraction.state(train);
         train.speed = .75;
         train.targetSpeed = 0;

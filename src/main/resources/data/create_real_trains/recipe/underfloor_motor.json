@@ -11,7 +11,7 @@
       "item": "create:iron_sheet"
     },
     "M": {
-      "item": "electroenergetics:red_electric_motor"
+      "item": "create_real_trains:traction_motor"
     }
   },
   "result": {

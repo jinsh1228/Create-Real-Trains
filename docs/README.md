@@ -12,19 +12,23 @@ CRTの設定は、ゲームを起動したまま書き換えて保存すると�
 
 | ファイル | 内容 | 読み込み直したとき |
 | --- | --- | --- |
-| `create_frontier_science-server.toml`（サーバー設定。シングルプレイはワールドの `serverconfig/`） | 牽引・質量・公称電圧など | 走行中の全編成の質量を測り直す。接続中のプレイヤーへも送り直す |
+| `create_real_trains-power.toml`（サーバー設定） | 電化線路の自動架線、柱の間隔、断線 | 既設区間を変更する場合は再敷設 |
+| `create_frontier_science-server.toml`（サーバー設定。シングルプレイはワールドの `serverconfig/`） | 牽引・質量・区間の公称電圧が不明な場合の代替値など | 走行中の全編成の質量を測り直す。接続中のプレイヤーへも送り直す |
 | `config/create_train_controlling_systems-tts.toml` | 放送の音声合成 | 次の合成から新しい設定を使う |
 | `config/create_frontier_science-client.toml`・`-mascon.toml` | 走行音・マスコン・HUD | すぐに反映。走行音の有効・無効の切り替えも含む |
 
 ## 機能別の文書
 
+[サバイバルの全レシピと材料の配置図](survival-recipes.md)
+
 | 知りたいこと | 文書 |
 | --- | --- |
 | 動力の有無による違い、ディーゼル・VVVF・電動機・燃料タンク | [列車の動力](train-traction.md) |
 | シリコン鉱石・半導体・基板・液晶モジュール | [シリコンと電子部品](materials.md) |
-| 加減速・高性能架線・音色の選択 | [列車性能と架線](railway-performance.md) |
+| 加減速・架線・音色の選択 | [列車性能と架線](railway-performance.md) |
 | Sable質量・貼付素材・組立時の性能保存 | [重量と共通給電](train-mass-and-grid.md) |
-| CEE給電・電圧降下・変電所 | [給電ガイド](railway-power-guide.md) |
+| ホーム、信号、灯火 | [番線表示器](platform-sign.md) · [信号機橋と進路表示機](wayside.md) · [Veilによる照り返し](veil.md) |
+| 電化線路、架線の後付け、親・中継変電所 | [電化システム](power.md) · [電圧低下の見分け方](railway-power-guide.md) |
 | 車上電池・回生・モニター | [蓄電池と計器](train-battery-and-monitor.md) |
 | 運転HUD・マスコン・ドア・TASC・ZUIKI | [運転操作](mascon.md) |
 | サーバーラック・マイクロコンピュータ・情報接続ツール・冷却 | [共通制御コンピュータ](control-computer.md) |
@@ -57,5 +61,7 @@ CRTの設定は、ゲームを起動したまま書き換えて保存すると�
 - [鉄道給電容量](research/railway-power-capacity-study.md) · [メーカー別VVVF](train-manufacturer-sound-plan.md)
 
 ## 開発・検証記録
+
+- [山手線11両×6編成の電化移行と描画・サーバー負荷の比較](research/yamanote-native-power.md)
 
 [鉄道・電力](archive/railway.md)。CFS時代の音響・保守の記録は [CFSの音響](https://github.com/Chemi-Create-Team/Create-Frontier-Science/blob/main/docs/archive/audio.md) と [計画・保守](https://github.com/Chemi-Create-Team/Create-Frontier-Science/blob/main/docs/archive/maintenance.md) にあります。

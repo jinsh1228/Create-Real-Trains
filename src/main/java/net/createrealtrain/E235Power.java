@@ -1,47 +1,20 @@
 package net.createrealtrain;
 
-import com.george_vi.electroenergetics.CEERegistries;
-import com.george_vi.electroenergetics.CEEElectricTrainSoundTypes;
-import com.george_vi.electroenergetics.config.CEEConfigs;
-import com.george_vi.electroenergetics.content.railway_electrification.pantograph.PantographType;
-import com.george_vi.electroenergetics.content.railway_electrification.pantograph.TrainPantographEntry;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
-import com.george_vi.electroenergetics.mixin_interfaces.IPantographList;
 import com.simibubi.create.Create;
-import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
-import net.createtraincontrol.registry.CTTrains;
-import net.minecraft.core.BlockPos;
+import net.createtraincontrol.power.RailPower;
+import net.createtraincontrol.train.TrainElectric;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredRegister;
 
-import java.util.ArrayList;
-import java.util.List;
-
+/** Per-car pantographs follow the bogeys even when car numbers change after coupling. */
 public final class E235Power {
-    private static final DeferredRegister<PantographType> TYPES = DeferredRegister.create(CEERegistries.PANTOGRAPH_TYPE.key(), "create_real_trains");
-    // Retain CEE's small contact tolerance. The PS33H probe can move up to a higher contact wire.
-    private static final java.util.function.Supplier<PantographType> COLLECTOR = TYPES.register("ps33h", () -> new PantographType(2.15f,.14f,.07f,.60f));
-    private static final java.util.function.Supplier<PantographType> PT7116 = TYPES.register("pt7116",
-        () -> new PantographType(1.45f,.14f,.07f,.65f));
-    private static final BlockPos COLLECTOR_BASE = new BlockPos(0,4,17);
-    private static final BlockPos SEIBU_BASE = new BlockPos(0,4,1);
+    // Saved formations predating the native overhead line default to the normal raised state.
+    private static final String ISOLATED = "CRTPantographDown";
 
-    private E235Power() {}
-
-    static void register(IEventBus bus) { TYPES.register(bus); }
-
-    public static boolean isPS33(PantographType type) { return type == COLLECTOR.get(); }
-
-    static void setup(CarriageContraption car, boolean motor, int number) {
-        var electrical = (IPantographList)car;
-        electrical.electroEnergetics$setElectricMotor(motor);
-        if (hasCollector(motor,number)) electrical.electroEnergetics$setPantographList(new ArrayList<>(List.of(collector(number))));
-    }
+    private E235Power() { }
 
     private static boolean hasCollector(boolean motor,int number) {
         return motor && (number==0 || Seibu2071.hasPantograph(number));
@@ -76,102 +49,111 @@ public final class E235Power {
 
     private static boolean installed(Train train, int index) {
         var car=train.carriages.get(index);
-        int number=Seibu2071.number(car);
-        return hasCollector(car.leadingBogey().bogeyData.getBoolean("E235MotorCoach"),number)
+        var bogey = car.leadingBogey();
+        if (bogey == null || bogey.bogeyData == null) {
+            return false;
+        }
+        int number = Seibu2071.number(car);
+        return hasCollector(bogey.bogeyData.getBoolean("E235MotorCoach"), number)
             && (number!=0 || carriesPS33(train.carriages.size(),train.carriages.size()-index));
     }
 
-    private static TrainPantographEntry collector(int number) {
-        var base=number==0 ? COLLECTOR_BASE : SEIBU_BASE;
-        return new TrainPantographEntry(base,base.rotate(Rotation.CLOCKWISE_90),number==0 ? COLLECTOR.get() : PT7116.get(),true,true);
-    }
-
-    static void refresh(Train train) {
-        var extension = (ICEETrainExtension)train;
-        var data = extension.getElectricTrainData();
-        E235Variant.stop(train);
-        data.hasCreativeSource = false;
-        data.accumulators = 0;
-        data.accumulatorCharge = 0;
-        var collectors = new ArrayList<TrainPantographEntry>();
-        boolean raised=data.pantographs.isEmpty() || data.pantographs.stream().anyMatch(p -> p.active);
-        for (int i=0;i<train.carriages.size();i++) {
-            var car=train.carriages.get(i);
-            var electrical = (IPantographList)car;
-            var motor = car.leadingBogey().bogeyData.getBoolean("E235MotorCoach");
-            electrical.electroEnergetics$setElectricMotor(motor);
-            int number=Seibu2071.number(car);
-            if (installed(train,i)) {
-                if (electrical.electroEnergetics$getPantographList().isEmpty()) {
-                    var entry=collector(number);
-                    entry.active=raised;
-                    electrical.electroEnergetics$setPantographList(new ArrayList<>(List.of(entry)));
-                }
-                collectors.addAll(electrical.electroEnergetics$getPantographList());
-            } else if (!electrical.electroEnergetics$getPantographList().isEmpty()) {
-                electrical.electroEnergetics$setPantographList(new ArrayList<>());
-            }
-        }
-        data.pantographs = collectors;
-        if (!collectors.isEmpty()) extension.setSoundType(Seibu2071.is(train) ? CEEElectricTrainSoundTypes.DC.get() : CTTrains.SIC_SOUND.get());
-    }
-
-    public static void prepare(Train train) {
-        if (!E235Formation.isStock(train)) return;
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
-        int count=0;
-        for (int i=0;i<train.carriages.size();i++) {
-            boolean collector=installed(train,i);
-            if (collector) count++;
-            var list=((IPantographList)train.carriages.get(i)).electroEnergetics$getPantographList();
-            if (list.isEmpty()==collector) {
-                refresh(train);
-                return;
-            }
-        }
-        if (data.hasCreativeSource || data.accumulators!=(E235Variant.running(train)?1:0) || data.pantographs.size()!=count) refresh(train);
+    /** Indices are in Create carriage order. The physical car numbers count back from the other end. */
+    public static boolean raised(Train train, int index) {
+        return index >= 0 && index < train.carriages.size() && installed(train, index)
+            && !train.carriages.get(index).leadingBogey().bogeyData.getBoolean(ISOLATED);
     }
 
     public static boolean energized(Train train) {
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
-        return !train.derailed && data.trainNode != null && data.lastVoltage > CEEConfigs.server().voltageValues.trainMinVoltage.get()
-            && data.pantographs.stream().anyMatch(p -> p.active && p.pos != null);
+        return !train.derailed && TrainElectric.live(train, RailPower.voltage(train));
+    }
+
+    private static boolean canSwitch(Train train, Player player) {
+        return !train.derailed && !CabProtection.sending(train) && Math.abs(train.speed) <= .001
+            && !player.isSpectator() && (player.isCreative() || player.hasPermissions(2) || player.getUUID().equals(train.owner));
+    }
+
+    static boolean setCar(Train train, Player player, int number, boolean up) {
+        int index = train.carriages.size() - number;
+        if (!canSwitch(train, player) || index < 0 || index >= train.carriages.size() || !installed(train, index)) {
+            return false;
+        }
+        if (set(train, index, up, true)) {
+            Create.RAILWAYS.markTracksDirty();
+        }
+        return true;
+    }
+
+    private static boolean set(Train train, int index, boolean up, boolean sound) {
+        if (!installed(train, index) || raised(train, index) == up) {
+            return false;
+        }
+        var member = train.carriages.get(index);
+        var data = member.leadingBogey().bogeyData;
+        if (up) {
+            data.remove(ISOLATED);
+        } else {
+            data.putBoolean(ISOLATED, true);
+        }
+        if (sound && E235Formation.isE235(train)) {
+            var effect = E235Sounds.clip(up ? "pantograph_up" : "pantograph_down");
+            member.forEachPresentEntity(car -> {
+                var body = car.getContraption();
+                if (body != null) {
+                    var at = car.toGlobalVector(E235Layout.point(body, 0, 6.67, CatenaryContact.HEAD), 1);
+                    car.level().playSound(null, at.x, at.y, at.z, effect, SoundSource.NEUTRAL, .34f, 1);
+                }
+            });
+        }
+        return true;
+    }
+
+    static void lowerAll(Train train) {
+        boolean changed = false;
+        for (int i = 0; i < train.carriages.size(); i++) {
+            changed |= set(train, i, false, false);
+        }
+        if (changed) {
+            Create.RAILWAYS.markTracksDirty();
+        }
     }
 
     static void toggle(Train train, Player player) {
-        if (CabProtection.sending(train)) return;
-        if (Math.abs(train.speed) > .001 || !player.isCreative() && !player.getUUID().equals(train.owner)) return;
-        var data = ((ICEETrainExtension)train).getElectricTrainData();
-        if (data.pantographs.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.create_real_trains.collector_missing"),true);
+        if (!canSwitch(train, player)) {
             return;
         }
-        boolean raise = data.pantographs.stream().noneMatch(p -> p.active);
-        for (var collector : data.pantographs) collector.active = raise;
-        if (E235Formation.isE235(train)) {
-            var sound = E235Sounds.clip(raise ? "pantograph_up" : "pantograph_down");
-            for (int i = 0; i < train.carriages.size(); i++) {
-                if (!installed(train, i)) continue;
-                train.carriages.get(i).forEachPresentEntity(car -> {
-                    var at = car.toGlobalVector(COLLECTOR_BASE.getCenter(), 1);
-                    car.level().playSound(null, at.x, at.y, at.z, sound, net.minecraft.sounds.SoundSource.NEUTRAL, .34f, 1);
-                });
+        boolean raise = true;
+        for (int i = 0; i < train.carriages.size(); i++) {
+            if (raised(train, i)) {
+                raise = false;
+                break;
             }
         }
-        Create.RAILWAYS.markTracksDirty();
-        player.displayClientMessage(Component.translatable(raise ? "message.create_real_trains.collector_up" : "message.create_real_trains.collector_down"),true);
+        boolean changed = false;
+        for (int i = 0; i < train.carriages.size(); i++) {
+            changed |= set(train, i, raise, true);
+        }
+        if (changed) {
+            Create.RAILWAYS.markTracksDirty();
+        }
+        String key = !changed ? "collector_missing" : raise ? "collector_up" : "collector_down";
+        player.displayClientMessage(Component.translatable("message.create_real_trains." + key), true);
     }
 
+    /** The server samples the same contact used for traction, including a de-energized wire. */
     public static float collectorHeight(CarriageContraptionEntity car) {
         var member = car.getCarriage();
-        if (member == null) return 6.98f;
-        var collectors = ((IPantographList)member).electroEnergetics$getPantographList();
-        if (collectors.isEmpty() || !collectors.getFirst().active) return 6.98f;
-        var contact = collectors.getFirst().pos;
-        boolean ps33 = isPS33(collectors.getFirst().type);
-        if (contact == null) return ps33 ? CatenaryContact.FREE : 8.9f;
         var body = car.getContraption();
-        double height = (car.toLocalVector(contact,1).y-E235Layout.center(body).y)/E235Layout.heightScale(body);
-        return (float)Math.max(CatenaryContact.DOWN,ps33 ? height : Math.min(height,9.15));
+        if (member == null || member.train == null || body == null
+                || !raised(member.train, member.train.carriages.indexOf(member))) {
+            return CatenaryContact.DOWN;
+        }
+        double wire = RailPower.height(car);
+        boolean ps33 = Seibu2071.number(member) == 0;
+        if (!Double.isFinite(wire) || wire <= 0) {
+            return ps33 ? CatenaryContact.FREE : 8.9f;
+        }
+        double height = (wire - E235Layout.RAIL_HEAD) / E235Layout.heightScale(body);
+        return (float) Math.max(CatenaryContact.DOWN, ps33 ? height : Math.min(height, 9.15));
     }
 }

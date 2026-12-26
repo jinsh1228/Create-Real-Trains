@@ -308,7 +308,7 @@ public final class E235Interaction extends MovingInteractionBehaviour {
     }
 
     // A long consist can extend into unloaded chunks. Close its saved carriage surfaces
-    // without loading the chunk, or dropping riders, station data or a bound CMS source.
+    // without loading the chunk, or dropping riders, station data or a saved advertisement.
     static boolean closeStoredDoors(Carriage carriage) {
         var bogey=carriage.leadingBogey().bogeyData;
         int interior=interiorDoorMask(carriage);

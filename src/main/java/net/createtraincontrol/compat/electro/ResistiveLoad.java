@@ -1,6 +1,6 @@
 package net.createtraincontrol.compat.electro;
 
-/** A machine that is one resistance between the two terminals of its block in the Electro Energetics circuit. */
+/** A station appliance with a load on its regulated 120 V input. */
 public interface ResistiveLoad {
     /** Resistance in ohms, or 0 while the machine is disconnected from the circuit. */
     double ohms();

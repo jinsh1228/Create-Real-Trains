@@ -1,7 +1,6 @@
 package net.createrealtrain;
 
-import com.george_vi.electroenergetics.config.CEEConfigs;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
+import net.createtraincontrol.train.TrainElectric;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
 import net.minecraft.core.component.DataComponents;
@@ -99,9 +98,6 @@ public final class E235Variant {
         } else if (charge(train)<=.001) {
             result="eps_empty";
         } else {
-            var power=((ICEETrainExtension)train).getElectricTrainData();
-            power.accumulators=1;
-            power.accumulatorCharge=charge(train);
             tag.putBoolean(ACTIVE,true);
             result="eps_on";
         }
@@ -110,9 +106,20 @@ public final class E235Variant {
     }
 
     private static double clamp(double q) { return Double.isFinite(q)?Math.clamp(q,0,1):0; }
-    private static double charge(Train train) {
-        if (cab(train).getBoolean(ACTIVE)) return clamp(((ICEETrainExtension)train).getElectricTrainData().accumulatorCharge);
+    public static double charge(Train train) {
         return clamp(cab(train).getDouble(CHARGE));
+    }
+
+    /** Only the traction controller spends emergency charge. Auxiliary lighting has its own reserve. */
+    public static void charge(Train train, double value) {
+        if (rapid(train) && cab(train).getBoolean(ACTIVE)) {
+            double previous = charge(train);
+            double next = clamp(value);
+            cab(train).putDouble(CHARGE, next);
+            if (Math.ceil(100 * previous) != Math.ceil(100 * next)) {
+                Create.RAILWAYS.markTracksDirty();
+            }
+        }
     }
     static int percent(Train train) { return (int)Math.ceil(100*charge(train)); }
     public static boolean running(Train train) {
@@ -120,23 +127,18 @@ public final class E235Variant {
     }
     static void stop(Train train) {
         if (rapid(train) && cab(train).getBoolean(ACTIVE)) {
-            cab(train).putDouble(CHARGE,charge(train));
             cab(train).remove(ACTIVE);
-            var data=((ICEETrainExtension)train).getElectricTrainData();
-            data.accumulators=0; data.accumulatorCharge=0;
             Create.RAILWAYS.markTracksDirty();
         }
     }
-    // Only expose the battery to the native CEE/CTCS traction circuit during rescue.
     // Normal running cannot spend the reserve on battery assist.
     static void tick(Train train,boolean live) {
         if (!rapid(train)) return;
         var tag=cab(train);
         if (tag.getBoolean(ACTIVE)) {
             if (live || !running(train)) stop(train);
-            else tag.putDouble(CHARGE,charge(train));
         } else if (live && charge(train)<1) {
-            double step=1d/Math.max(1,CEEConfigs.server().trainValues.ticksPerAccumulatorChargeOnTrain.get());
+            double step=1d/Math.max(1,TrainElectric.CHARGE_TICKS);
             int old=percent(train);
             tag.putDouble(CHARGE,clamp(charge(train)+step));
             if (old!=percent(train) || charge(train)==1) Create.RAILWAYS.markTracksDirty();

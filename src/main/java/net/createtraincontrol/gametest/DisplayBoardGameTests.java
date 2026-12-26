@@ -25,7 +25,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -74,7 +74,7 @@ public final class DisplayBoardGameTests {
                 && level.getBlockState(blocked).getValue(RackStructure.CABINET), "An empty rack occupies the complete three-block-high footprint");
         var computer = (ControlComputerEntity) level.getBlockEntity(terminal);
         h.assertTrue(computer != null && !(level.getBlockEntity(base) instanceof ControlComputerEntity)
-                && CTBlocks.SERVER_RACK.get().getNodePosition(level, terminal, computer.getBlockState(), 0).z == 1,
+                && level.getCapability(Capabilities.EnergyStorage.BLOCK, terminal, front.getOpposite()) != null,
             "The computer and its electrical terminals are on the rear-facing side");
         var clusters = new ItemStack(CTItems.CPU_CLUSTER.get(), 13);
         for (int slot = 0; slot < 11; slot++) {
@@ -159,12 +159,10 @@ public final class DisplayBoardGameTests {
             var supply = feed(board);
             h.assertTrue(board.isController() && board.width() == 2 && board.height() == 2 && Math.abs(supply.ohms() - 180) < .001,
                 "A 2x2 screen has a 180 ohm load at its power board: " + facing);
-            var positions = CTBlocks.POWER_BOARD.get().getNodePositions(h.getLevel(), supply.getBlockPos(), supply.getBlockState());
-            var a = positions.get(0).subtract(.5, .5, .5);
-            var b = positions.get(1).subtract(.5, .5, .5);
-            var normal = net.minecraft.world.phys.Vec3.atLowerCornerOf(facing.getOpposite().getNormal());
-            h.assertTrue(Math.abs(a.dot(normal) - .5) < .0001 && Math.abs(b.dot(normal) - .5) < .0001,
-                "Both CEE terminals stay on the back when rotated");
+            var energy = Capabilities.EnergyStorage.BLOCK;
+            h.assertTrue(h.getLevel().getCapability(energy, supply.getBlockPos(), facing.getOpposite()) != null
+                    && h.getLevel().getCapability(energy, supply.getBlockPos(), facing) == null,
+                "The FE input stays on the back when rotated");
             for (int x = 0; x < 2; x++) {
                 for (int y = 0; y < 2; y++) {
                     var pos = BASE.relative(facing.getCounterClockWise(), x).above(y);
@@ -173,8 +171,8 @@ public final class DisplayBoardGameTests {
                     h.assertTrue(panel.controller() == board && panel.getBlockState().getValue(DisplayBoardBlock.TERMINALS) == hasTerminals,
                         "Only the power board has the terminal model");
                     if (!hasTerminals) {
-                        h.assertTrue(panel.ohms() == 0 && CTBlocks.DISPLAY_BOARD.get().getNodePositions(h.getLevel(), panel.getBlockPos(), panel.getBlockState()).isEmpty(),
-                            "Plain panels expose no CEE load or nodes");
+                        h.assertTrue(panel.ohms() == 0 && h.getLevel().getCapability(energy, panel.getBlockPos(), null) == null,
+                            "Plain panels expose no load or FE input");
                     }
                 }
             }
@@ -184,7 +182,7 @@ public final class DisplayBoardGameTests {
             h.setBlock(BASE.relative(facing.getCounterClockWise()), Blocks.AIR);
             BoardStructure.rebuild(h.getLevel(), board.getBlockPos());
             h.assertTrue(board.controller() == board && !board.getBlockState().getValue(DisplayBoardBlock.TERMINALS) && board.ohms() == 0,
-                "Taking the power board away leaves a plain board with no CEE load");
+                "Taking the power board away leaves a plain board with no electrical load");
             h.setBlock(BASE, CTBlocks.POWER_BOARD.get().defaultBlockState().setValue(DisplayBoardBlock.FACING, facing));
             BoardStructure.rebuild(h.getLevel(), h.absolutePos(BASE));
             var single = (DisplayBoardBlockEntity) h.getBlockEntity(BASE);
@@ -276,22 +274,7 @@ public final class DisplayBoardGameTests {
         computer.loadWithComponents(saved, level.registryAccess());
         h.assertTrue(!computer.powerRequested(), "The manual shutdown survives loading");
         var front = computer.getBlockPos();
-        var battery = h.absolutePos(new BlockPos(11, 2, 8));
-        var batteryType = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery");
-        level.setBlockAndUpdate(battery, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(batteryType).defaultBlockState());
-        h.runAfterDelay(25, () -> {
-            var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).getDevice(battery,
-                com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-            source.voltage = 120;
-            source.acFrequency = 0;
-            var wires = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(level);
-            for (var destination : List.of(front, feed(board).getBlockPos())) {
-                for (int node = 0; node < 2; node++) wires.connect(
-                    new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, battery),
-                    new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, destination),
-                    com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
-            }
-        });
+        ComputerFixtures.battery(h, new BlockPos(11, 2, 8), 25, front, feed(board).getBlockPos());
         h.runAfterDelay(50, () -> {
             ComputerFixtures.pressRackButton(player, ComputerFixtures.rackFront(front, Direction.SOUTH), Direction.SOUTH);
             h.assertTrue(computer.powerRequested() && computer.ohms() > 0 && !computer.powered(),
@@ -348,55 +331,37 @@ public final class DisplayBoardGameTests {
         h.assertTrue(board.powered(), "120 V powers a single panel");
         h.runAfterDelay(3, () -> {
             board.tick();
-            h.assertTrue(!board.powered() && board.watts() == 0, "A stale CEE solution cannot keep the screen lit");
+            h.assertTrue(!board.powered() && board.watts() == 0, "A stale input sample cannot keep the screen lit");
             h.succeed();
         });
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 160)
-    public static void realCeeCircuitSuppliesTheWholeBoardAndPowerLossStopsIt(GameTestHelper h) {
+    public static void feSuppliesTheWholeBoardAndPowerLossStopsIt(GameTestHelper h) {
         var board = build(h, Direction.NORTH, 2, 2);
         var terminals = feed(board).getBlockPos();
-        var battery = h.absolutePos(new BlockPos(1, 2, 4));
-        h.getLevel().setBlock(battery, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
-            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery")).defaultBlockState(), 3);
-        h.runAfterDelay(25, () -> {
-            var infrastructure = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(h.getLevel());
-            h.assertTrue(infrastructure.getNodesAt(board.getBlockPos()).isEmpty() && infrastructure.getNodesAt(terminals).size() == 2,
-                "Only the panel with physical terminals is registered with CEE");
-            wireDisplayBattery(h.getLevel(), battery, terminals);
-        });
-        h.runAfterDelay(85, () -> {
-            h.assertTrue(board.powered() && board.watts() > 75 && board.watts() <= 80.1, "CEE actually delivers about 80 W to four panels: " + board.watts());
-            var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(h.getLevel()).getDevice(battery,
-                com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-            source.voltage = 0;
-        });
-        h.runAfterDelay(125, () -> {
-            h.assertTrue(!board.powered(), "Removing real source voltage turns the screen off");
+        var energy = Capabilities.EnergyStorage.BLOCK;
+        var input = h.getLevel().getCapability(energy, terminals, Direction.SOUTH);
+        h.assertTrue(input != null && h.getLevel().getCapability(energy, board.getBlockPos(), null) == null,
+            "Only the panel with physical terminals accepts FE");
+        h.assertTrue(input.receiveEnergy(1, true) == 1 && input.getEnergyStored() == 0
+                && input.receiveEnergy(1, false) == 1 && input.extractEnergy(1, false) == 0,
+            "FE simulation is inert and the connector is input-only");
+        h.runAfterDelay(6, () -> h.assertTrue(board.powered() && Math.abs(board.watts() - 80) < .1,
+            "One FE supplies four panels at 80 W for twelve ticks"));
+        h.runAfterDelay(20, () -> {
+            h.assertTrue(!board.powered(), "The screen switches off when its FE buffer is spent");
             h.setBlock(BASE.west(2), CTBlocks.DISPLAY_BOARD.get());
             h.setBlock(BASE.west(2).above(), CTBlocks.DISPLAY_BOARD.get());
         });
-        h.runAfterDelay(130, () -> {
+        h.runAfterDelay(26, () -> {
             h.assertTrue(board.width() == 3, "The widened rectangle keeps the same display controller");
-            var infrastructure = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(h.getLevel());
-            h.assertTrue(infrastructure.getNodesAt(terminals).size() == 2, "The power board keeps its wired nodes when plain boards join");
-            h.assertTrue(infrastructure.getNodesAt(feed(board).getBlockPos()).isEmpty(), "Plain boards at the new corner get no CEE nodes");
+            h.assertTrue(h.getLevel().getCapability(energy, terminals, Direction.SOUTH) != null,
+                "Adding plain panels preserves the powered connector");
+            h.assertTrue(h.getLevel().getCapability(energy, feed(board).getBlockPos(), null) == null,
+                "Plain boards at the new corner get no FE input");
             h.succeed();
         });
-    }
-
-    private static void wireDisplayBattery(net.minecraft.server.level.ServerLevel level, BlockPos battery, BlockPos terminals) {
-        var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).getDevice(battery,
-            com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-        source.voltage = 120;
-        source.acFrequency = 0;
-        var copper = com.george_vi.electroenergetics.CEERegistries.WIRE_TYPE.get(ResourceLocation.parse("electroenergetics:copper"));
-        var infrastructure = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(level);
-        for (int node = 0; node < 2; node++) {
-            infrastructure.connect(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, battery),
-                new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, terminals), copper);
-        }
     }
 
     @GameTest(template = "test_empty")
@@ -412,6 +377,16 @@ public final class DisplayBoardGameTests {
         h.assertTrue(board.setMediaUrl(DisplayBoardBlockEntity.IMAGE, "https://youtu.be/local-fixture"),
             "Built-in image address check allows standard https links");
         h.assertTrue(board.mode() == DisplayBoardBlockEntity.LOGO, "Setting an address does not make a board work without a computer");
+        h.assertTrue(board.setMediaUrl(DisplayBoardBlockEntity.VIDEO, "crt://media/demo.avi"), "Built-in clip");
+        var saved = board.saveWithoutMetadata(h.getLevel().registryAccess());
+        saved.putLong("VideoTicks", 37);
+        saved.putBoolean("Paused", true);
+        board.loadWithComponents(saved, h.getLevel().registryAccess());
+        h.assertTrue(board.paused() && board.videoTicks() == 37, "Restore a paused board");
+        board.setPaused(false);
+        h.assertTrue(board.videoTicks() == 37, "No power means no playback");
+        board.restartVideo();
+        h.assertTrue(!board.paused() && board.videoTicks() == 0, "Restart from the beginning");
         h.succeed();
     }
 }

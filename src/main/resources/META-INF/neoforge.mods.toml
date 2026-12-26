@@ -37,13 +37,6 @@ versionRange = "[6.0.10,)"
 ordering = "AFTER"
 side = "BOTH"
 
-[[dependencies."${mod_id}"]]
-modId = "electroenergetics"
-type = "required"
-versionRange = "[1.21.1-1.1.4,)"
-ordering = "AFTER"
-side = "BOTH"
-
 # The underfloor diesel engine sounds like a Create Diesel Generators engine and burns its fuel.
 [[dependencies."${mod_id}"]]
 modId = "createdieselgenerators"

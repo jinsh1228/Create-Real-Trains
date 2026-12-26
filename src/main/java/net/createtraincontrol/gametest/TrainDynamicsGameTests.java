@@ -1,5 +1,7 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
@@ -59,8 +61,7 @@ public class TrainDynamicsGameTests {
 
     @GameTest(template = "test_empty")
     public static void pairedDrivesRaiseNativeTopSpeedWithoutWeightOrFixedSpeedCaps(GameTestHelper h) {
-        var motor = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
-            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         for (var block : java.util.List.of(CTBlocks.UNDERFLOOR_GTO, CTBlocks.UNDERFLOOR_IGBT, CTBlocks.UNDERFLOOR_SIC)) {
             double previous = 0;
             for (int count : new int[] {1, 2, 4, 8}) {
@@ -76,7 +77,7 @@ public class TrainDynamicsGameTests {
                 TrainTractionGameTests.body(light, 0, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 100);
                 TrainTractionGameTests.body(h, heavy, 0, net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState(), 400_000d);
                 for (var rig : java.util.List.of(light, heavy)) {
-                    ((com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension)rig.train()).getElectricTrainData().hasCreativeSource = true;
+                    TrainElectric.get(rig.train()).hasCreativeSource = true;
                     net.createtraincontrol.train.TrainTraction.update(h.getLevel(), rig.train());
                 }
                 var a = net.createtraincontrol.train.TrainTraction.state(light.train()).assembly.performance();
@@ -134,11 +135,9 @@ public class TrainDynamicsGameTests {
     }
 
     @GameTest(template = "test_empty")
-    public static void underfloorAndNativeCeeMotorsSumWithoutCountingInvertersTwice(GameTestHelper h) {
-        var nativeMotor = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
-            net.minecraft.resources.ResourceLocation.parse("electroenergetics:red_electric_motor")).defaultBlockState();
+    public static void underfloorAndStandaloneMotorsSumWithoutCountingInvertersTwice(GameTestHelper h) {
+        var nativeMotor = RailBlocks.MOTOR.get().defaultBlockState();
         var underfloor = CTBlocks.UNDERFLOOR_MOTOR.get().defaultBlockState();
-        h.assertTrue(underfloor.is(com.george_vi.electroenergetics.CEETags.TRAIN_ELECTRIC_MOTOR), "Native CEE also recognizes the underfloor motor");
         double speed = -1;
         for (var pair : java.util.List.of(new net.minecraft.world.level.block.state.BlockState[]{nativeMotor, nativeMotor},
             new net.minecraft.world.level.block.state.BlockState[]{underfloor, underfloor},

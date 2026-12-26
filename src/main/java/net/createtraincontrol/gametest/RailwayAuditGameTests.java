@@ -1,10 +1,11 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
 import java.lang.ref.WeakReference;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
 import net.createtraincontrol.train.TrainTraction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,7 +37,7 @@ public class RailwayAuditGameTests {
     }
 
     private static BlockState motor() {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        return RailBlocks.MOTOR.get().defaultBlockState();
     }
 
     @GameTest(template = "test_empty")
@@ -69,13 +70,13 @@ public class RailwayAuditGameTests {
         state.reading = new TrainTraction.Reading(1500, 100_000, 90_000, TrainTraction.currentTick());
         TrainTraction.update(h.getLevel(), rig.train());
         h.assertTrue(state.dieselWatts > 0 && state.mechanicalWatts == state.dieselWatts,
-            "A real below-cutoff CEE input must not add electric acceleration to a fueled diesel train");
-        state.reading = new TrainTraction.Reading(com.george_vi.electroenergetics.config.CEEConfigs.server().voltageValues.trainMinVoltage.get(),
+            "A real below-cutoff line input must not add electric acceleration to a fueled diesel train");
+        state.reading = new TrainTraction.Reading(TrainElectric.MIN_VOLTAGE,
             100_000, 90_000, TrainTraction.currentTick());
         TrainTraction.update(h.getLevel(), rig.train());
-        h.assertTrue(state.mechanicalWatts == state.dieselWatts, "The exact cutoff voltage follows CEE's strict greater-than activation rule");
-        ((ICEETrainExtension)rig.train()).getElectricTrainData().accumulators = 1;
-        ((ICEETrainExtension)rig.train()).getElectricTrainData().accumulatorCharge = 1;
+        h.assertTrue(state.mechanicalWatts == state.dieselWatts, "The exact cutoff voltage follows the strict greater-than activation rule");
+        TrainElectric.get(rig.train()).accumulators = 1;
+        TrainElectric.get(rig.train()).accumulatorCharge = 1;
         TrainTraction.update(h.getLevel(), rig.train());
         h.assertTrue(state.mechanicalWatts > state.dieselWatts, "A charged onboard accumulator can still legitimately supply the missing traction");
         h.succeed();

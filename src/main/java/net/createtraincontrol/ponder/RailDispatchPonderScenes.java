@@ -1,8 +1,5 @@
 package net.createtraincontrol.ponder;
 
-import com.george_vi.electroenergetics.CEEWireTypes;
-import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
-import com.george_vi.electroenergetics.ponder.WireConnectionInstructions;
 import net.createmod.ponder.api.scene.SceneBuilder;
 import net.createmod.ponder.api.scene.SceneBuildingUtil;
 import net.createtraincontrol.displayboard.DisplayBoardBlockEntity;
@@ -23,22 +20,19 @@ public final class RailDispatchPonderScenes {
         var computer = util.grid().at(6, 1, 3);
         var monitor = util.grid().at(6, 2, 6);
         var operation = util.grid().at(12, 2, 6);
-        var battery = util.grid().at(7, 1, 9);
+        var substation = util.grid().at(7, 1, 9);
         scene.overlay().showText(125)
             .text("Create the line and group the platforms into station tags in Railways Navigator. Use the arrows on each monitor or control panel to choose its line.")
             .pointAt(util.vector().centerOf(computer)).placeNearTarget().attachKeyFrame();
         scene.idle(135);
         scene.rotateCameraY(180);
         scene.idle(20);
-        var wires = new WireConnectionInstructions(scene);
-        for (int node = 0; node < 2; node++) {
-            wires.createConnection(new InWorldNode(node, battery), new InWorldNode(node, computer), CEEWireTypes.STANDARD.get());
-            wires.createConnection(new InWorldNode(node, battery), new InWorldNode(node, util.grid().at(1, 2, 6)), CEEWireTypes.STANDARD.get());
-            wires.createConnection(new InWorldNode(node, battery), new InWorldNode(node, util.grid().at(8, 2, 6)), CEEWireTypes.STANDARD.get());
-        }
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(substation), util.vector().centerOf(computer), 110);
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(substation), util.vector().centerOf(1, 2, 6), 110);
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(substation), util.vector().centerOf(8, 2, 6), 110);
         scene.overlay().showText(125)
-            .text("Wire the computer at the rear. On each LCD board, wire the bottom-left panel as seen from behind. At 120 V the computer uses 40 W and each panel uses 20 W.")
-            .pointAt(util.vector().centerOf(battery)).placeNearTarget().attachKeyFrame();
+            .text("Feed FE to the back of the computer and each display's power board, or use a nearby railway substation. The computer draws 40 W and each panel draws 20 W.")
+            .pointAt(util.vector().centerOf(substation)).placeNearTarget().attachKeyFrame();
         scene.idle(135);
         scene.rotateCameraY(-180);
         scene.idle(20);

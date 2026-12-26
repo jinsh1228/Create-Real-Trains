@@ -16,7 +16,7 @@ final class CraftingQa {
         for (String car : List.of("e235_0", "e235_motor")) {
             check(level, car, List.of(IRON, "create:display_board", IRON, CASING,
                     car.equals("e235_0") ? "create:controls" : "create:lime_seat", CASING,
-                    "minecraft:iron_block", "create_train_controlling_systems:underfloor_sic_vvvf", "minecraft:iron_block"));
+                    "minecraft:iron_block", "create_real_trains:underfloor_sic_vvvf", "minecraft:iron_block"));
         }
         check(level, "yamanote_platform_doors", List.of(IRON, "minecraft:glass_pane", IRON,
                 "create:electron_tube", "minecraft:piston", "create:electron_tube",
@@ -24,7 +24,7 @@ final class CraftingQa {
     }
 
     private static void check(ServerLevel level, String output, List<String> slots) {
-        var result = ResourceLocation.fromNamespaceAndPath("createrealtrain", output);
+        var result = ResourceLocation.fromNamespaceAndPath("create_real_trains", output);
         var stacks = slots.stream().map(id ->
                 new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)))).toList();
         if (stacks.stream().anyMatch(ItemStack::isEmpty)) throw new IllegalStateException("Missing ingredient for " + result);

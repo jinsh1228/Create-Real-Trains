@@ -5,22 +5,19 @@ import json
 BLOCK = 'monorail_feed'
 BLOCKS = (BLOCK,)
 BLOCK_NAMES = {BLOCK: ('Monorail Feed Track', '給電用モノレール線路')}
-TEXTS = {
-    'supply': ('Traction supply (+)', 'き電（＋）'),
-    'return': ('Traction return (−)', '帰線（−）'),
-}
+TEXTS = {}
 PONDER = {BLOCK: [
     ('Monorail track power', 'モノレール線路からの給電'),
     ('Lay ordinary monorail track and put a feed track on a straight, level section.',
      '通常のモノレールを敷き、水平な直線に給電用モノレール線路を入れます。'),
-    ('Connect CEE DC positive to the copper-ring contact and negative to the dark-ring contact.',
-     'CEEの直流電源から、銅色の端子にプラス、濃色の端子にマイナスをつないでください。'),
-    ('The same pair is available below the beam. Choose the side that clears the train.',
-     '同じ役割の端子が線路の下面にもあります。車両と干渉しにくい側から配線します。'),
+    ('Place a railway substation near the feed and supply it with FE or a spinning shaft.',
+     '給電軌道の近くに鉄道変電所を置き、FEまたは回転軸で給電します。'),
+    ('The supply reaches the beam through the feed track. Leave clearance for the train.',
+     '給電軌道から桁へ電力を送ります。車体の通り道に設備を置かないようにします。'),
     ('Electric bogeys pick up power along the connected monorail. The line loses voltage with distance and load.',
      '電動の編成は、つながったモノレールに載る台車の位置から集電します。距離と負荷が増えると電圧が下がります。'),
-    ('Touching the powered beam or an exposed live wire causes a shock. Cut the power before working on the line.',
-     '通電中の線路や露出した電線に触れると感電します。線路や配線を作業するときは、先に電源を切ってください。'),
+    ('Check the substation supply and the position of the feed if trains lose power.',
+     '列車が受電できないときは変電所の電源と給電軌道の位置を確認します。'),
 ]}
 
 
@@ -88,6 +85,7 @@ def generate(g):
     for x in range(1, 6):
         scene.block(x, 2, 3, f'{g.MOD}:{BLOCK}' if x == 2 else 'railways:track_monorail',
                     shape='xo', turn='false', waterlogged='false')
-    scene.block(3, 1, 1, 'electroenergetics:creative_battery', facing='up', ac='false')
+    from trains import substation_cells
+    substation_cells(g, scene, 3, 1, 1)
     scene.save(g.ASSETS / 'ponder' / (BLOCK + '.nbt'))
     g.Structure(26, 5, 'minecraft:smooth_stone').save(g.DATA / g.MOD / 'structure/test_monorail.nbt')

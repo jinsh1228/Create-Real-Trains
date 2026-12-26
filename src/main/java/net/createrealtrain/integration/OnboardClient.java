@@ -24,6 +24,12 @@ public final class OnboardClient {
     public static void setup(FMLClientSetupEvent event) {
         AtosScreen.register();
         OnboardSystems.onState = OnboardClient::update;
+        OnboardSystems.onAd = ad -> {
+            Car car = receive(ad.vehicle());
+            if (car != null) {
+                car.video = ad.url();
+            }
+        };
         NeoForge.EVENT_BUS.addListener(OnboardClient::tick);
     }
 
@@ -44,6 +50,7 @@ public final class OnboardClient {
     static final class Car {
         final CarriageContraptionEntity entity;
         OnboardSystems.State state;
+        String video = "";
         long lastState;
 
         Car(CarriageContraptionEntity entity) {
@@ -66,6 +73,12 @@ public final class OnboardClient {
     public static int finish(CarriageContraptionEntity entity) {
         var c=car(entity);
         return c==null || c.state==null ? 0 : c.state.info().finish();
+    }
+
+    /** Five six-bit depths, in local Z order from -16 (least significant) to +16. */
+    public static int snow(CarriageContraptionEntity entity) {
+        var c = car(entity);
+        return c == null || c.state == null ? 0 : c.state.snow();
     }
 
     public static float collectorHeight(CarriageContraptionEntity entity) {

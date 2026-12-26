@@ -1,5 +1,7 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
@@ -8,17 +10,14 @@ import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.UUID;
 import com.google.gson.JsonParser;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import net.createtraincontrol.train.TrainTraction;
 import net.createtraincontrol.train.sound.DriveSoundState;
 import net.createtraincontrol.train.sound.TrainSoundPacket;
 import net.createtraincontrol.train.sound.VvvfProfile;
 import net.createtraincontrol.train.sound.VvvfSynth;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -174,7 +173,7 @@ public class VvvfSoundGameTests {
 
     @GameTest(template = "test_empty")
     public static void soundUsesElectricTractionRatherThanAccelerationOrAuxiliaryLoad(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor);
         TrainTraction.update(h.getLevel(), rig.train());
         var state = TrainTraction.state(rig.train());
@@ -197,7 +196,7 @@ public class VvvfSoundGameTests {
         state.reading = new TrainTraction.Reading(1500, 2000, 0, TrainTraction.currentTick());
         TrainTraction.update(h.getLevel(), rig.train());
         h.assertTrue(DriveSoundState.decode(state.soundCode).equals(DriveSoundState.SILENT), "Low voltage stops the electric tone");
-        ((ICEETrainExtension)rig.train()).getElectricTrainData().hasCreativeSource = true;
+        TrainElectric.get(rig.train()).hasCreativeSource = true;
         TrainTraction.update(h.getLevel(), rig.train());
         h.assertTrue(DriveSoundState.decode(state.soundCode).mode() == DriveSoundState.TRACTION && state.assembly == assembly,
             "Existing creative traction works and audio updates do not recapture assembly mass or performance");

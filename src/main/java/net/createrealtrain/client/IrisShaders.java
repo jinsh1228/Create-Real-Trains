@@ -5,7 +5,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import net.neoforged.fml.ModList;
 
-/** Optional Iris shader-pack detection without requiring CMS or a compile-time Iris dependency. */
+/** Optional Iris shader-pack detection without a compile-time Iris dependency. */
 public final class IrisShaders {
     private static volatile boolean initialized;
     private static Object instance;

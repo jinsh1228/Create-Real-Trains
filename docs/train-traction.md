@@ -8,7 +8,7 @@
 
 「動力がある」とは、次のどれかで走れる状態です。
 
-- 電動機と、CEEの架線からの給電（最低運転電圧を超えていること）
+- 電動機と、[CRTの架線](power.md)からの給電（最低運転電圧を超えていること）
 - 電動機と、残量のある車上蓄電池
 - ディーゼルエンジンと、1 mB以上の軽油
 
@@ -41,15 +41,15 @@ IDの名前空間は `create_real_trains:`。いずれも1×1×1の部品で、�
 | --- | --- | --- |
 | `underfloor_diesel_engine` | 機械出力300 kW/台 | 編成内の燃料入りCRT専用／Create互換タンク |
 | `underfloor_resistance_controller` | 制御容量300 kW、効率50％、回生ブレーキなし（その分は空気のみ） | 同上 |
-| `underfloor_gto_vvvf` | 制御容量300 kW、基礎効率80％ | CRT床下電動機またはCEE電動機と有効な電源 |
+| `underfloor_gto_vvvf` | 制御容量300 kW、基礎効率80％ | CRT床下電動機または`traction_motor`と有効な電源 |
 | `underfloor_igbt_vvvf` | 制御容量600 kW、基礎効率92％ | 同上 |
 | `underfloor_sic_vvvf` | 制御容量1,000 kW、基礎効率98％ | 同上 |
-| `underfloor_motor` | VVVF使用時の電動容量500 kW/台 | VVVFと有効なCEE車上電源。CEE標準モーターと合算 |
+| `underfloor_motor` | VVVF使用時の電動容量500 kW/台 | VVVFと有効な車上電源。`traction_motor`と合算 |
 | `underfloor_fuel_tank` | ディーゼル16,000 mB | 側面・下面から給油、上面は天板操作 |
-| `underfloor_accumulator` | 電動補助出力上限500 kW/個、製作直後は空 | CEE電動機。充電・保存は[電池仕様](train-battery-and-monitor.md) |
+| `underfloor_accumulator` | 電動補助出力上限500 kW/個、製作直後は空 | `traction_motor`。充電・保存は[電池仕様](train-battery-and-monitor.md) |
 | `underfloor_ats` | 手動運転を速度制限と停止信号から守る。動力・重量以外の性能は変えない | 編成の動力。1編成に1台。[ATSの仕様](train-protection.md) |
 
-VVVFは電動機そのものではありません。床下電動機は既存VVVFと同じ黒に近い筐体・放熱リブ・取付金具とCopycat天板を持ちます。モーター自体を増やすだけでは制御容量を増やせません。VVVF使用時の電動定格は、CRT床下電動機とCEE標準モーターの合計数×500 kWと制御容量の小さい方です。混載の変換損失は容量で重み付けし、音色を変えても出力・効率は変わりません。
+VVVFは電動機そのものではありません。床下電動機は既存VVVFと同じ黒に近い筐体・放熱リブ・取付金具とCopycat天板を持ちます。モーター自体を増やすだけでは制御容量を増やせません。VVVF使用時の電動定格は、CRT床下電動機と`traction_motor`の合計数×500 kWと制御容量の小さい方です。混載の変換損失は容量で重み付けし、音色を変えても出力・効率は変わりません。
 
 ## 天板・組立・保存
 
@@ -61,7 +61,7 @@ VVVFは電動機そのものではありません。床下電動機は既存VVVF
 
 床下ディーゼルタンクは、床下に2本の鋼帯で吊った横置き円筒形のタンクです（0.3.35から。下の写真は0.3.34の角形）。側面に給油口、底に排油栓の意匠があります。外付けの配管口はありません。側面か下面を軽油入りのバケツなどで右クリックして給油できます。給油設備からの搬送には流体パイプや可搬式流体インターフェースも使えます。
 
-**タンクとエンジンの間に配管は不要です。** 同じ編成ならエンジンとタンクが別の車両でも、力行時にタンクから燃料を消費します。専用タンクは `createdieselgenerators:diesel`・`create_refinery_n_reactors:diesel` と、液体タグ `#c:diesel` に入っているほかのMODの軽油を受け付け、通常のCreate液体タンクも使用できます。アドオンはCreateのMounted Fluid Storage APIで排出可能なディーゼルを公開するタンクに対応します。APIに参加しないタンクや各MOD独自の車上貯蔵を一律に読み取るものではありません。水などの非燃料は消費しません。**CreateとCEEには軽油が無いので、ディーゼルエンジンで走るには軽油を加えるMOD（Create Diesel Generatorsなど）が必要です。** 専用のエンジン音はCreate Diesel Generatorsがあるときだけ鳴ります。組立後はMounted Fluid Storageで保存し、可搬式流体インターフェースも利用できます。
+**タンクとエンジンの間に配管は不要です。** 同じ編成ならエンジンとタンクが別の車両でも、力行時にタンクから燃料を消費します。専用タンクは `createdieselgenerators:diesel`・`create_refinery_n_reactors:diesel` と、液体タグ `#c:diesel` に入っているほかのMODの軽油を受け付け、通常のCreate液体タンクも使用できます。アドオンはCreateのMounted Fluid Storage APIで排出可能なディーゼルを公開するタンクに対応します。APIに参加しないタンクや各MOD独自の車上貯蔵を一律に読み取るものではありません。水などの非燃料は消費しません。**Create単体には軽油が無いので、ディーゼルエンジンで走るには軽油を加えるMOD（Create Diesel Generatorsなど）が必要です。** 専用のエンジン音はCreate Diesel Generatorsがあるときだけ鳴ります。組立後はMounted Fluid Storageで保存し、可搬式流体インターフェースも利用できます。
 
 停車・解体ではタンク内容と天板を復元します。燃料タンクを破壊した通常ドロップには燃料を保存しないため、事前に空のバケツや給油設備で回収してください。電池の破壊時保存とは別の仕様です。レッドストーンなどによるアクターの停止も適用します。燃料が切れた列車は[動力がない列車](#動力がある列車とない列車)になり、再給油して止まると気動車に戻ります。
 
@@ -81,7 +81,9 @@ VVVFは電動機そのものではありません。床下電動機は既存VVVF
 
 CDG小型 `diesel_engine` も編成内の共有燃料を使って300 kWとして認識します。大型・巨大エンジン、他MOD固有エンジンは未対応です。
 
-電動車はCRT床下電動機またはCEE電動機とパンタグラフを設置し、集電可能な配置でCEE回路へつなぎます。床下電動機とVVVFはCEEの既存車上電力バスを使用し、据置用の外部電線端子を追加しません。新モーターも組立・再組立で台数と質量を保存し、走行中の全ブロック走査はしません。VVVFなしのCEE互換経路では既存の200 kW/台を維持します。定格は上限で、実入力・加速は要求仕事、CEEの実測電圧・電流・損失に従います。公称電圧は既定3,000 V。CEE最低運転電圧ちょうどでも架線牽引を止め、電池・燃料があれば条件の範囲で補えます。どちらもなければ[動力がない列車](#動力がある列車とない列車)になります。
+電動車は床下電動機または `traction_motor` とパンタグラフを載せて組み立てます。パンタグラフを載せた車両が[電化区間](power.md)に入ると、編成内で電力を共有します。モーターと集電車の位置は組立時に記録するので、機器の組合せを変えたら再組立してください。
+
+モーターに制御器を組み合わせない場合の定格は1台200 kWです。架線電圧が公称電圧の19/30以下になると架線からの牽引を止めます。電池や燃料があればその範囲で補い、どちらもなければ[動力がない列車](#動力がある列車とない列車)になります。
 
 ## 作業台のレシピ
 
@@ -95,8 +97,8 @@ S＝`create:iron_sheet`、C＝`create:copper_sheet`。他の記号は各行の�
 | --- | --- | --- |
 | ディーゼル | S×5、`create:precision_mechanism` M×2、E×1（下記）、C×1 | `SSS / MEM / SCS` |
 | 燃料タンク | S×6、`create:fluid_tank` T×1 | `SSS /  T  / SSS`（中段は中央のみ） |
-| 床下電動機 | S×4、`electroenergetics:red_electric_motor` M×1 | ` S / SMS / S `（上下行は中央1枚） |
-| 抵抗制御器 | S×4、鉄板 I×1、`electroenergetics:copper_wire` W×2、`create:cogwheel` G×1、C×1 | `SIS / WGW / SCS` |
+| 床下電動機 | S×4、`create_real_trains:traction_motor` M×1 | ` S / SMS / S `（上下行は中央1枚） |
+| 抵抗制御器 | S×4、鉄板 I×1、`create:copper_sheet` W×2、`create:cogwheel` G×1、C×1 | `SIS / WGW / SCS` |
 | GTO VVVF | S×3、`gto_power_module` P×2、`electronic_control_board` B×1、C×3 | `SSS / PBP / CCC` |
 | IGBT VVVF | S×3、`igbt_power_module` P×2、B×1、C×3 | 同上 |
 | SiC VVVF | S×3、`sic_power_module` P×2、B×1、C×3 | 同上 |

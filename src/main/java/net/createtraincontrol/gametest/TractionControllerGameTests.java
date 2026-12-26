@@ -1,5 +1,6 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
@@ -9,7 +10,6 @@ import net.createtraincontrol.train.TrainAssembly;
 import net.createtraincontrol.train.TrainPerformance;
 import net.createtraincontrol.train.TrainTraction;
 import net.createtraincontrol.train.UnderfloorKind;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -21,7 +21,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public class TractionControllerGameTests {
     @GameTest(template = "test_empty")
     public static void threeTiersCaptureDifferentPowerEfficiencyAndPersistentPerformance(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         double previousPower = 0, previousSpeed = 0, previousAcceleration = 0, previousEfficiency = 0;
         for (var block : List.of(CTBlocks.UNDERFLOOR_GTO, CTBlocks.UNDERFLOOR_IGBT, CTBlocks.UNDERFLOOR_SIC)) {
             var rig = TrainTractionGameTests.rig(h, 1, block.get().defaultBlockState(), motor, motor);
@@ -59,7 +59,7 @@ public class TractionControllerGameTests {
 
     @GameTest(template = "test_empty")
     public static void resistanceControllerHalfEfficientWithoutRegeneration(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_RESISTOR.get().defaultBlockState(), motor, motor);
         TrainTraction.update(h.getLevel(), rig.train());
         var state = TrainTraction.state(rig.train());

@@ -48,7 +48,7 @@ public final class ExteriorRunningSound {
     private final Map<UUID, Double> speeds = new HashMap<>();
     private final Map<UUID, Equipment> equipment = new HashMap<>();
     private final Map<Id, Double> crossings = new HashMap<>();
-    /** Carriages CEE has reported a traction motor for; kept while the train exists, as CEE goes quiet when coasting. */
+    /** Remember motor carriage positions even when the train coasts. */
     private final Map<UUID, Set<Integer>> motors = new HashMap<>();
     private static final Map<UUID, Float> STOCK = new HashMap<>();
     private static final Map<UUID, Double> DRIVE = new HashMap<>();
@@ -276,10 +276,18 @@ public final class ExteriorRunningSound {
         });
     }
 
-    /** Remembers the carriages CEE voices as motor cars (its keys are ±(index + 1) per bogie). */
     private void learnMotors() {
-        for (var key : com.george_vi.electroenergetics.content.railway_electrification.sound_effects.ElectricTrainSounds.soundProperties.keySet()) {
-            motors.computeIfAbsent(key.getFirst(), unused -> new HashSet<>()).add(Math.abs(key.getSecond()) - 1);
+        for (var train : com.simibubi.create.CreateClient.RAILWAYS.trains.values()) {
+            if (!TrainSoundPacket.fresh(train.id)) {
+                continue;
+            }
+            var cars = motors.computeIfAbsent(train.id, unused -> new HashSet<>());
+            cars.clear();
+            for (int i = 0; i < train.carriages.size(); i++) {
+                if (net.createrealtrain.E235Formation.isE235Motor(train.carriages.get(i))) {
+                    cars.add(i);
+                }
+            }
         }
     }
 

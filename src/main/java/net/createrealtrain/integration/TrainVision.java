@@ -110,7 +110,7 @@ final class TrainVision {
         long age=Math.max(0,tick-info.displaySince());
         Page page;
         if (advertising) {
-            int ad=info.ad()>=2 ? info.ad()-2 : (int)(tick/300%3);
+            int ad=info.ad()>=2 && info.ad()<MediaLink.VIDEO ? info.ad()-2 : (int)(tick/300%3);
             page=Page.special(ad);
         } else if (info.emergency()) {
             page=EMERGENCY;

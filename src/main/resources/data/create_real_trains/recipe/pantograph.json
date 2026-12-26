@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "I I",
+    "QAQ"
+  ],
+  "key": {
+    "A": {
+      "item": "create:andesite_alloy"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "W": {
+      "item": "create_real_trains:high_capacity_wire"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:pantograph",
+    "count": 1
+  }
+}

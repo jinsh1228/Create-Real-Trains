@@ -1,15 +1,11 @@
 package net.createtraincontrol.client;
 
+import net.createtraincontrol.power.RailPower;
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.registry.CTBlocks;
-import net.createtraincontrol.registry.CTWires;
 
 import java.util.ArrayList;
 import java.util.List;
-import com.george_vi.electroenergetics.CEEWireTypes;
-import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
-import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
-import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
-import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
@@ -45,7 +41,6 @@ public final class RailwayTestWorld {
     private static final boolean CAPACITY = Boolean.getBoolean("createtraincontrol.capacityCheck");
     private static final int LEFT = CAPACITY ? -512 : -240;
     private static final int FAR_STATION = CAPACITY ? -488 : -216;
-    private static final int FAR_FEED = CAPACITY ? -496 : -208;
     private static final String[] NAMES = {"Diesel", "GTO", "IGBT", "SiC"};
     private static final List<Train> TRAINS = new ArrayList<>();
     private static final boolean[] VISITED_FAR = new boolean[4];
@@ -56,10 +51,6 @@ public final class RailwayTestWorld {
     private static boolean assembled;
 
     private RailwayTestWorld() { }
-
-    private static Block cee(String id) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", id));
-    }
 
     private static void command(ServerLevel level, String command) {
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(), command);
@@ -86,33 +77,17 @@ public final class RailwayTestWorld {
                 station(level, new BlockPos(x, -60, z + 3), new BlockPos(x, -60, z), true);
                 sign(level, new BlockPos(x + 2, -60, z + 3), NAMES[lane] + (x == 0 ? " HOME" : " FAR"), "直線往復試験", CAPACITY ? "512 m feeder test" : "240 m test track", "Create station");
             }
-            if (lane > 0) {
-                for (int x = LEFT; x <= 16; x += 16) {
-                    for (int y = -60; y <= -55; y++) {
-                        level.setBlock(new BlockPos(x, y, z - 3), AllBlocks.METAL_GIRDER.getDefaultState(), 3);
-                    }
-                    for (int dz = -2; dz <= 0; dz++) {
-                        level.setBlock(new BlockPos(x, -55, z + dz), AllBlocks.METAL_GIRDER.getDefaultState(), 3);
-                    }
-                    level.setBlock(new BlockPos(x, -54, z), cee("catenary_holder").defaultBlockState(), 3);
-                }
-                source(level, new BlockPos(FAR_FEED, -60, z + 6));
-                sign(level, new BlockPos(FAR_FEED + 2, -60, z + 6), lane == 2 ? "共通給電 DC 3000V" : "増設用 DC 3000V",
-                    lane == 2 ? "3線共通の遠方電源" : "正極は未接続", lane == 2 ? "Far end supply" : "Connect + to wire", "Return is grounded");
-            }
         }
         for (int x = 10; x <= 23; x++) {
             for (int z = -10; z <= 54; z++) {
                 level.setBlock(new BlockPos(x, -61, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
             }
         }
-        source(level, new BlockPos(20, -60, 32));
-        sign(level, new BlockPos(22, -60, 32), "共通給電 DC 3000V", "3線共通の電源", "Creative test source", "0: return / 1: +");
         sign(level, new BlockPos(12, -60, -8), CAPACITY ? "CFS RAILWAY 0.16" : "CFS RAILWAY 0.13", "4本の独立試験線", "Diesel / GTO", "IGBT / SiC");
         sign(level, new BlockPos(15, -60, -8), "運転手を右クリック", "時刻表を再開", "See worlds/README", "for test procedures");
         sign(level, new BlockPos(18, -60, -8), "電車は架線が必要", "燃料切れも試験可", "No onboard battery", "No creative motor");
         command(level, "tp @a 12 -59 -8 110 12");
-        for (String item : List.of("create:wrench", "create:super_glue", "create:goggles", CAPACITY ? "create_real_trains:high_capacity_wire_spool" : "electroenergetics:copper_wire_spool",
+        for (String item : List.of("create:wrench", "create:super_glue", "create:goggles", "create_real_trains:electrified_track",
             "create_real_trains:underfloor_gto_vvvf", "create_real_trains:underfloor_igbt_vvvf", "create_real_trains:underfloor_sic_vvvf")) {
             command(level, "give @a " + item);
         }
@@ -149,12 +124,6 @@ public final class RailwayTestWorld {
         return (StationBlockEntity)level.getBlockEntity(new BlockPos(home ? 0 : FAR_STATION, -60, lane * 16 + 3));
     }
 
-    private static void source(ServerLevel level, BlockPos pos) {
-        level.setBlock(pos, cee("creative_battery").defaultBlockState(), 3);
-        level.setBlock(pos.east().below(), Blocks.DIRT.defaultBlockState(), 3);
-        level.setBlock(pos.east(), cee("ground_rod").defaultBlockState(), 3);
-    }
-
     private static void sign(ServerLevel level, BlockPos pos, String... lines) {
         level.setBlock(pos, Blocks.OAK_SIGN.defaultBlockState().setValue(BlockStateProperties.ROTATION_16, 4), 3);
         if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
@@ -167,36 +136,30 @@ public final class RailwayTestWorld {
         }
     }
 
-    private static void wireSource(ServerLevel level, BlockPos pos) {
-        net.createtraincontrol.train.CeeVoltageSettings.set(level, pos, 3000);
-        var wires = InfrastructureSavedData.load(level);
-        wires.connect(new InWorldNode(0, pos), new InWorldNode(0, pos.east()), CAPACITY ? CTWires.HIGH_CAPACITY.get() : CEEWireTypes.IRON_BUS.get());
-    }
+    private static final ResourceLocation FEEDS = ResourceLocation.fromNamespaceAndPath("create_real_trains", "railway_test");
 
     private static void electrify(ServerLevel level) {
-        var wires = InfrastructureSavedData.load(level);
-        var source = new BlockPos(20, -60, 32);
-        wireSource(level, source);
+        var data = new CompoundTag();
         for (int lane = 1; lane <= 3; lane++) {
-            int z = lane * 16;
-            wireSource(level, new BlockPos(FAR_FEED, -60, z + 6));
-            for (int x = LEFT; x < 16; x += 16) {
-                if (CAPACITY) {
-                    net.createtraincontrol.train.HighCapacityCatenary.connect(wires, new BlockPos(x, -54, z), new BlockPos(x + 16, -54, z));
-                } else {
-                    wires.connectCatenary(new BlockPos(x, -54, z), new BlockPos(x + 16, -54, z));
-                }
+            var rails = new ArrayList<BlockPos>();
+            for (int x = 16; x >= LEFT; --x) {
+                rails.add(new BlockPos(x, -60, lane * 16));
             }
+            var source = RailPower.testPath(level, rails, 6, 3000);
+            data.putLong(NAMES[lane], source.asLong());
+            sign(level, source.north(3), NAMES[lane], "DC 3000 V", "Test feeder");
         }
-        var feeder = new BlockPos(16, -54, 32);
-        wires.connect(new InWorldNode(1, source), new InWorldNode(0, feeder), CAPACITY ? CTWires.HIGH_CAPACITY.get() : CEEWireTypes.IRON_BUS.get());
-        for (int z : new int[] {16, 48}) {
-            wires.connect(new InWorldNode(0, feeder), new InWorldNode(0, new BlockPos(16, -54, z)), CAPACITY ? CTWires.HIGH_CAPACITY.get() : CEEWireTypes.IRON_BUS.get());
-        }
-        var farFeeder = new BlockPos(FAR_FEED, -54, 32);
-        wires.connect(new InWorldNode(1, new BlockPos(FAR_FEED, -60, 38)), new InWorldNode(0, farFeeder), CAPACITY ? CTWires.HIGH_CAPACITY.get() : CEEWireTypes.IRON_BUS.get());
-        for (int z : new int[] {16, 48}) {
-            wires.connect(new InWorldNode(0, farFeeder), new InWorldNode(0, new BlockPos(FAR_FEED, -54, z)), CAPACITY ? CTWires.HIGH_CAPACITY.get() : CEEWireTypes.IRON_BUS.get());
+        // The regeneration checks also run against a saved test world after a restart.
+        level.getServer().getCommandStorage().set(FEEDS, data);
+    }
+
+    static void supply(ServerLevel level, double volts) {
+        var data = level.getServer().getCommandStorage().get(FEEDS);
+        for (int lane = 1; lane <= 3; lane++) {
+            String key = NAMES[lane];
+            if (!data.contains(key) || !RailPower.setVoltage(level, BlockPos.of(data.getLong(key)), volts)) {
+                throw new IllegalStateException("Missing " + key + " test substation. Rebuild the railway test world.");
+            }
         }
     }
 
@@ -248,10 +211,10 @@ public final class RailwayTestWorld {
             tank.tank().fill(new FluidStack(BuiltInRegistries.FLUID.get(ResourceLocation.fromNamespaceAndPath("createdieselgenerators", "diesel")), 16_000), IFluidHandler.FluidAction.EXECUTE);
         } else {
             for (int x : new int[] {4, 5}) {
-                level.setBlock(new BlockPos(x, -59, z), cee("red_electric_motor").defaultBlockState(), 3);
+                level.setBlock(new BlockPos(x, -59, z), RailBlocks.MOTOR.get().defaultBlockState(), 3);
             }
             level.setBlock(new BlockPos(4, -58, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
-            level.setBlock(new BlockPos(4, -57, z), cee("pantograph").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST), 3);
+            level.setBlock(new BlockPos(4, -57, z), RailBlocks.PANTOGRAPH.get().defaultBlockState(), 3);
         }
         if (Boolean.getBoolean("createtraincontrol.cabCheck")) {
             for (int x : new int[] {3, 4}) {

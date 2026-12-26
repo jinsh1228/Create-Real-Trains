@@ -60,6 +60,44 @@ public final class PassengerGameTests {
     }
 
     @GameTest(template="rail_yard",batch="e235_vision")
+    public static void announcementsFollowStationClock(GameTestHelper h) {
+        var state = new OnboardAnnouncements();
+        var lcd = new TrainVisionCycle();
+        var station = new java.util.UUID(4, 7);
+        String a = "海辺", b = "創造中央", key = "[MX07] 創造中央";
+        lcd.update(0, station, true, 0, 0);
+        h.assertTrue(state.cue(0, a, 0, b, "", false, lcd.since()).isEmpty(), "No PA while dwelling");
+        lcd.update(5, station, false, 1000, 1);
+        h.assertTrue(state.cue(5, "", 1, b, key, false, lcd.since()).isEmpty(), "Departure delay");
+        for (int tick : new int[] {45, 60}) {
+            h.assertTrue(state.cue(tick, "", 1, b, key, false, lcd.since()).equals("next"),
+                "A busy PA must keep this station until acknowledged");
+        }
+        state.consumed("next", lcd.since());
+        h.assertTrue(state.cue(65, "", 1, b, key, false, lcd.since()).isEmpty(), "One next announcement");
+        lcd.update(250, station, false, 420, 1);
+        for (int tick : new int[] {250, 275}) {
+            h.assertTrue(state.cue(tick, "", 1, b, key, lcd.approaching(), lcd.since()).equals("arrival"),
+                "An arbitrary station follows the LCD arrival even when its voice becomes ready late");
+        }
+        state.consumed("arrival", lcd.since());
+        lcd.update(350, station, false, 260, .1);
+        h.assertTrue(state.cue(350, "", .1, b, key, lcd.approaching(), lcd.since()).isEmpty(),
+            "Do not repeat during braking or after a custom announcement");
+        lcd.update(500, station, true, 0, 0);
+        state.cue(500, b, 0, a, "", false, lcd.since());
+        state.cue(505, "", .2, a, "MX08", false, 505);
+        h.assertTrue(state.cue(545, "", .2, a, "MX08", false, 505).equals("next")
+            && state.cue(550, "", .2, a, "MX09", false, 550).isEmpty(), "Discard departure on reroute");
+        state.cue(700, b, 0, a, "", false, 700);
+        state.cue(705, "", .2, a, "MX08", false, 705);
+        h.assertTrue(state.cue(745, "", .2, a, "MX08", false, 705).equals("next")
+            && state.cue(750, "", .2, a, "MX08", true, 750).equals("arrival"),
+            "Arrival replaces an unplayed departure on short hops");
+        h.succeed();
+    }
+
+    @GameTest(template="rail_yard",batch="e235_vision")
     public static void visionStages(GameTestHelper h) {
         var timing=new TrainVisionCycle();
         var stop=new java.util.UUID(1,2);
@@ -218,6 +256,13 @@ public final class PassengerGameTests {
             h.assertTrue(seq.ticks()>0 && resolved.parts().size()==seq.parts().size()
                 && seq.parts().size()<=64,"Unplayable CTCS sequence "+program.title());
         }
+        var arrival = E235PaLibrary.compose(YamanotePa.approach("arrival_left"), slots,
+            k -> AudioStore.find(server,k).orElseThrow());
+        var arrivalWords = arrival.parts().stream().filter(p -> p.type()==Part.Type.FILE).map(Part::audio).toList();
+        h.assertTrue(arrivalWords.contains(a.id()) && arrivalWords.contains(e.id())
+            && arrivalWords.contains(clips.get("ja_left").id()) && arrivalWords.contains(clips.get("en_left").id())
+            && !arrivalWords.contains(clips.get("en_jo").id()) && !arrivalWords.contains(clips.get("en_jy").id()),
+            "Arbitrary stations keep Japanese and English recordings and announce the configured side without a foreign prefix");
         var after=E235PaLibrary.compose(programs.get("after"),slots,k->AudioStore.find(server,k).orElseThrow());
         var ids=after.parts().stream().filter(p->p.type()==Part.Type.FILE).map(Part::audio).toList();
         h.assertTrue(ids.get(0).equals(a.id()) && ids.get(2).equals(b.id()) && ids.get(5).equals(e.id())
@@ -242,6 +287,25 @@ public final class PassengerGameTests {
                     h.assertTrue(files.contains(clips.get(lang+side).id())==step.endsWith(side),"Wrong door side "+step);
             }
         }
+        var jy = List.of("東京", "神田", "秋葉原", "御徒町", "上野", "鶯谷", "日暮里", "西日暮里", "田端", "駒込",
+            "巣鴨", "大塚", "池袋", "目白", "高田馬場", "新大久保", "新宿", "代々木", "原宿", "渋谷",
+            "恵比寿", "目黒", "五反田", "大崎", "品川", "高輪ゲートウェイ", "田町", "浜松町", "新橋", "有楽町");
+        for (int i = 0; i < jy.size(); i++) {
+            String code = String.format(java.util.Locale.ROOT, "%02d", i + 1);
+            String station = jy.get(i);
+            var pair = E235PaLibrary.onboardSlots(server, List.of(), new String[]{station, "JY" + code, "", "", ""});
+            String ja = pair.get("@ja_A");
+            h.assertTrue(ja != null && !ja.isBlank() && ja.equals(pair.get("@ja_A2")) && ja.equals(pair.get("@ja_B"))
+                && pair.get("@en_A").equals(AtosLibrary.clip("en_jy" + code).id())
+                && pair.get("@en_A").equals(pair.get("@en_B")), "Offline station names JY" + code);
+            h.assertTrue(ja.equals(AtosLibrary.clip("f_jy" + code).id()) == (i < 7 || i > 9),
+                "Keep the three dedicated onboard names ahead of the platform fallback " + station);
+        }
+        var edits = E235PaLibrary.onboardSlots(server, List.of(new Word(Var.STATION, "新宿", a.id()),
+            new Word(Var.STATION, "2:新宿", b.id()), new Word(Var.STATION, "en:新宿", e.id())),
+            new String[]{"新宿", "", "", "", ""});
+        h.assertTrue(a.id().equals(edits.get("@ja_A")) && b.id().equals(edits.get("@ja_A2"))
+            && e.id().equals(edits.get("@en_A")), "Offline JY fallback never replaces a custom recording");
         var custom=E235PaLibrary.onboardSlots(server,List.of(new Word(Var.STATION,"駒込",a.id())),
             new String[]{"駒込","","","",""});
         h.assertTrue(custom.get("@ja_A").equals(a.id()) && YamanotePa.code("田端（快速通過線3）").isEmpty(),

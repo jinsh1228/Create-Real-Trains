@@ -2,10 +2,8 @@ package net.createrealtrain.integration;
 
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.mcdragonlib.util.time.DLTime;
-import de.mrjulsen.mcdragonlib.util.time.VanillaTimeSystem;
-import java.util.ArrayList;
+import net.createtraincontrol.compat.Mods;
+import net.createtraincontrol.lcd.compat.PassengerNavigator;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -25,26 +23,16 @@ final class NavigatorDelays {
     private NavigatorDelays() {}
 
     static int minutes(long ticks) {
-        // Same clock and time system as the Navigator / CTCS time shown in the header.
-        double value=DLTime.fromGameTicks(ticks,VanillaTimeSystem.INSTANCE)
-            .toGameMinutes(DLTime.defaultTimeSystem());
-        return (int)Math.clamp(Math.round(value),0,1440);
+        return Mods.NAVIGATOR ? PassengerNavigator.minutes(ticks) : (int) Math.clamp(Math.round(ticks * .06), 0, 1440);
     }
 
     private static Frame read(int tick) {
-        if (!RailwayBackendApi.isActive()) return new Frame(tick,List.of());
-        List<Report> reports=new ArrayList<>();
-        for (var report:RailwayBackendApi.getDisruptions()) {
-            // A single cancelled run does not imply a line-wide suspension.
-            if (!report.delayed() || report.cancelled() || report.currentDelay()<=0) continue;
-            String line=RailwayBackendApi.getTrain(report.trainId()).filter(t->t.hasLine())
-                .map(t->t.line().name()).orElse("");
-            var cause=report.primaryCause().map(c->c.causeId())
-                .filter(id->id.getNamespace().equals("createrailwaysnavigator"))
-                .map(id->Cause.from(id.getPath())).orElse(Cause.UNKNOWN);
-            reports.add(new Report(report.trainId(),line,minutes(report.currentDelay()),cause));
+        try {
+            return new Frame(tick, PassengerNavigator.reports().stream()
+                .map(r -> new Report(r.train(), r.line(), r.minutes(), Cause.from(r.cause()))).toList());
+        } catch (LinkageError e) {
+            return new Frame(tick, List.of());
         }
-        return new Frame(tick,List.copyOf(reports));
     }
 
     static int rank(boolean own, boolean sameGraph, String line, Name self, Collection<Name> transfers) {
@@ -56,6 +44,9 @@ final class NavigatorDelays {
     }
 
     static Bulletin forTrain(MinecraftServer server, Train train, Name self, Collection<Name> transfers) {
+        if (!Mods.NAVIGATOR) {
+            return ServiceInformation.NONE;
+        }
         Frame frame=frames.get(server);
         int tick=server.getTickCount();
         if (frame==null || tick-frame.tick>=20 || tick<frame.tick) {

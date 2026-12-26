@@ -34,20 +34,14 @@ public final class ControlComputerPonderScenes {
                 scene.idle(12);
             }
         }
-        scene.world().showSection(util.select().position(6, 1, 6), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(5, 1, 5, 7, 4, 7), Direction.DOWN);
         scene.world().showSection(util.select().fromTo(3, 2, 4, 6, 3, 4), Direction.DOWN);
         scene.rotateCameraY(180);
         scene.idle(20);
-        var wires = new com.george_vi.electroenergetics.ponder.WireConnectionInstructions(scene);
-        for (int node = 0; node < 2; node++) {
-            var source = new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(6, 1, 6));
-            var computer = new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(1, 1, 4));
-            var board = new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, util.grid().at(3, 2, 4));
-            wires.createConnection(source, computer, com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
-            wires.createConnection(source, board, com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
-        }
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(6, 1, 6), util.vector().centerOf(1, 1, 4), 110);
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(6, 1, 6), util.vector().centerOf(3, 2, 4), 110);
         scene.overlay().showText(120)
-            .text("Connect CEE to the two terminals on the lower rear of the rack and to the LCD terminals at its lower left when viewed from behind.")
+            .text("Supply FE from the rear of the rack and the LCD power board, or supply both from a nearby railway substation.")
             .pointAt(util.vector().centerOf(1, 1, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.rotateCameraY(-180);
@@ -70,7 +64,7 @@ public final class ControlComputerPonderScenes {
         scene.world().modifyBlockEntity(util.grid().at(6, 2, 4), DisplayBoardBlockEntity.class,
             board -> board.previewMediaForPonder(4, 2, DisplayBoardBlockEntity.VIDEO, ""));
         scene.overlay().showText(140)
-            .text("The image viewer and video player need Create: Media Systems 1.7.1 or later. Copy a URL, then right-click the address bar to paste it. CMS must allow that host.")
+            .text("Copy an image or video address and right-click the address bar. Use a resource pack or a trusted media origin.")
             .pointAt(util.vector().centerOf(5, 3, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(150);
         scene.world().modifyBlockEntity(util.grid().at(6, 2, 4), DisplayBoardBlockEntity.class,
@@ -95,7 +89,7 @@ public final class ControlComputerPonderScenes {
             }
         }
         scene.world().showSection(util.select().fromTo(1, 1, 2, 2, 3, 4), Direction.DOWN);
-        scene.world().showSection(util.select().position(6, 1, 6), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(5, 1, 5, 7, 4, 7), Direction.DOWN);
         scene.world().showSection(util.select().fromTo(3, 2, 4, 6, 3, 4), Direction.DOWN);
         scene.world().modifyBlockEntity(util.grid().at(6, 2, 4), DisplayBoardBlockEntity.class,
             board -> board.previewComputerForPonder(4, 2));

@@ -29,9 +29,8 @@ abstract class E235TrainMixin {
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
-    private void createrealtrain$prepareCollectors(Level level, CallbackInfo ci) {
+    private void createrealtrain$updateAuxiliary(Level level, CallbackInfo ci) {
         Train train = (Train)(Object)this;
-        E235Power.prepare(train);
         net.createrealtrain.platform.StationPassengerDoors.tick(train, level);
         net.createrealtrain.E235Auxiliary.tick(train,level);
         if (Double.isNaN(createrealtrain$previousTrackSpeed)) createrealtrain$previousTrackSpeed = train.speed;

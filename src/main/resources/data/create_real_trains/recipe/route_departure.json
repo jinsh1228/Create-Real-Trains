@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "BBB",
+    " D "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:iron_bars"
+    },
+    "D": {
+      "item": "create_real_trains:route_indicator"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:route_departure",
+    "count": 1
+  }
+}

@@ -40,6 +40,12 @@ public final class OnboardDisplay {
         }
         if (kind==0 && TrainVision.render(pose,buffers,carriage,state,width,height,negative,false,mc.level.getGameTime())) return;
         if (kind == 1) {
+            if (state != null && !car.video.isEmpty() && !state.info().emergency()
+                    && (state.info().ad() == 0 || state.info().ad() == MediaLink.VIDEO)
+                    && net.createtraincontrol.displayboard.client.BoardVideos.advertisement(
+                        pose, buffers, width, height, car.video, mc.level.getGameTime())) {
+                return;
+            }
             TrainVision.render(pose, buffers, carriage, state, width, height, negative, true, mc.level.getGameTime());
             return;
         }

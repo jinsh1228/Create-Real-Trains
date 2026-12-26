@@ -1,5 +1,6 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
@@ -10,12 +11,8 @@ import com.simibubi.create.Create;
 import net.createtraincontrol.train.TrainAssemblyData;
 import net.createtraincontrol.train.TractionConfig;
 import net.createtraincontrol.train.TrainTraction;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -107,8 +104,8 @@ public class TrainMassGameTests {
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 260)
-    public static void simultaneousTrainsSagOnlyTheirSharedCeeSupply(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+    public static void simultaneousTrainsSagOnlyTheirSharedSupply(GameTestHelper h) {
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var shared = new ArrayList<TrainTractionGameTests.Rig>();
         for (int i = 0; i < 8; i++) {
             var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor, motor);
@@ -121,35 +118,22 @@ public class TrainMassGameTests {
         TrainTractionGameTests.body(isolated, 0, Blocks.IRON_BLOCK.defaultBlockState(), 200);
         TrainTraction.update(h.getLevel(), isolated.train());
         Create.RAILWAYS.trains.put(isolated.train().id, isolated.train());
-        var sourceBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery"));
-        var first = new BlockPos(2, 2, 6);
-        var second = new BlockPos(6, 2, 6);
-        h.setBlock(first, sourceBlock);
-        h.setBlock(second, sourceBlock);
-        var probe = new TrainTractionGameTests.NetworkProbe(h, first, shared);
+        var probe = new TrainTractionGameTests.NetworkProbe(shared);
         probe.sharedFeedOhms = .8;
         probe.activeCount = 1;
-        var independent = new TrainTractionGameTests.NetworkProbe(h, second, List.of(isolated));
+        var independent = new TrainTractionGameTests.NetworkProbe(List.of(isolated));
         independent.sharedFeedOhms = .8;
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(probe);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(independent);
         double[] baseline = new double[5];
         Runnable close = () -> { probe.close(); independent.close(); };
-        h.runAfterDelay(15, () -> {
-            for (var pos : List.of(first, second)) {
-                var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(h.getLevel()).getDevice(h.absolutePos(pos),
-                    com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-                source.voltage = 3000;
-                source.acFrequency = 0;
-            }
-        });
         h.runAfterDelay(60, () -> {
             try {
                 baseline[0] = TrainTraction.state(shared.getFirst().train()).voltage;
                 baseline[1] = shared.getFirst().train().maxSpeed();
                 baseline[2] = TrainTraction.state(isolated.train()).voltage;
                 baseline[3] = isolated.train().maxSpeed();
-                h.assertTrue(baseline[0] > 1900 && baseline[1] > 0, "A single train starts on the real common CEE feeder");
+                h.assertTrue(baseline[0] > 1900 && baseline[1] > 0, "A single train starts on the common test feeder");
                 probe.activeCount = 4;
             } catch (RuntimeException | Error failure) {
                 close.run();
@@ -161,7 +145,7 @@ public class TrainMassGameTests {
                 double voltage = TrainTraction.state(shared.getFirst().train()).voltage;
                 h.assertTrue(voltage < baseline[0] && shared.getFirst().train().maxSpeed() < baseline[1], "Four simultaneous train loads lower measured feeder voltage and native train speed");
                 h.assertTrue(Math.abs(TrainTraction.state(isolated.train()).voltage - baseline[2]) < 1
-                    && Math.abs(isolated.train().maxSpeed() - baseline[3]) < .001, "An independent CEE feeder keeps its voltage and speed");
+                    && Math.abs(isolated.train().maxSpeed() - baseline[3]) < .001, "An independent test feeder keeps its voltage and speed");
                 org.slf4j.LoggerFactory.getLogger(TrainMassGameTests.class).info("TRAINS SHARED: 1 train {} V -> 4 trains {} V; separate feeder {} V", baseline[0], voltage, TrainTraction.state(isolated.train()).voltage);
                 baseline[4] = voltage;
                 probe.activeCount = 8;
@@ -175,7 +159,7 @@ public class TrainMassGameTests {
                 var state = TrainTraction.state(shared.getFirst().train());
                 org.slf4j.LoggerFactory.getLogger(TrainMassGameTests.class).info("TRAINS SHARED: 8 trains {} V, catenary share {}", state.voltage, state.supplyFactor);
                 h.assertTrue(state.voltage > 1900 && state.voltage < baseline[4] && state.supplyFactor < 1 && shared.getFirst().train().maxSpeed() > 0,
-                    "Eight real simultaneous loads cut their current back above CEE's low-voltage stop rather than borrowing power from the independent supply");
+                    "Eight simultaneous test loads cut their current back above the low-voltage cutoff rather than borrowing power from the independent supply");
                 h.assertTrue(isolated.train().maxSpeed() > 0, "The separate feeder still powers its train");
                 probe.activeCount = 1;
             } catch (RuntimeException | Error failure) {
@@ -186,7 +170,7 @@ public class TrainMassGameTests {
         h.runAfterDelay(220, () -> {
             try {
                 h.assertTrue(shared.getFirst().train().maxSpeed() > 0 && Math.abs(TrainTraction.state(shared.getFirst().train()).voltage - baseline[0]) < 1,
-                    "Removing the other train loads recovers real CEE voltage and available speed");
+                    "Removing the other train loads recovers line voltage and available speed");
                 h.succeed();
             } finally {
                 close.run();

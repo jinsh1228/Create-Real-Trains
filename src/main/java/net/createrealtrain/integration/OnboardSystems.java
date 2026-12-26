@@ -32,6 +32,21 @@ public final class OnboardSystems {
     private static final Map<Train, TrainVisionCycle> DISPLAYS = new java.util.WeakHashMap<>();
     static Consumer<State> onState = packet -> {};
 
+    static Consumer<Ad> onAd = packet -> { };
+
+    record Ad(int vehicle, String url) implements CustomPacketPayload {
+        static final Type<Ad> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("create_real_trains", "ad_clip"));
+        static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, Ad> CODEC = StreamCodec.of((buf, ad) -> {
+            buf.writeVarInt(ad.vehicle);
+            buf.writeUtf(ad.url, 2048);
+        }, buf -> new Ad(buf.readVarInt(), buf.readUtf(2048)));
+
+        @Override
+        public Type<Ad> type() {
+            return TYPE;
+        }
+    }
+
     private OnboardSystems() {}
 
     public static void register(IEventBus bus) {
@@ -48,7 +63,7 @@ public final class OnboardSystems {
 
     record State(int vehicle, float speed, DestinationNames.Route route,
                  float collectorHeight, List<PosterAds.Card> posters,
-                 int flowerMonth, long flowerSince, CabLights cabLights, PassengerInfo info, CabReading cab)
+                 int flowerMonth, long flowerSince, CabLights cabLights, PassengerInfo info, CabReading cab, int snow)
             implements CustomPacketPayload {
         static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("create_real_trains", "onboard"));
 
@@ -62,6 +77,7 @@ public final class OnboardSystems {
             buf.writeEnum(s.cabLights);
             s.info.write(buf);
             CabReading.write(buf,s.cab);
+            buf.writeVarInt(s.snow);
         }, buf -> {
             int vehicle=buf.readVarInt();
             float speed=buf.readFloat();
@@ -71,16 +87,21 @@ public final class OnboardSystems {
             for (int i=0;i<PosterAds.SLOTS;i++) posters.add(new PosterAds.Card(buf.readUtf(PosterAds.TEXT_LIMIT),buf.readVarInt()-1));
             int month = buf.readUnsignedByte();
             long since = month == 0 ? 0L : buf.readVarLong();
-            return new State(vehicle,speed,route,height,posters,month,since,buf.readEnum(CabLights.class),PassengerInfo.read(buf),CabReading.read(buf));
+            return new State(vehicle,speed,route,height,posters,month,since,buf.readEnum(CabLights.class),PassengerInfo.read(buf),
+                CabReading.read(buf),buf.readVarInt() & RoofSnow.MASK);
         });
         @Override public Type<State> type() { return TYPE; }
     }
 
     private static void packets(RegisterPayloadHandlersEvent event) {
-        event.registrar("14").playToClient(State.TYPE, State.CODEC, (p, ctx) -> onState.accept(p));
+        event.registrar("14").playToClient(Ad.TYPE, Ad.CODEC, (p, ctx) -> onAd.accept(p));
+        event.registrar("15").playToClient(State.TYPE, State.CODEC, (p, ctx) -> onState.accept(p));
     }
 
     private static final class Telemetry {
+        String video = "";
+        long nextAdSync;
+        final RoofSnow snow = new RoofSnow();
         int flowerMonth;
         long flowerSince;
         final Map<UUID,java.util.Set<Integer>> knownMaps = new HashMap<>();
@@ -161,7 +182,6 @@ public final class OnboardSystems {
             var route=route(train,StationNames.get(event.getServer()),seibu,next);
             var info=PassengerInfo.of(train,event.getServer(),route,backwards,next,
                 DISPLAYS.computeIfAbsent(train,key -> new TrainVisionCycle()));
-            if (!seibu) OnboardAnnouncements.tick(event.getServer(),train,route,info,next);
             var sign=RailServices.sign(train.id);
             if (!seibu && sign!=null && !sign.destination().isBlank() && !DestinationNames.isService(route.terminal().ja())
                     && ScheduleSigns.of(train.runtime).directionStations().isEmpty()) {
@@ -172,6 +192,7 @@ public final class OnboardSystems {
                     && ScheduleSigns.of(train.runtime).directionStations().isEmpty()) {
                 route=new DestinationNames.Route(route.current(),route.next(),info.stops().getLast().name());
             }
+            if (!seibu) OnboardAnnouncements.tick(event.getServer(),train,route,info,next);
             for (var carriage : train.carriages) {
                 for (var dim : carriage.getPresentDimensions()) {
                     var car = carriage.getDimensional(dim).entity.get();
@@ -196,8 +217,20 @@ public final class OnboardSystems {
                     }
                     var packet = new State(car.getId(), (float) speed, route,
                         net.createrealtrain.E235Power.collectorHeight(car),posters,flowers,reading.flowerSince,cabLights,info,
-                        seibu || E235Layout.isCoach(car.getContraption()) ? null : CabReading.sample(train,car,cabLights));
+                        seibu || E235Layout.isCoach(car.getContraption()) ? null : CabReading.sample(train,car,cabLights),
+                        reading.snow.update(level, car, speed));
                     PacketDistributor.sendToPlayersTrackingEntity(car, packet);
+                    // A late viewer joins the same world-clock frame without per-tick URL traffic.
+                    String url = info.ad() == 0 || info.ad() == MediaLink.VIDEO
+                        ? MediaLink.address(MediaLink.displaySource(train, body.nbt())) : "";
+                    if (url.length() > 2048) {
+                        url = "";
+                    }
+                    if (!url.equals(reading.video) || !url.isEmpty() && level.getGameTime() >= reading.nextAdSync) {
+                        PacketDistributor.sendToPlayersTrackingEntity(car, new Ad(car.getId(), url));
+                        reading.video = url;
+                        reading.nextAdSync = level.getGameTime() + 40;
+                    }
                 }
             }
         }

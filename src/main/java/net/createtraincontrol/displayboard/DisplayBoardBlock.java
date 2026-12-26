@@ -1,17 +1,10 @@
 package net.createtraincontrol.displayboard;
 
-import java.util.Map;
-
-import com.george_vi.electroenergetics.devices.device.SimulatedDeviceType;
-import com.george_vi.electroenergetics.foundation.base.SimpleElectricalDeviceBlock;
-import com.george_vi.electroenergetics.foundation.nodes.NodeConfigurator;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.foundation.block.IBE;
 
-import net.createtraincontrol.compat.electro.ResistiveLoadDevice;
 import net.createtraincontrol.computer.MicrocomputerEntity;
 import net.createtraincontrol.registry.CTBlocks;
-import net.createtraincontrol.registry.CTDevices;
 import net.createtraincontrol.registry.CTItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,21 +32,20 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * One panel of a liquid crystal screen. Three blocks share this class: the plain LCD board has no CEE terminals and is
+ * One panel of a liquid crystal screen. Three blocks share this class: the plain LCD board has no power terminals and is
  * powered through the power board it touches; the power board and the micro power board carry the two terminals at the back, and the
  * micro power board has a microcomputer built in. A screen takes its power from exactly one of these, see {@link BoardStructure}.
  */
-public final class DisplayBoardBlock extends SimpleElectricalDeviceBlock<ResistiveLoadDevice> implements IBE<DisplayBoardBlockEntity>, IWrenchable {
+public final class DisplayBoardBlock extends Block implements IBE<DisplayBoardBlockEntity>, IWrenchable {
     /** PLAIN: no terminals. POWER: terminals. MICRO: terminals and a built-in microcomputer. */
     public enum Kind {
         PLAIN, POWER, MICRO;
 
-        /** Whether this kind can carry the CEE terminals of its screen. */
+        /** Whether this kind can carry the power terminals of its screen. */
         public boolean feeds() {
             return this != PLAIN;
         }
@@ -61,7 +53,6 @@ public final class DisplayBoardBlock extends SimpleElectricalDeviceBlock<Resisti
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty TERMINALS = BooleanProperty.create("terminals");
-    private static final NodeConfigurator NODES = new NodeConfigurator.Builder().add(4.5f, 4, 16).add(11.5f, 4, 16).simple(Direction.NORTH);
     private final Kind kind;
 
     public DisplayBoardBlock(Properties properties, Kind kind) {
@@ -112,21 +103,6 @@ public final class DisplayBoardBlock extends SimpleElectricalDeviceBlock<Resisti
     }
 
     @Override
-    public SimulatedDeviceType<ResistiveLoadDevice> getDevice() {
-        return CTDevices.RESISTIVE_LOAD.get();
-    }
-
-    @Override
-    public Map<Integer, Vec3> getNodePositions(Level level, BlockPos pos, BlockState state) {
-        return kind.feeds() && state.getValue(TERMINALS) ? NODES.getNodes(state.getValue(FACING)) : Map.of();
-    }
-
-    @Override
-    public Vec3 getNodePosition(Level level, BlockPos pos, BlockState state, int node) {
-        return kind.feeds() && state.getValue(TERMINALS) ? NODES.getNodePos(state.getValue(FACING), node) : null;
-    }
-
-    @Override
     public Class<DisplayBoardBlockEntity> getBlockEntityClass() {
         return DisplayBoardBlockEntity.class;
     }
@@ -166,7 +142,7 @@ public final class DisplayBoardBlock extends SimpleElectricalDeviceBlock<Resisti
         if (state.getValue(TERMINALS) != terminals) {
             BlockState next = state.setValue(TERMINALS, terminals);
             if (level.setBlock(pos, next, Block.UPDATE_CLIENTS)) {
-                ensureNodesExist(level, pos, next);
+                level.invalidateCapabilities(pos);
             }
         }
     }

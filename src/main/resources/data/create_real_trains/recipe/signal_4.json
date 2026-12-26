@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " L ",
+    "I3I"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "minecraft:redstone_lamp"
+    },
+    "3": {
+      "item": "create_real_trains:signal_3"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:signal_4",
+    "count": 1
+  }
+}

@@ -8,7 +8,7 @@
   ],
   "key": {
     "C": {
-      "item": "electroenergetics:copper_wire"
+      "item": "create:copper_sheet"
     },
     "S": {
       "item": "create:iron_sheet"

@@ -1,12 +1,15 @@
 package net.createtraincontrol.gametest;
 
+import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.power.PantographBlock;
+import net.createtraincontrol.power.PantographContact;
+import net.createtraincontrol.power.RailBlocks;
+import net.createtraincontrol.power.RailPower;
 import net.createtraincontrol.CreateTrainControl;
 import net.createtraincontrol.registry.CTBlocks;
 
 import java.util.List;
 import java.util.UUID;
-import com.george_vi.electroenergetics.config.CEEConfigs;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.CarriageContraption;
@@ -27,12 +30,11 @@ import net.createtraincontrol.train.TrainTraction;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -110,10 +112,10 @@ public class RailwayNavigationGameTests {
             h.assertTrue(train.speed == 0 && train.carriages.getFirst().getLeadingPoint().position == 20,
                 "The actual Train tick must not manufacture movement through the station-creep path");
         }
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         try (var fixture = track(h, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor)) {
             var train = fixture.rig().train();
-            ((ICEETrainExtension)train).getElectricTrainData().hasCreativeSource = true;
+            TrainElectric.get(train).hasCreativeSource = true;
             TrainTraction.update(h.getLevel(), train);
             var state = TrainTraction.state(train);
             train.targetSpeed = state.assembly.performance().nominalSpeed();
@@ -488,10 +490,10 @@ public class RailwayNavigationGameTests {
     }
 
     @GameTest(template = "test_empty")
-    public static void accumulatorAccountingSurvivesNoCeeSimulationWithoutDoubleDebit(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+    public static void accumulatorAccountingWithoutLinePowerDebitsOnlyOnce(GameTestHelper h) {
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var rig = TrainTractionGameTests.rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor);
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+        var data = TrainElectric.get(rig.train());
         data.accumulators = 1;
         data.accumulatorCharge = 1;
         TrainTraction.update(h.getLevel(), rig.train());
@@ -499,16 +501,12 @@ public class RailwayNavigationGameTests {
         rig.train().targetSpeed = state.assembly.performance().nominalSpeed();
         state.demandUntil = TrainTraction.currentTick() + 3;
         TrainTraction.update(h.getLevel(), rig.train());
-        h.assertTrue(state.mechanicalWatts > 0 && state.usingBattery, "Actual traction can use an onboard CEE accumulator without catenary");
+        h.assertTrue(state.mechanicalWatts > 0 && state.usingBattery, "Actual traction can use an onboard accumulator without catenary");
         TrainTraction.accountBattery(rig.train());
-        double expected = 1 - 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorOnTrain.get();
-        h.assertTrue(Math.abs(data.accumulatorCharge - expected) < 1e-12, "The battery is not free when no CEE simulation has completed this tick");
+        double expected = 1 - 1d / TrainElectric.DISCHARGE_TICKS;
+        h.assertTrue(Math.abs(data.accumulatorCharge - expected) < 1e-12, "The controller debits one drive tick without line power");
         TrainTraction.accountBattery(rig.train());
         h.assertTrue(Math.abs(data.accumulatorCharge - expected) < 1e-12, "Repeated callbacks do not charge the same tick twice");
-        state.lastBatteryAccountedTick = -1;
-        state.lastCeeBatteryTick = TrainTraction.currentTick();
-        TrainTraction.accountBattery(rig.train());
-        h.assertTrue(Math.abs(data.accumulatorCharge - expected) < 1e-12, "CEE's own timed discharge is not debited again by CRT");
         data.accumulatorCharge = 0;
         TrainTraction.update(h.getLevel(), rig.train());
         h.assertTrue(state.mechanicalWatts == 0 && rig.train().maxSpeed() == 0, "An exhausted battery removes both propulsion and available speed");
@@ -516,102 +514,122 @@ public class RailwayNavigationGameTests {
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 180)
-    public static void nativePantographCollectsFromRealCatenaryAndDisconnects(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
-        var fixture = track(h, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor);
-        var train = fixture.rig().train();
-        var carriage = train.carriages.getFirst();
-        var entry = new com.george_vi.electroenergetics.content.railway_electrification.pantograph.TrainPantographEntry(
-            new BlockPos(0, 1, 0), new BlockPos(0, 1, 0), com.george_vi.electroenergetics.CEEPantographTypes.STANDARD.get(), true, true);
-        var contacts = (com.george_vi.electroenergetics.mixin_interfaces.IPantographList)carriage;
-        contacts.electroEnergetics$setElectricMotor(true);
-        contacts.electroEnergetics$setPantographList(List.of(entry));
-        ((ICEETrainExtension)train).getElectricTrainData().pantographs.add(entry);
-        var dce = carriage.getDimensional(h.getLevel());
-        Vec3 pivot = ((Vec3)dce.rotationAnchors.getFirst()).add((Vec3)dce.rotationAnchors.getSecond()).scale(.5);
-        int x = net.minecraft.util.Mth.floor(pivot.x);
-        int y = net.minecraft.util.Mth.floor(pivot.y + 1 + entry.type.topOffset + entry.type.reach / 2);
-        int z = net.minecraft.util.Mth.floor(pivot.z);
-        var first = new BlockPos(x, y, z - 4);
-        var last = new BlockPos(x, y, z + 4);
-        var battery = first.offset(2, -3, 0);
-        var earth = battery.east();
-        var holder = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "catenary_holder"));
-        var source = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery"));
-        var ground = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "ground_rod"));
-        for (var pos : List.of(first, last)) {
-            h.getLevel().setBlock(pos, holder.defaultBlockState(), 3);
+    public static void nativePantographDisconnectClearsTractionImmediately(GameTestHelper h) {
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
+        var collector = RailBlocks.PANTOGRAPH.get().defaultBlockState();
+        try (var fixture = track(h, collector, motor, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState())) {
+            var train = fixture.rig().train();
+            var car = train.carriages.getFirst();
+            var entity = fixture.rig().entities().getFirst();
+            car.getDimensional(h.getLevel()).alignEntity(entity);
+            TrainTraction.update(h.getLevel(), train);
+            var bus = TrainElectric.get(train);
+            // The contact follows the collector block, not the leading wheel.
+            var rail = BlockPos.containing(entity.toGlobalVector(Vec3.atBottomCenterOf(BlockPos.ZERO), 1)).below();
+            var adjacent = List.of(rail.east().north(), rail.east(), rail.east().south());
+            var remote = RailPower.testPath(h.getLevel(),adjacent,6,1500);
+            try {
+                h.assertTrue(!RailPower.wired(train), "An adjacent track must stay electrically isolated");
+            } finally {
+                RailPower.clearTestPath(h.getLevel(),remote,adjacent);
+            }
+            var path = List.of(rail.north(), rail, rail.south());
+            var source = RailPower.testPath(h.getLevel(), path, 6, 1500);
+            try {
+                TrainTraction.update(h.getLevel(), train);
+                var state = TrainTraction.state(train);
+                h.assertTrue(bus.pantographs.equals(List.of(0)) && state.voltage > 1400 && state.potentialWatts > 0,
+                    "The collector receives the local DC section supply from the physical train position");
+                h.assertTrue(RailPower.setVoltage(h.getLevel(), source, 0), "The fixture feeder disconnects");
+                TrainTraction.update(h.getLevel(), train);
+                h.assertTrue(state.voltage == 0 && state.potentialWatts == 0 && state.electricalWatts == 0,
+                    "The previous line reading disappears when the supply fails");
+                h.assertTrue(RailPower.setVoltage(h.getLevel(), source, 1500), "The fixture feeder reconnects");
+                TrainTraction.update(h.getLevel(), train);
+                h.assertTrue(state.voltage > 1400, "The line recovers without reassembling the train");
+                car.getLeadingPoint().position += 8;
+                car.getTrailingPoint().position += 8;
+                car.updateContraptionAnchors();
+                car.getDimensional(h.getLevel()).alignEntity(entity);
+                TrainTraction.update(h.getLevel(), train);
+                h.assertTrue(!RailPower.wired(train) && state.voltage == 0 && state.potentialWatts == 0,
+                    "Passing the end of the catenary clears the grid connection in the same tick");
+            } finally {
+                RailPower.clearTestPath(h.getLevel(), source, path);
+            }
         }
-        h.getLevel().setBlock(battery, source.defaultBlockState(), 3);
-        h.getLevel().setBlock(earth.below(), Blocks.DIRT.defaultBlockState(), 3);
-        h.getLevel().setBlock(earth, ground.defaultBlockState(), 3);
-        TrainTractionGameTests.body(h, fixture.rig(), 0, Blocks.IRON_BLOCK.defaultBlockState(), 16_000d);
-        TrainTraction.update(h.getLevel(), train);
-        train.targetSpeed = TrainTraction.state(train).assembly.performance().nominalSpeed();
-        TrainTraction.state(train).demandUntil = TrainTraction.currentTick() + 200;
-        Create.RAILWAYS.trains.put(train.id, train);
-        Runnable close = () -> {
-            for (var pos : List.of(first, last, battery, earth, earth.below())) {
-                h.getLevel().removeBlock(pos, false);
-            }
-            fixture.close();
-        };
-        h.runAfterDelay(15, new Runnable() {
-            int waited;
+        h.succeed();
+    }
 
-            @Override
-            public void run() {
-                var sd = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(h.getLevel());
-                var terminals = List.of(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(1, battery),
-                    new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(0, battery),
-                    new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(0, first),
-                    new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(0, earth));
-                if (!sd.getNodes().containsAll(terminals)) {
-                    if (++waited < 50) {
-                        h.runAfterDelay(1, this);
-                    } else {
-                        close.run();
-                        h.fail("CEE fixture terminals did not finish registering before wiring");
-                    }
-                    return;
-                }
+    @GameTest(template = "test_empty")
+    public static void mountedCollectorsFollowEachBlockOnAndOffScreen(GameTestHelper h) {
+        try (var fixture = track(h, RailBlocks.MOTOR.get().defaultBlockState())) {
+            var train = fixture.rig().train();
+            var car = train.carriages.getFirst();
+            var d = car.getDimensional(h.getLevel());
+            var entity = fixture.rig().entities().getFirst();
+            d.alignEntity(entity);
+            var blocks = entity.getContraption().getBlocks();
+            var auto = RailBlocks.PANTOGRAPH.get().defaultBlockState();
+            var front = new BlockPos(0, 2, 0);
+            var rear = new BlockPos(0, 2, 6);
+            blocks.put(front, new StructureBlockInfo(front, auto, null));
+            blocks.put(rear, new StructureBlockInfo(rear, auto, null));
+            TrainElectric.invalidate(entity);
+            h.assertTrue(TrainElectric.get(train).collectors(0).size() == 2, "Keep both local mounts on the same carriage");
+            var base = entity.toGlobalVector(Vec3.atBottomCenterOf(rear), 1);
+            var rail = BlockPos.containing(base).below(3);
+            var path = List.of(rail.north(2), rail.north(), rail, rail.south(), rail.south(2));
+            var supply = RailPower.testPath(h.getLevel(), path, 6, 1500);
+            try {
+                double height = RailPower.height(entity, rear);
+                h.assertTrue(height > 0 && Math.abs(height + base.y - rail.getY() - 6) < .001
+                    && RailPower.height(entity, front) == 0 && RailPower.voltage(train) > 1400,
+                    "Only the rear mount touches a real span six blocks from the bogey");
+                var reference = d.entity;
                 try {
-                    var device = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(h.getLevel()).getDevice(battery,
-                        com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-                    device.voltage = 3000;
-                    device.acFrequency = 0;
-                    sd.connectCatenary(first, last);
-                    sd.connect(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(1, battery),
-                        new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(0, first), com.george_vi.electroenergetics.CEEWireTypes.IRON_BUS.get());
-                    sd.connect(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(0, battery),
-                        new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(0, earth), com.george_vi.electroenergetics.CEEWireTypes.IRON_BUS.get());
-                } catch (RuntimeException | Error failure) {
-                    close.run();
-                    throw failure;
+                    d.entity = new java.lang.ref.WeakReference<>(null);
+                    h.assertTrue(RailPower.voltage(train) > 1400 && Math.abs(RailPower.height(entity, rear) - height) < .001,
+                        "Rotated local mounts remain aligned without a carriage entity");
+                } finally {
+                    d.entity = reference;
                 }
-                h.runAfterDelay(50, () -> {
-                    try {
-                        var state = TrainTraction.state(train);
-                        h.assertTrue(entry.node != null && entry.pos != null && state.voltage > 1900 && state.electricalWatts > 300_000 && state.mechanicalWatts > 100_000,
-                            "CEE's native pantograph search, catenary cut and real solver supply CRT traction: voltage=" + state.voltage + ", input=" + state.electricalWatts + ", contact=" + entry.pos);
-                        h.getLevel().removeBlock(first, false);
-                        h.getLevel().removeBlock(last, false);
-                    } catch (RuntimeException | Error failure) {
-                        close.run();
-                        throw failure;
-                    }
-                });
-                h.runAfterDelay(80, () -> {
-                    try {
-                        h.assertTrue(train.maxSpeed() == 0 && TrainTraction.state(train).mechanicalWatts == 0,
-                            "Removing the real catenary holders stops traction without a synthetic network probe");
-                        h.succeed();
-                    } finally {
-                        close.run();
-                    }
-                });
+                blocks.put(rear, new StructureBlockInfo(rear, auto.setValue(PantographBlock.STOWED, true), null));
+                TrainElectric.invalidate(entity);
+                h.assertTrue(!RailPower.wired(train) && RailPower.height(entity, rear) == 0,
+                    "Stowing only the connected collector interrupts the common bus");
+                blocks.put(rear, new StructureBlockInfo(rear, auto.setValue(PantographBlock.FACING, Direction.EAST), null));
+                TrainElectric.invalidate(entity);
+                h.assertTrue(!RailPower.wired(train), "A sideways strip parallel to the contact wire cannot collect");
+                blocks.put(rear, new StructureBlockInfo(rear, auto.setValue(PantographBlock.FACING, Direction.SOUTH), null));
+                TrainElectric.invalidate(entity);
+                h.assertTrue(RailPower.voltage(train) > 1400, "Turning a collector around keeps its centre fixed");
+                blocks.remove(rear);
+                var side = rear.east(2);
+                blocks.put(side, new StructureBlockInfo(side, auto, null));
+                TrainElectric.invalidate(entity);
+                h.assertTrue(!RailPower.wired(train), "A laterally displaced strip cannot collect");
+            } finally {
+                RailPower.clearTestPath(h.getLevel(), supply, path);
             }
-        });
+            h.assertTrue(!RailPower.wired(train), "No contact remains without wire");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void collectorContactIsBoundedByThePhysicalStrip(GameTestHelper h) {
+        Vec3 up = new Vec3(0, 1, 0), along = new Vec3(0, 0, 1);
+        Vec3 a = new Vec3(.84, .4, -1), b = new Vec3(.84, .4, 1);
+        h.assertTrue(PantographContact.hit(Vec3.ZERO, up, along, a, b) != null, "The edge of the deployed strip is inclusive");
+        h.assertTrue(PantographContact.hit(Vec3.ZERO, up, along, a.add(.01, 0, 0), b.add(.01, 0, 0)) == null,
+            "A wire beyond the carbon cannot feed the carriage");
+        h.assertTrue(PantographContact.hit(Vec3.ZERO, up, along, a.add(0, -.01, 0), b.add(0, -.01, 0)) == null,
+            "A wire below the folded height is out of reach");
+        h.assertTrue(PantographContact.hit(Vec3.ZERO, up, along, a.add(0, 64, 0), b.add(0, 64, 0)) == null,
+            "A wire above the extended height is out of reach");
+        h.assertTrue(PantographContact.hit(Vec3.ZERO, up, along, b, b.add(along)) == null, "Never extrapolate past a span");
+        h.succeed();
     }
 
     private static final class DisplayProbe extends net.createtraincontrol.compat.display.TrainReadingSource {
@@ -623,15 +641,15 @@ public class RailwayNavigationGameTests {
     @GameTest(template = "test_empty")
     public static void physicalCarriageAssemblyCapturesPowerContactsFloorAndTank(GameTestHelper h) throws com.simibubi.create.content.contraptions.AssemblyException {
         var anchor = new BlockPos(2, 2, 2);
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor"));
-        var pantograph = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "pantograph"));
+        var motor = RailBlocks.MOTOR.get();
+        var pantograph = RailBlocks.PANTOGRAPH.get();
         h.setBlock(anchor, AllBlocks.SMALL_BOGEY.getDefaultState());
         h.setBlock(new BlockPos(3, 2, 2), CTBlocks.UNDERFLOOR_GTO.get());
         h.setBlock(new BlockPos(4, 2, 2), motor);
         h.setBlock(new BlockPos(5, 2, 2), CTBlocks.UNDERFLOOR_DIESEL.get());
         var tankPos = new BlockPos(6, 2, 2);
         h.setBlock(tankPos, CTBlocks.UNDERFLOOR_TANK.get());
-        h.setBlock(new BlockPos(3, 3, 2), pantograph.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        h.setBlock(new BlockPos(3, 3, 2), pantograph.defaultBlockState());
         h.setBlock(new BlockPos(4, 3, 2), AllBlocks.BLAZE_BURNER.getDefaultState()
             .setValue(com.simibubi.create.content.processing.burner.BlazeBurnerBlock.HEAT_LEVEL,
                 com.simibubi.create.content.processing.burner.BlazeBurnerBlock.HeatLevel.SMOULDERING));
@@ -650,9 +668,8 @@ public class RailwayNavigationGameTests {
             h.assertTrue(contraption.assemble(h.getLevel(), h.absolutePos(anchor)), "Create assembles the actual glued physical carriage blocks");
             h.assertTrue(contraption.blockConductors.getFirst() || contraption.blockConductors.getSecond(),
                 "The captured blaze burner faces actual train controls and can conduct a native schedule");
-            var contacts = (com.george_vi.electroenergetics.mixin_interfaces.IPantographList)contraption;
-            h.assertTrue(contacts.electroEnergetics$hasElectricMotor() && contacts.electroEnergetics$getPantographList().size() == 1,
-                "CEE's real capture hooks discover the motor and a correctly oriented pantograph");
+            h.assertTrue(contraption.getBlocks().values().stream().anyMatch(info -> info.state().is(pantograph)),
+                "Create captures the roof collector along with the traction equipment");
             contraption.removeBlocksFromWorld(h.getLevel(), BlockPos.ZERO);
             var carriage = fixture.rig().train().carriages.getFirst();
             carriage.setContraption(h.getLevel(), contraption);
@@ -661,8 +678,8 @@ public class RailwayNavigationGameTests {
             h.assertTrue(state.assembly.valid() && state.assembly.cars().getFirst().motors() == 1
                 && state.assembly.cars().getFirst().gto() == 1 && state.assembly.cars().getFirst().ownDiesels() == 1,
                 "CRT captures the physically assembled equipment without counting the VVVF as an extra motor");
-            h.assertTrue(((ICEETrainExtension)fixture.rig().train()).getElectricTrainData().pantographs.size() == 1,
-                "CEE aggregates the captured pantograph into the actual train");
+            h.assertTrue(TrainElectric.get(fixture.rig().train()).pantographs.size() == 1,
+                "The train bus aggregates the captured pantograph");
             h.assertTrue(carriage.storage.getFluids().storages.values().stream()
                 .anyMatch(storage -> storage instanceof net.createtraincontrol.train.UnderfloorTankStorage fuel && fuel.available() == 1000),
                 "Create's real assembly lifecycle mounts the dedicated tank and preserves diesel");
@@ -687,7 +704,7 @@ public class RailwayNavigationGameTests {
     }
     @GameTest(template = "test_empty", timeoutTicks = 100)
     public static void scheduledDepartureReleasesBeforeMovingAndWaitsForPower(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("electroenergetics:red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var fixture = track(h, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor);
         var train = fixture.rig().train();
         var origin = EdgePointType.STATION.create();
@@ -715,7 +732,7 @@ public class RailwayNavigationGameTests {
         train.navigation.tick(h.getLevel());
         h.assertTrue(train.speed == 0 && train.getCurrentStation() == origin
             && TrainTraction.state(train).release.releases() == 0, "No power cannot release and leave the platform");
-        ((ICEETrainExtension)train).getElectricTrainData().hasCreativeSource = true;
+        TrainElectric.get(train).hasCreativeSource = true;
         Create.RAILWAYS.trains.put(train.id, train);
         h.runAfterDelay(1, new Runnable() {
             long began = -1;
@@ -758,7 +775,7 @@ public class RailwayNavigationGameTests {
         final int open = net.createtraincontrol.train.TrainBrakeRelease.DOOR_OPEN_TICKS;
         final int close = net.createtraincontrol.train.TrainBrakeRelease.DOOR_CLOSE_TICKS;
         final int leave = close + net.createtraincontrol.train.TrainBrakeRelease.DEPARTURE_TICKS;
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("electroenergetics:red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var fixture = track(h, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor);
         var train = fixture.rig().train();
         BlockPos block = new BlockPos(1, 2, 1);
@@ -781,7 +798,7 @@ public class RailwayNavigationGameTests {
         context.firstMovement = false;
         context.position = Vec3.atCenterOf(h.absolutePos(new BlockPos(4, 20, 4)));
         var door = new com.simibubi.create.content.decoration.slidingDoor.SlidingDoorMovementBehaviour();
-        ((ICEETrainExtension)train).getElectricTrainData().hasCreativeSource = true;
+        TrainElectric.get(train).hasCreativeSource = true;
         Create.RAILWAYS.trains.put(train.id, train);
         train.carriages.forEach(car -> car.updateConductors());
         TrainTraction.update(h.getLevel(), train);
@@ -841,12 +858,15 @@ public class RailwayNavigationGameTests {
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void aDrivenTrainThatStandsWithin250CmOfTheStopPositionArrivesAtTheStation(GameTestHelper h) {
         final int open = net.createtraincontrol.train.TrainBrakeRelease.DOOR_OPEN_TICKS;
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("electroenergetics:red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var fixture = track(h, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor);
         var other = TrainTractionGameTests.rig(h, 1);
         var train = fixture.rig().train();
         var entity = fixture.rig().entities().getFirst();
         var station = fixture.station();
+        // Navigator polls the stopped train across ticks. This graph-only station has no loaded block.
+        station.blockEntityPos = new BlockPos(29_999_990, 64, 29_999_990);
+        station.blockEntityDimension = h.getLevel().dimension();
         BlockPos controls = new BlockPos(2, 1, 0);
         entity.getContraption().getBlocks().put(controls, new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo(controls,
             AllBlocks.TRAIN_CONTROLS.getDefaultState().setValue(com.simibubi.create.content.contraptions.actors.trainControls.ControlsBlock.FACING,
@@ -857,7 +877,7 @@ public class RailwayNavigationGameTests {
             new com.mojang.authlib.GameProfile(UUID.randomUUID(), "ArrivalTest"));
         player.setPos(entity.position().add(2, 1, 0));
         entity.setControllingPlayer(player.getUUID());
-        ((ICEETrainExtension)train).getElectricTrainData().hasCreativeSource = true;
+        TrainElectric.get(train).hasCreativeSource = true;
         // A schedule the driver has taken over, on its way to some other stop.
         var instruction = new DestinationInstruction();
         instruction.getData().putString("Text", "Somewhere else");
@@ -954,7 +974,7 @@ public class RailwayNavigationGameTests {
     /** The driver's door key on a standing train: away from a station, with the handle in power, and at a station. */
     @GameTest(template = "test_empty")
     public static void theDoorKeyOpensAndClosesTheDoorsOfAStandingTrain(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("electroenergetics:red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         try (var fixture = track(h, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor)) {
             var train = fixture.rig().train();
             var entity = fixture.rig().entities().getFirst();
@@ -969,7 +989,7 @@ public class RailwayNavigationGameTests {
                 new com.mojang.authlib.GameProfile(UUID.randomUUID(), "DoorTest"));
             player.setPos(entity.position().add(2, 1, 0));
             entity.setControllingPlayer(player.getUUID());
-            ((ICEETrainExtension)train).getElectricTrainData().hasCreativeSource = true;
+            TrainElectric.get(train).hasCreativeSource = true;
             BlockPos block = new BlockPos(1, 2, 1);
             h.setBlock(block, AllBlocks.TRACK_STATION.get());
             var origin = EdgePointType.STATION.create();

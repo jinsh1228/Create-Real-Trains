@@ -8,7 +8,7 @@
   ],
   "key": {
     "W": {
-      "item": "electroenergetics:copper_wire"
+      "item": "create:copper_sheet"
     },
     "B": {
       "item": "create_real_trains:electronic_control_board"

@@ -158,9 +158,9 @@ public final class E235FormationGameTests {
             world.setBlockAndUpdate(p,AllBlocks.TRACK.getDefaultState().setValue(TrackBlock.SHAPE,TrackShape.ZO));
             world.setBlockAndUpdate(p.offset(3,1,0),Blocks.SMOOTH_STONE.defaultBlockState());
         }
-        // Move the substation up with the wire. Keep the feeder length and resistance
-        // identical to the ordinary +6 fixture so this test isolates the collector.
-        var supply=E235TestPower.build(world,first.above(wireHeight-6),-20,102);
+        boolean physical = wireHeight == 6;
+        var supply = physical ? first.offset(-4,0,40)
+            : E235TestPower.build(world, first, -20, 102, false, z -> wireHeight);
         var driver=h.makeMockPlayer(GameType.SURVIVAL);
         class Trip {
             Train train;
@@ -240,7 +240,7 @@ public final class E235FormationGameTests {
                 var traction=TrainTraction.state(train);
                 h.assertTrue(traction!=null && traction.ratedElectric==500000 && traction.assembly.cars().size()==3
                         && "mitsubishi_sic".equals(traction.assembly.soundProfile()) && traction.ats,
-                    "CFS must remeasure each coupled carriage under the existing train id");
+                    "CRT must remeasure each coupled carriage under the existing train id");
                 moveDriverWithCab();
                 driver.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
                 h.assertTrue(!DepartureRequest.canUse(driver,tail),"Standing in the aisle does not grant crew PA controls");
@@ -368,7 +368,7 @@ public final class E235FormationGameTests {
                 boolean south=boundary.edgeLocation.getSecond().getZ()>boundary.edgeLocation.getFirst().getZ();
                 h.assertTrue(boundary.blockEntities.get(south).containsKey(signalBlock),"The signal must face the approaching rear cab");
                 h.assertTrue(boundary.isForcedRed(south),"Redstone must set the signal to danger");
-                h.assertTrue(TrainTraction.state(train).protection.guarded(),"CFS must power the ATS device on the live catenary");
+                h.assertTrue(TrainTraction.state(train).protection.guarded(),"CRT must power the ATS device on the live catenary");
             }
             void approachStopSignal() {
                 drive();
@@ -377,11 +377,16 @@ public final class E235FormationGameTests {
             void cutSupply() {
                 double tip=train.carriages.getLast().getTrailingPoint().getPosition(train.graph).z;
                 h.assertTrue(atsApplied && Math.abs(train.speed)<.005 && tip<signalRail.getZ(),
-                    "CFS ATS must stop the E235 on the approach while the driver continues to take power: applied="
+                    "CRT ATS must stop the E235 on the approach while the driver continues to take power: applied="
                         + atsApplied + ", speed=" + train.speed + ", signal distance=" + (signalRail.getZ()-tip));
                 world.removeBlock(signalBlock,false);
                 world.removeBlock(signalBlock.west(),false);
-                h.assertTrue(E235TestPower.voltage(world,supply,0),"The native CEE circuit must lose voltage");
+                if (physical) {
+                    world.removeBlock(supply, false);
+                    h.assertTrue(!E235Power.energized(train), "Removing the FE plant cuts actual collector voltage");
+                } else {
+                    h.assertTrue(E235TestPower.voltage(world,supply,0),"The native feeding section must lose voltage");
+                }
             }
             void convert() {
                 h.assertTrue(!E235Power.energized(train) && Math.abs(train.speed)<.005,
@@ -405,8 +410,8 @@ public final class E235FormationGameTests {
                 h.assertTrue(!E235Power.energized(train) && E235Variant.running(train) && Math.abs(train.speed)>.002
                     && Math.abs(train.speed)<=E235Variant.EPS_KMH/72d+.001,
                     "Native CTCS drive must move on EPS without overhead power, speed="+train.speed);
-                var data=((com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension)train).getElectricTrainData();
-                h.assertTrue(data.accumulatorCharge>0 && data.accumulatorCharge<1,"EPS traction must spend charge");
+                double remaining = E235Variant.charge(train);
+                h.assertTrue(remaining>0 && remaining<1,"EPS traction must spend charge");
                 h.assertTrue(E235Variant.cap(train,2,0)==E235Variant.EPS_KMH/72d &&
                     E235Variant.cap(train,-2,0)==-E235Variant.EPS_KMH/72d,"Rescue limits must work at either cab");
                 train.speed=0; train.targetSpeed=0;
@@ -415,14 +420,14 @@ public final class E235FormationGameTests {
                 var restored=new CompoundTag();
                 E235Variant.restore(cab,restored);
                 h.assertTrue(restored.getBoolean("E235Series1000") && !restored.getBoolean("E235EpsActive")
-                    && restored.getDouble("E235EpsCharge")==data.accumulatorCharge,"Packing preserves EPS charge without arming it");
+                    && restored.getDouble("E235EpsCharge")==remaining,"Packing preserves EPS charge without arming it");
                 E235Variant.tick(train,true);
-                h.assertTrue(!E235Variant.running(train) && data.accumulators==0,"Restored overhead supply must disarm EPS");
+                h.assertTrue(!E235Variant.running(train) && E235Variant.charge(train)==remaining,"Restored overhead supply must disarm EPS");
                 h.assertTrue(E235Variant.cap(train,2,0)==120/72d,"Restored mainline speed");
                 driver.setShiftKeyDown(true);
                 clickEnd(h,tail,driver,new ItemStack(E235Stock.KIT.get()));
-                h.assertTrue(!E235Variant.rapid(train) && data.accumulators==0 && E235Variant.lineColor(E235Variant.finish(train))==E235Variant.YAMANOTE,
-                    "Returning to series zero clears the traction battery and restores lime");
+                h.assertTrue(!E235Variant.rapid(train) && E235Variant.charge(train)==remaining && E235Variant.lineColor(E235Variant.finish(train))==E235Variant.YAMANOTE,
+                    "Returning to series zero isolates the traction battery and restores lime");
                 driver.setShiftKeyDown(true);
                 clickEnd(h,tail,driver,AllItems.WRENCH.asStack());
                 h.assertTrue(train.carriages.size()==2 && !train.doubleEnded && driver.getInventory().countItem(E235Stock.CAR.get())==1,
@@ -438,12 +443,31 @@ public final class E235FormationGameTests {
             }
         }
         var trip=new Trip();
-        h.runAtTickTime(12,()->h.assertTrue(E235TestPower.voltage(world,supply,E235TestPower.LIVE_VOLTAGE),"CEE test battery should activate"));
+        h.runAtTickTime(12,()->{
+            if (physical) {
+                var rails = net.createtraincontrol.power.TrackWiring.connect(world, first.offset(0,0,-20), first.offset(0,0,102), null);
+                h.assertTrue(rails == 123, "Feed the stock train from a real Create track graph: " + rails);
+                world.setBlockAndUpdate(supply,net.createtraincontrol.power.RailBlocks.SUBSTATION.get().defaultBlockState());
+                var port=world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,supply,Direction.WEST);
+                h.assertTrue(port!=null,"Missing FE input");
+                for (int i=0;i<10;i++) port.receiveEnergy(50000,false);
+                h.assertTrue(net.createtraincontrol.power.RailPower.connectFeeder(world,supply,first.offset(0,0,40)),
+                    "The traction feeder must reach the selected contact wire");
+            } else {
+                h.assertTrue(E235TestPower.voltage(world,supply,E235TestPower.LIVE_VOLTAGE),"Test substation should activate");
+            }
+        });
         h.runAtTickTime(18,trip::dispatch); h.runAtTickTime(32,trip::addMotor);
         h.runAtTickTime(48,trip::closeFormation);
         if (wireHeight>7) {
             h.runAtTickTime(52,()->h.assertTrue(E235Power.energized(trip.train),"Missing power at the build limit"));
-            h.runAtTickTime(53,()->E235Power.toggle(trip.train,driver));
+            h.runAtTickTime(53, () -> {
+                h.assertTrue(E235Power.raised(trip.train, 1) && !E235Power.raised(trip.train, 0)
+                    && !E235Power.raised(trip.train, 2), "Only the middle car carries a PS33H");
+                h.assertTrue(!E235Power.setCar(trip.train, driver, 1, false)
+                    && !E235Power.setCar(trip.train, driver, 4, true), "Reject a cab and a missing car");
+                h.assertTrue(E235Power.setCar(trip.train, driver, 2, false), "Isolate the middle car by number");
+            });
             h.runAtTickTime(58,()->{
                 h.assertTrue(!E235Power.energized(trip.train) && E235Power.collectorHeight(trip.mid)==CatenaryContact.DOWN,
                     "Lowering PS33H must disconnect even under an extremely high live wire");
@@ -467,6 +491,9 @@ public final class E235FormationGameTests {
         h.runAtTickTime(board+222,trip::convert);
         for(int i=board+223;i<board+285;i++) h.runAtTickTime(i,trip::drive);
         h.runAtTickTime(board+285,trip::recover);
+        if (physical) h.runAtTickTime(board+284,()-> {
+            h.assertTrue(!E235Power.energized(trip.train), "No implicit power from adjacent test tracks");
+        });
     }
 
     private static boolean canWalkThroughPartition(CarriageContraptionEntity car) {

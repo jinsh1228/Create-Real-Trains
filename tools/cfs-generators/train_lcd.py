@@ -15,8 +15,8 @@ PONDER = {
          '素手で右クリックするとLCDデザイナーを開きます。画面をドラッグし、サイズ・角度・表示画面・駅・プリセットを設定できます。「完了」で反映し、「キャンセル」なら元のLCDを維持します。'),
         ('Right-click with any block to use its texture as the casing. A clipboard copies a finished LCD and pastes it onto another; pasting costs the LCD displays it adds. Finish the layout before assembling the train.',
          'ブロックを持って右クリックすると外装になります。クリップボードで完成したLCDをコピーして別のLCDへ貼り付けられ、増える画面の枚数分のLCD画面を使います。配置は列車を組み立てる前に済ませます。'),
-        ('On a train the LCD runs on that train\'s CEE auxiliaries: without catenary supply or battery charge it goes dark. To show a departure board, select a station name, or select a Navigator tag and enter its platform. A Display Link can supply the station name.',
-         '列車用LCDには列車のCEE補助電源が必要です。発車標の「駅設定」では駅名か、Navigatorの駅タグと番線を指定します。駅からのディスプレイリンクでも駅名を取り込めます。'),
+        ('On a train the LCD runs on that train\'s auxiliaries: without catenary supply or battery charge it goes dark. To show a departure board, select a station name, or select a Navigator tag and enter its platform. A Display Link can supply the station name.',
+         '列車用LCDには列車の補助電源が必要です。発車標の「駅設定」では駅名か、Navigatorの駅タグと番線を指定します。駅からのディスプレイリンクでも駅名を取り込めます。'),
     ],
 }
 SIDES = ('north', 'south', 'east', 'west', 'up', 'down')

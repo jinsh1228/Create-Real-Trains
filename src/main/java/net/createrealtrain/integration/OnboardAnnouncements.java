@@ -26,6 +26,9 @@ final class OnboardAnnouncements {
     private String station="";
     private int departure=-1;
     private int busyUntil;
+    private String pendingDeparture = "";
+    private long announcedApproach = Long.MIN_VALUE;
+    private int retryAt;
     private final String[] names={"","","","",""};
     private String line="", terminal="";
 
@@ -96,30 +99,60 @@ final class OnboardAnnouncements {
         state.names[3]=transfers.size()>1 ? transfers.get(1).ja() : "";
         state.names[4]=PassengerInfo.code(nextKey);
         int tick=server.getTickCount();
-        boolean departure=state.due(tick,route.current().ja(),Math.abs(train.speed),next);
-        boolean arrival=YamanotePa.arriving(state,info,next,Math.abs(train.speed));
-        if (!departure && !arrival) return;
-        if (train.runtime.getSchedule()==null || train.runtime.completed || train.runtime.paused || train.derailed
-                || train.navigation.destination==null || !nextKey.equals(train.navigation.destination.name)
-                || !available(server,train,state.busyUntil)) return;
+        boolean scheduled = train.runtime.getSchedule() != null && !train.runtime.completed && !train.runtime.paused
+            && !train.derailed && train.navigation.destination != null && nextKey.equals(train.navigation.destination.name);
+        String cue = state.cue(tick, route.current().ja(), Math.abs(train.speed), next,
+            scheduled ? nextKey : "", info.approaching(), info.displaySince());
+        if (cue.isEmpty() || tick < state.retryAt || !available(server, train, state.busyUntil)
+                || !net.createtraincontrol.train.TrainTraction.supplied(train)) return;
+        var phase = cue.equals("arrival") ? BroadcastRule.Kind.INTERIOR_ARRIVING : BroadcastRule.Kind.INTERIOR;
+        for (var rule : BroadcastRules.snapshot()) {
+            if (rule.kind() == phase && !rule.parts().isEmpty() && rule.forStation(nextKey)) {
+                state.consumed(cue, info.displaySince());
+                return;
+            }
+        }
         var words=BroadcastRules.wordSnapshot();
         if (E235PaLibrary.word(words,Var.STATION,next).isEmpty()
                 && (!E235PaLibrary.word(words,Var.STATION,nextKey).isEmpty()
                     || StationVoices.station(server,nextKey)!=null)) state.names[0]=nextKey;
-        for (var rule:BroadcastRules.snapshot()) {
-            if (rule.kind()==BroadcastRule.Kind.INTERIOR && !rule.parts().isEmpty()
-                    && rule.forStation(nextKey)) return;
-        }
-        String id=(arrival?"arrival":"next")+switch(info.side()) { case "left" -> "_left"; case "right" -> "_right"; default -> ""; };
+        String id=cue+switch(info.side()) { case "left" -> "_left"; case "right" -> "_right"; default -> ""; };
         // The numbered versions of next_left/right contain the Yamanote code prefix.
         var values=state.names.clone();
         if (!values[4].startsWith("JY")) values[4]="";
         try {
             state.play(server,train,id,values);
+            state.consumed(cue, info.displaySince());
             com.mojang.logging.LogUtils.getLogger().debug("E235 onboard {} to {} on {}",id,nextKey,train.id);
         } catch (IllegalArgumentException missing) {
-            com.mojang.logging.LogUtils.getLogger().debug("Skipping incomplete E235 PA to {}: {}",nextKey,missing.getMessage());
+            // A custom station recording may still be generating. Retry only within the same LCD phase.
+            state.retryAt = tick + 40;
+            com.mojang.logging.LogUtils.getLogger().debug("Waiting for E235 PA to {}: {}",nextKey,missing.getMessage());
         }
+    }
+
+    /** Keep only the current leg. Approaching replaces a delayed departure, even on very short runs.
+     * The caller acknowledges a cue only after playback starts or a configured custom rule takes it. */
+    String cue(int tick, String current, double speed, String next, String target, boolean approaching, long since) {
+        boolean leaving = due(tick, current, speed, next);
+        if (target.isBlank() || next.isBlank() || !current.isBlank() && speed < .002) {
+            pendingDeparture = "";
+            retryAt = 0;
+            return "";
+        }
+        if (approaching) {
+            pendingDeparture = "";
+            return speed >= .006 && since != announcedApproach ? "arrival" : "";
+        }
+        if (!pendingDeparture.equals(target)) pendingDeparture = "";
+        if (leaving) pendingDeparture = target;
+        return speed >= .006 && !pendingDeparture.isBlank() ? "next" : "";
+    }
+
+    void consumed(String cue, long since) {
+        if (cue.equals("arrival")) announcedApproach = since;
+        pendingDeparture = "";
+        retryAt = 0;
     }
 
     boolean due(int tick,String current,double speed,String next) {

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "QDQ",
+    " R "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "D": {
+      "item": "create_real_trains:route_indicator"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:route_matrix",
+    "count": 1
+  }
+}

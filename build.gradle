@@ -120,7 +120,7 @@ configurations {
     implementation.extendsFrom(createDistribution)
 }
 
-// -Pstandalone runs the game with only what the mod requires: Create and Create: Electro Energetics.
+// -Pstandalone runs the game with only what the mod requires: Create.
 // -PwithNavigator adds Create Railways Navigator to it.
 def standalone = providers.gradleProperty("standalone").isPresent()
 if (standalone) {
@@ -169,7 +169,6 @@ dependencies {
     compileOnly(files(provider {
         zipTree(configurations.createDistribution.singleFile).matching { include "META-INF/jarjar/*.jar" }.files
     }))
-    implementation("maven.modrinth:create-electro-energetics:${electroenergetics_version}") { transitive = false }
     compileOnly("maven.modrinth:create-steam-n-rails-1.21.1:${steam_n_rails_version_id}") { transitive = false }
     if (providers.gradleProperty("withSteamNRails").isPresent()) {
         runtimeOnly("maven.modrinth:create-steam-n-rails-1.21.1:${steam_n_rails_version_id}") { transitive = false }

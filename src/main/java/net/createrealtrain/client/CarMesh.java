@@ -36,7 +36,7 @@ final class CarMesh {
     private static ResourceManager source;
     private static final Map<String, Model> cache = new HashMap<>();
     record Screen(float x, float y, float z, Quaternionf rotation, Vector3f normal, float width, float height, int kind) {}
-    record Model(Batch[] batches, Screen[] screens, RenderType solid, RenderType emission, RenderType saloon) {}
+    record Model(Batch[] batches, Screen[] screens, RenderType solid, RenderType emission, RenderType saloon, Windshield windshield) {}
 
     record Batch(int door, boolean firstLeaf, int bogie, int wheel, int layer, CabLights cabLamp, boolean collectorBase,
                  boolean handle, float[] vertices, float[] normals, byte[] saloonTints, E235Paint paint) {
@@ -228,6 +228,7 @@ final class CarMesh {
                 manager.open(id("mesh/" + variant + ".mesh.gz")))))) {
             if (data.readInt() != 0x45323335) throw new IOException("Invalid E235 mesh header");
             var batches = new Batch[data.readUnsignedShort()];
+            Windshield windshield = null;
             for (int i = 0; i < batches.length; i++) {
                 String group = data.readUTF();
                 String[] door = group.startsWith("door_") ? group.split("_") : null;
@@ -266,6 +267,13 @@ final class CarMesh {
                     case "taillights" -> CabLights.TAIL;
                     default -> CabLights.OFF;
                 };
+                if (yamanote && drivingCab && layer==0 && group.equals("shell") && windshield==null) {
+                    windshield = Windshield.split(vertices,normals);
+                    if (windshield!=null) {
+                        vertices = java.util.Arrays.copyOf(vertices,vertices.length-windshield.faces()*20);
+                        normals = java.util.Arrays.copyOf(normals,normals.length-windshield.faces()*3);
+                    }
+                }
                 batches[i] = new Batch(door == null ? -1 : Integer.parseInt(door[1]),
                         door != null && door[2].equals("a"), bogie, wheel, layer, cabLamp, group.equals("ps33_base"), group.equals("cab_handle"), vertices, normals, saloonTints,
                         yamanote ? E235Paint.build(variant.equals("e235_legacy"),layer,door!=null,vertices) : null);
@@ -289,7 +297,7 @@ final class CarMesh {
                 RenderType.CompositeState.builder().setShaderState(SALOON_SHADER)
                     .setTextureState(new RenderStateShard.TextureStateShard(texture,false,false))
                     .setCullState(new RenderStateShard.CullStateShard(false)).createCompositeState(false));
-            return new Model(batches,screens,RenderType.entityCutoutNoCull(texture),RenderType.eyes(texture),saloon);
+            return new Model(batches,screens,RenderType.entityCutoutNoCull(texture),RenderType.eyes(texture),saloon,windshield);
         } catch (IOException ex) {
             throw new UncheckedIOException("Unable to load rolling stock mesh " + variant, ex);
         }

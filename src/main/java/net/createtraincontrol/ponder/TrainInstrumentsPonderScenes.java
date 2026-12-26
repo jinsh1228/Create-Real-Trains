@@ -1,7 +1,5 @@
 package net.createtraincontrol.ponder;
 
-import com.george_vi.electroenergetics.CEEWireTypes;
-import com.george_vi.electroenergetics.ponder.WireConnectionInstructions;
 import net.createtraincontrol.block.entity.TrainMonitorBlockEntity;
 import net.createtraincontrol.train.TrainTraction;
 import net.createmod.ponder.api.scene.SceneBuilder;
@@ -14,7 +12,7 @@ public final class TrainInstrumentsPonderScenes {
 
     public static TrainTraction.View example(boolean grid, double charge, double speed, boolean battery) {
         return new TrainTraction.View(grid ? 120d / 72 : charge > 0 ? 90d / 72 : 0, 300000, 0, grid ? 377000 : 0,
-            grid ? 3000 : 0, true, 18562.5, 120d / 72, 25, speed / 72, charge, 1, battery, true, 1, false, grid, 0);
+            grid ? 1500 : 0, true, 18562.5, 120d / 72, 25, speed / 72, charge, 1, battery, true, 1, false, grid, 0);
     }
 
     private static void display(SceneBuilder scene, SceneBuildingUtil util, TrainTraction.View view) {
@@ -37,27 +35,25 @@ public final class TrainInstrumentsPonderScenes {
     public static void battery(SceneBuilder scene, SceneBuildingUtil util) {
         scene.title("train_accumulator", "Underfloor batteries beyond the catenary");
         setup(scene, util);
-        var wires = new WireConnectionInstructions(scene);
-        var wire = wires.createCatenaryConnection(util.grid().at(1, 6, 4), util.grid().at(7, 6, 4), CEEWireTypes.STANDARD.get(), 1);
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(1, 6, 4), util.vector().centerOf(7, 6, 4), 540);
         scene.overlay().showText(170).text("Fit the underfloor accumulator to the same glued carriage as the electrical equipment. Its upper face accepts Copycat floor materials, just like the other CRT underfloor units.")
             .pointAt(util.vector().topOf(4, 2, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(180);
-        scene.overlay().showText(170).text("A battery is not a motor. Assemble a train with a CEE electric motor and a VVVF drive; a pantograph and powered CEE catenary are needed to recharge it. A newly crafted battery is empty.")
+        scene.overlay().showText(170).text("Fit a traction motor, a VVVF drive and a pantograph. A new battery is empty. Charge it on an electrified track with a live supply.")
             .pointAt(util.vector().centerOf(5, 2, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(180);
         display(scene, util, example(true, .4, 0, false));
-        scene.overlay().showText(170).text("Leave the assembled train under valid CEE power to charge. CEE sets the charging and running times in its config. This demonstration compresses charging time; the monitor shows the shared train charge.")
+        scene.overlay().showText(170).text("Leave the assembled train under a live catenary to recharge. This scene speeds up charging. The monitor shows the remaining charge of the whole train.")
             .pointAt(util.vector().centerOf(5, 3, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         display(scene, util, example(true, 1, 0, false));
         scene.idle(80);
-        wires.removeConnection(wire);
         display(scene, util, example(false, .8, 48, true));
         scene.overlay().showText(170).text("When catenary traction is unavailable, charged batteries automatically supply the electric drive. Each accumulator permits at most 500 kW; the VVVF and motor ratings still limit the train.")
             .pointAt(util.vector().centerOf(4, 2, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(180);
         display(scene, util, example(false, .1, 30, true));
-        scene.overlay().showText(170).text("CEE uses timed charge units, not a new kWh capacity. CRT and native CEE accumulators share one pool. At zero charge electric traction stops: fuelled diesels take over, or the train runs as an ordinary Create train.")
+        scene.overlay().showText(170).text("The train shares its battery charge across the consist. Once empty, the electric drive needs a live section again.")
             .pointAt(util.vector().centerOf(5, 3, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(180);
         display(scene, util, example(false, 0, 0, false));
@@ -79,7 +75,7 @@ public final class TrainInstrumentsPonderScenes {
     public static void monitor(SceneBuilder scene, SceneBuildingUtil util) {
         scene.title("train_monitor", "Reading the train instrument monitor");
         setup(scene, util);
-        new WireConnectionInstructions(scene).createCatenaryConnection(util.grid().at(1, 6, 4), util.grid().at(7, 6, 4), CEEWireTypes.STANDARD.get(), 1);
+        scene.overlay().showLine(net.createmod.ponder.api.PonderPalette.RED, util.vector().centerOf(1, 6, 4), util.vector().centerOf(7, 6, 4), 900);
         display(scene, util, example(true, .7, 0, false));
         scene.overlay().showText(170).text("Glue this monitor into a carriage facing the driver. It automatically reads that train, including manual and scheduled operation. An unconnected monitor stays dark; it does not open a separate GUI.")
             .pointAt(util.vector().centerOf(5, 3, 3)).placeNearTarget().attachKeyFrame();
@@ -88,11 +84,11 @@ public final class TrainInstrumentsPonderScenes {
         scene.overlay().showText(170).text("The large dial shows current speed in km/h. MAX is the present power-dependent speed limit; the saved design speed and mass come from assembly. A needle above MAX can occur while coasting or braking.")
             .pointAt(util.vector().centerOf(5, 3, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(180);
-        scene.overlay().showText(170).text("The right side shows catenary voltage in kV, actual grid input in kW and remaining charge as a percent of all CEE-compatible batteries. Battery operation correctly shows zero catenary voltage, not invented battery terminal voltage.")
+        scene.overlay().showText(170).text("The right side displays catenary voltage in kV, grid input in kW and remaining charge as a percentage. On battery power the catenary voltage reads zero.")
             .pointAt(util.vector().centerOf(5, 3, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(180);
         display(scene, util, example(false, .6, 48, true));
-        scene.overlay().showText(170).text("The header identifies CEE supply, battery traction, battery standby or diesel power, plus automatic or manual operation. The lower row shows live MAX, train mass and traction or deceleration state. No fictitious ATS or brake pressure is displayed.")
+        scene.overlay().showText(170).text("The header shows the current power source and driving mode. The lower row shows the speed limit, mass and traction or braking state.")
             .pointAt(util.vector().centerOf(5, 3, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(180);
         scene.overlay().showText(170).text("For a platform display, place a monitor directly beside a Create station. It reads the train stopped at that station. Attach a standard Display Link to select speed, voltage, current, charge, output, mass or carriage count.")

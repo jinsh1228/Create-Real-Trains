@@ -4,12 +4,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import com.george_vi.electroenergetics.CEETags;
+import net.createtraincontrol.power.RailBlocks;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
 import net.createtraincontrol.block.UnderfloorBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -85,13 +86,17 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
         boolean valid = true;
         for (Carriage carriage : train.carriages) {
             try {
-                cars.add(measure(level, blocks(level, carriage)));
+                var body = body(level, carriage);
+                var measured = measure(level, body.blocks());
+                TrainElectric.capture(carriage, body.blocks(), body.assembly());
+                cars.add(measured);
             } catch (RuntimeException | LinkageError failure) {
                 org.slf4j.LoggerFactory.getLogger(TrainAssembly.class).warn("Cannot measure train {} at assembly; traction remains disabled until reassembly", train.id, failure);
                 cars.add(new Car(0, 0, 0, 0, 0, 0));
                 valid = false;
             }
         }
+        TrainElectric.get(train).scan(train);
         int diesel = 0, motor = 0, gto = 0, igbt = 0, sic = 0, resistors = 0;
         double mass = 0;
         for (var car : cars) {
@@ -162,7 +167,7 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
                     case RESISTOR -> resistors++;
                     default -> { }
                 }
-            } else if (state.is(CEETags.TRAIN_ELECTRIC_MOTOR)) {
+            } else if (state.is(RailBlocks.MOTOR.get())) {
                 motor++;
             } else if (BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("createdieselgenerators:diesel_engine")) {
                 diesel++;
@@ -197,16 +202,19 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
         return inverters + resistors == 0 ? 1 : inverters / (inverters + resistors);
     }
 
-    private static Map<BlockPos, StructureBlockInfo> blocks(ServerLevel level, Carriage carriage) {
+    record Body(Map<BlockPos, StructureBlockInfo> blocks, Direction assembly) {}
+
+    static Body body(ServerLevel level, Carriage carriage) {
         for (var dimension : carriage.getPresentDimensions()) {
             var dce = carriage.getDimensionalIfPresent(dimension);
             var entity = dce == null ? null : dce.entity.get();
             if (entity != null && entity.getContraption() != null) {
-                return entity.getContraption().getBlocks();
+                return new Body(entity.getContraption().getBlocks(), entity.getInitialOrientation().getCounterClockWise());
             }
         }
         // Existing unloaded trains migrate once, using their saved structure without loading chunks.
-        var data = carriage.write(new DimensionPalette(), level.registryAccess()).getCompound("Entity").getCompound("Contraption").getCompound("Blocks");
+        var saved = carriage.write(new DimensionPalette(), level.registryAccess()).getCompound("Entity").getCompound("Contraption");
+        var data = saved.getCompound("Blocks");
         var palette = data.getList("Palette", Tag.TAG_COMPOUND);
         var entries = data.getList("BlockList", Tag.TAG_COMPOUND);
         if (palette.size() > 65_536 || entries.size() > 65_536) {
@@ -226,7 +234,8 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
             var pos = BlockPos.of(entry.getLong("Pos"));
             blocks.put(pos, new StructureBlockInfo(pos, states.get(index), entry.contains("Data") ? entry.getCompound("Data") : null));
         }
-        return blocks;
+        Direction direction = Direction.byName(saved.getString("AssemblyDirection").toLowerCase(java.util.Locale.ROOT));
+        return new Body(blocks, direction == null || !direction.getAxis().isHorizontal() ? Direction.NORTH : direction);
     }
 
     /** The release sound of the leading car that has a compressor; the E235's for a train without one. */

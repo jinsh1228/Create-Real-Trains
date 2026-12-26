@@ -42,7 +42,7 @@ import org.slf4j.LoggerFactory;
  * LCDs, builds the four test trains with one LCD each and photographs the screens, mounts against a wall from the side, the designer and the Ponder scene with the
  * real renderer. In the designer it drags a display wider and turns the view with the real mouse handlers, sets the brightness and applies the draft through the
  * real payload. It copies an LCD with Create's clipboard, binds one to a station with a Display Link, and checks that each
- * train's LCD is lit exactly when that train has CEE auxiliary power. Then it quits.
+ * train's LCD is lit exactly when that train has auxiliary power. Then it quits.
  */
 public final class LcdClientCheck {
     private static final String LCD = CreateTrainControl.MOD_ID + ":train_lcd";

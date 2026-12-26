@@ -10,7 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
 
-/** Low-voltage train line, separate from CEE's traction accumulators. Charge is in service ticks. */
+/** Low-voltage train line, separate from the traction battery. Charge is in service ticks. */
 public final class E235Auxiliary {
     static final int CAPACITY = 30 * 60 * 20;
     private static final String CHARGE = "E235AuxiliaryCharge";

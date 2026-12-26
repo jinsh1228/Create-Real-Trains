@@ -1,5 +1,6 @@
 package net.createtraincontrol.dev;
 
+import net.createtraincontrol.power.RailBlocks;
 import net.createtraincontrol.registry.CTBlocks;
 
 import java.nio.charset.StandardCharsets;
@@ -292,10 +293,6 @@ public final class KoyaTestRun {
     // train assembly
     // ---------------------------------------------------------------------------------------------------------
 
-    private static Block cee(String id) {
-        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("electroenergetics", id));
-    }
-
     private static void underfloor(ServerLevel level, BlockPos pos, Block block) {
         level.setBlock(pos, block.defaultBlockState(), 3);
         var equipment = (UnderfloorBlockEntity) level.getBlockEntity(pos);
@@ -341,12 +338,12 @@ public final class KoyaTestRun {
             }
             underfloor(level, track.relative(along, c0 + 3).atY(y), CTBlocks.UNDERFLOOR_IGBT.get());
             for (int a : new int[] {5, 6}) {
-                level.setBlock(track.relative(along, c0 + a).atY(y), cee("red_electric_motor").defaultBlockState(), 3);
+                level.setBlock(track.relative(along, c0 + a).atY(y), RailBlocks.MOTOR.get().defaultBlockState(), 3);
             }
             for (int up = 1; up < 5; up++) {
                 level.setBlock(track.relative(along, c0 + 5).atY(y + up), Blocks.OAK_PLANKS.defaultBlockState(), 3);
             }
-            level.setBlock(track.relative(along, c0 + 5).atY(y + 5), cee("pantograph").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, along), 3);
+            level.setBlock(track.relative(along, c0 + 5).atY(y + 5), RailBlocks.PANTOGRAPH.get().defaultBlockState(), 3);
             for (int a : new int[] {3, 4, 7, 8}) {
                 var pos = track.relative(along, c0 + a).relative(side, 1).atY(y);
                 level.setBlock(pos, CTBlocks.UNDERFLOOR_BATTERY.get().defaultBlockState(), 3);

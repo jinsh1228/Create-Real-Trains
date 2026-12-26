@@ -44,6 +44,7 @@ public final class AtosLibrary {
         var names = new HashMap<String, String>();
         var trains = new HashMap<String, String>();
         try (var in = new InputStreamReader(resource("clips.json"), StandardCharsets.UTF_8)) {
+            var batch = new AudioStore.ImportBatch(server);
             int added = 0;
             for (var row : JsonParser.parseReader(in).getAsJsonObject().entrySet()) {
                 String key = row.getKey();
@@ -58,7 +59,7 @@ public final class AtosLibrary {
                 var clip = AudioStore.find(server, AudioStore.sha256(bytes)).orElse(null);
                 if (clip == null) {
                     String label = "ATOS " + key + " " + row.getValue().getAsString() + ".ogg";
-                    clip = AudioStore.put(server, label, bytes);
+                    clip = batch.put(label, bytes);
                     added++;
                 }
                 if (clip.seconds() <= 0) throw new IOException("Empty ATOS clip " + key);
@@ -102,6 +103,13 @@ public final class AtosLibrary {
         if (voice == StationVoices.Voice.MALE_EN && (station.equals("奥多摩") || station.equals("銚子"))) return true;
         String suffix = stations.get(station);
         return suffix != null && (!voice.english || suffix.startsWith("jy"));
+    }
+
+    static String yamanoteCode(String station) {
+        String suffix = stations.getOrDefault(station, "");
+        if (suffix.startsWith("jy")) return suffix.substring(2);
+        if (station.matches("(?i)JY(0[1-9]|[12][0-9]|30)")) return station.substring(2);
+        return "";
     }
 
     static String cabEnglish(StationVoices.Name name) {

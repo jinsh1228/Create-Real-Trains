@@ -13,6 +13,8 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
 import net.createtraincontrol.compat.electro.ElectricalInput;
+import net.createtraincontrol.compat.electro.StationEnergy;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.createtraincontrol.compat.electro.ResistiveLoad;
 import net.createtraincontrol.registry.CTBlocks;
 import net.createtraincontrol.registry.CTItems;
@@ -56,7 +58,7 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
     private long unsuppliedSince = -1;
     /** Ticks without supply before a running computer counts as stopped by an outage (provisional). */
     public static final int OUTAGE_TICKS = 20;
-    /** After loading or placing, ticks the CEE network has to solve before a missing supply counts as an outage. */
+    /** After loading or placing, ticks allowed for power to return before a missing supply counts as an outage. */
     public static final int LOAD_GRACE_TICKS = 100;
     private long graceUntil = Long.MIN_VALUE;
     private long bootSince = -1;
@@ -64,6 +66,7 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
     /** Client only: the boot screen is still showing, so the front shows the power button blinking and nothing else. */
     private boolean frontBooting;
     private final ElectricalInput input = new ElectricalInput();
+    private final StationEnergy energy = new StationEnergy(this);
     private UUID identity = UUID.randomUUID();
     private UUID owner;
     private final Map<Object, Object> extensions = new HashMap<>();
@@ -552,7 +555,7 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
         return volts >= 90 && volts <= 150 && input.watts(tick) >= ratedWatts() * .5;
     }
 
-    /** CEE power reaching this computer now, in watts, for the system information page. */
+    /** power reaching this computer now, in watts, for the system information page. */
     public double inputWatts() {
         return level == null ? 0 : input.watts(level.getGameTime());
     }
@@ -573,8 +576,7 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel server && isCommonComputer() && getBlockState().getBlock() instanceof ControlComputerBlock block) {
-            block.ensureNodesExist(server, worldPosition, getBlockState());
+        if (level instanceof ServerLevel && isCommonComputer() && getBlockState().getBlock() instanceof ControlComputerBlock) {
             refreshRack();
         }
     }
@@ -602,6 +604,10 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
             pruneScreens();
         }
         if (level instanceof ServerLevel) {
+            // A board with an embedded computer pays for both loads at the board connector.
+            if (getBlockState().getBlock() instanceof ControlComputerBlock) {
+                energy.tick(this);
+            }
             updatePower();
         }
         if (level instanceof ServerLevel && isRack() && isCommonComputer()) {
@@ -648,7 +654,7 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
         }
     }
 
-    /** Heats the rack by its CEE draw, lets the cooling water through and protects the rack from overheating. */
+    /** Heats the rack by its power draw, lets the cooling water through and protects the rack from overheating. */
     private void cool() {
         double before = cooling.factor();
         if (cooling.tick(inputWatts())) {
@@ -666,7 +672,7 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
             cooling.lock();
             stop(net.createtraincontrol.computer.ComputerPower.Stop.OVERHEAT);
         } else if (cooling.factor() != before) {
-            // The rack draws less while it is slowed: CEE solves the circuit again with the new load.
+            // The rack draws less while it is slowed: the adapter samples the new load next tick.
             setChanged();
         }
     }
@@ -703,6 +709,17 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
         super.onChunkUnloaded();
     }
 
+    public IEnergyStorage energy(Direction side) {
+        var state = getBlockState();
+        if (!(state.getBlock() instanceof ControlComputerBlock)) {
+            return null;
+        }
+        Direction front = state.getValue(ControlComputerBlock.FACING);
+        Direction port = state.getBlock() instanceof ControlRackBlock && !state.getValue(RackStructure.CABINET)
+            ? front : front.getOpposite();
+        return side == null || side == port ? energy : null;
+    }
+
     @Override
     public double ohms() {
         if (isCommonComputer() && !powerRequested) {
@@ -729,6 +746,9 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider lookup, boolean packet) {
         super.write(tag, lookup, packet);
+        if (!packet) {
+            energy.write(tag);
+        }
         if (!screens.isEmpty()) {
             tag.putLongArray("Screens", screens.stream().mapToLong(BlockPos::asLong).toArray());
             tag.putLongArray("ScreenTimes", java.util.stream.IntStream.range(0, screens.size()).mapToLong(this::screenStamp).toArray());
@@ -763,6 +783,9 @@ public class ControlComputerEntity extends SmartBlockEntity implements Resistive
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider lookup, boolean packet) {
         super.read(tag, lookup, packet);
+        if (!packet) {
+            energy.read(tag);
+        }
         // Cards of Frontier Science carried a design; whatever was in the bay is this mod's card now.
         gpuCard = tag.contains("GpuCard", net.minecraft.nbt.Tag.TAG_COMPOUND) ? new ItemStack(CTItems.GPU_CARD.get()) : ItemStack.EMPTY;
         screens.clear();

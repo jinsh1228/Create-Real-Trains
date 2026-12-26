@@ -10,7 +10,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.sound.sampled.AudioFormat;
-import com.george_vi.electroenergetics.content.railway_electrification.sound_effects.ElectricTrainSounds;
 import com.simibubi.create.CreateClient;
 import net.createtraincontrol.registry.CTTrains;
 import net.createtraincontrol.train.sound.DriveSoundState;
@@ -36,7 +35,7 @@ public final class VvvfAudio {
     public static final AtomicLong STREAM_READS = new AtomicLong();
     public static final AtomicLong STREAM_FRAMES = new AtomicLong();
     public static final AtomicLong BRAKE_FRAMES = new AtomicLong();
-    public static final AtomicLong CEE_GAP_BRIDGES = new AtomicLong();
+    public static final AtomicLong PACKET_GAP_BRIDGES = new AtomicLong();
     private static net.minecraft.client.multiplayer.ClientLevel session;
     private static boolean sessionEnabled;
     private record Candidate(UUID id, String type, Vec3 position, double speed, double distance, DriveSoundState state) { }
@@ -68,60 +67,26 @@ public final class VvvfAudio {
         TrainSoundPacket.prune();
         var candidates = new HashMap<UUID, Candidate>();
         double range = TrainSoundConfig.RANGE.get();
-        for (var entry : ElectricTrainSounds.soundProperties.entrySet()) {
-            var properties = entry.getValue();
-            String type = properties.type() == CTTrains.SIC_SOUND.get() ? "sic"
-                : properties.type() == CTTrains.IGBT_SOUND.get() ? "igbt" : properties.type() == CTTrains.GTO_SOUND.get() ? "gto" : null;
-            if (type == null || properties.ticks() <= 0) {
-                continue;
-            }
-            UUID id = entry.getKey().getFirst();
-            var soundState = TrainSoundPacket.client(id);
-            if (!properties.active() && soundState.mode() != DriveSoundState.BRAKE && !TrainSoundPacket.fresh(id)) {
-                continue;
-            }
+        // Drive state includes the inverter family even when the train is coasting.
+        for (UUID id : TrainSoundPacket.trackedTrains()) {
             var train = CreateClient.RAILWAYS.trains.get(id);
-            int index = Math.abs(entry.getKey().getSecond()) - 1;
-            if (train == null || index < 0 || index >= train.carriages.size() || train.derailed) {
+            double speed = TrainSoundPacket.speedMps(id);
+            if (train == null || train.derailed || !TrainSoundPacket.fresh(id) || (speed < .002)) {
                 continue;
             }
-            var car = train.carriages.get(index).getDimensionalIfPresent(mc.level.dimension());
-            if (car == null) {
-                continue;
-            }
-            Vec3 position = entry.getKey().getSecond() > 0 ? car.leadingAnchor() : car.trailingAnchor();
-            if (position == null) {
-                continue;
-            }
-            double distance = position.distanceToSqr(mc.player.position());
-            if (!Double.isFinite(distance) || distance > range * range || candidates.containsKey(id) && candidates.get(id).distance() <= distance) {
-                continue;
-            }
-            candidates.put(id, new Candidate(id, TrainSoundPacket.profile(id, type), position, TrainSoundPacket.speedMps(id), distance, soundState));
-        }
-        // CEE may stop publishing a motor sound when coasting or losing power. The rotating
-        // motor layer can continue from fresh CRT state, without keeping an inverter energized.
-        if (TrainSoundConfig.MOTOR_VOLUME.get() > 0) {
-            for (UUID id : TrainSoundPacket.trackedTrains()) {
-                var train = CreateClient.RAILWAYS.trains.get(id);
-                double speed = TrainSoundPacket.speedMps(id);
-                if (train == null || train.derailed || speed < .002 || !TrainSoundPacket.fresh(id)) {
+            for (var carriage : train.carriages) {
+                var car = carriage.getDimensionalIfPresent(mc.level.dimension());
+                Vec3 position = car == null ? null : car.leadingAnchor();
+                if (position == null) {
                     continue;
                 }
-                for (var carriage : train.carriages) {
-                    var car = carriage.getDimensionalIfPresent(mc.level.dimension());
-                    Vec3 position = car == null ? null : car.leadingAnchor();
-                    if (position == null) {
-                        continue;
-                    }
-                    double distance = position.distanceToSqr(mc.player.position());
-                    if (!Double.isFinite(distance) || distance > range * range
-                        || candidates.containsKey(id) && candidates.get(id).distance() <= distance) {
-                        continue;
-                    }
-                    candidates.put(id, new Candidate(id, TrainSoundPacket.profile(id, "igbt"), position,
-                        speed, distance, TrainSoundPacket.client(id)));
+                double distance = position.distanceToSqr(mc.player.position());
+                if (!Double.isFinite(distance) || distance > range * range
+                    || candidates.containsKey(id) && candidates.get(id).distance() <= distance) {
+                    continue;
                 }
+                candidates.put(id, new Candidate(id, TrainSoundPacket.profile(id, "igbt"), position,
+                    speed, distance, TrainSoundPacket.client(id)));
             }
         }
         var nearest = new ArrayList<>(candidates.values());
@@ -153,7 +118,6 @@ public final class VvvfAudio {
             if (!selected.contains(entry.getKey())) {
                 var train = CreateClient.RAILWAYS.trains.get(entry.getKey());
                 var state = TrainSoundPacket.client(entry.getKey());
-                // CEE expires an otherwise healthy sound entry after seven ticks without a new packet.
                 // Bridge only a short loss while our independent server traction state is still fresh.
                 boolean bridge = !candidates.containsKey(entry.getKey()) && train != null
                     && !train.derailed && voice.missingTicks < 20
@@ -162,7 +126,7 @@ public final class VvvfAudio {
                 if (bridge) {
                     voice.missingTicks++;
                     voice.control = VvvfSynth.Control.from(TrainSoundPacket.speedMps(entry.getKey()), state);
-                    CEE_GAP_BRIDGES.incrementAndGet();
+                    PACKET_GAP_BRIDGES.incrementAndGet();
                 } else {
                     voice.control = VvvfSynth.SILENT;
                     voice.expiry--;

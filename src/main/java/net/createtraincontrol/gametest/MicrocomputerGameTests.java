@@ -247,7 +247,7 @@ public final class MicrocomputerGameTests {
         h.assertTrue(micro != null && screen.isController() && screen.width() == 3 && screen.height() == 2,
             "The micro power board has a built-in microcomputer and joins the rectangle");
         h.assertTrue(host.getBlockState().getValue(DisplayBoardBlock.TERMINALS) && !screen.getBlockState().getValue(DisplayBoardBlock.TERMINALS),
-            "Only the micro power board keeps the CEE terminals");
+            "Only the micro power board keeps the energy terminals");
         h.assertTrue(micro.holdsScreen(screen.getBlockPos()) && host.getBlockPos().equals(screen.registeredComputer()),
             "The screen is registered with the built-in microcomputer without the info link tool");
         h.assertTrue(Math.abs(host.ohms() - 14400 / (20.0 * 6 + 10)) < .001, "The load is 20 W a panel plus the microcomputer's 10 W");

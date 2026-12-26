@@ -7,13 +7,13 @@
 
 # Create: Real Trains
 
-Createの列車に、電車らしい動力・運転・保安・案内・運行管理を加えるMODです。床下機器で走る列車、CEEの架線から受ける電力、VVVFの音、マスコンと運転HUD、ATSと速度制限標識、列車用LCDの車内案内と発車標、共通制御コンピュータで動かす運行管理を扱います。
+Createの列車に、電車らしい動力・運転・保安・案内・運行管理を加えるMODです。床下機器で走る列車、CRTの架線から受ける電力、VVVFの音、マスコンと運転HUD、ATSと速度制限標識、列車用LCDの車内案内と発車標、共通制御コンピュータで動かす運行管理を扱います。
 
 動力の機器は後から載せられます。何も載せていない列車はCreate標準の動きのまま運転でき、電気か軽油を供給した列車だけが、[専用の運転HUD・車内の案内表示・車内放送](docs/train-traction.md#動力がある列車とない列車)を使えます。
 
-必須の前提はCreateとCreate: Electro Energetics（CEE）だけです。材料は、CRTが追加するシリコン鉱石とCreateの工程で作れます。
+必須の前提はCreateだけです。材料は、CRTが追加するシリコン鉱石とCreateの工程で作れます。
 
-- [配布案内](dist/README.md)：最新JAR（0.2.3）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
+- [配布案内](dist/README.md)：最新JAR（0.2.5）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
 - [文書案内](docs/README.md)：機能別の操作・製法・設定値
 - [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
 - [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)
@@ -35,7 +35,8 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 | 床下のディーゼル・VVVF・電動機・燃料タンク | [列車の動力](docs/train-traction.md) |
 | 加減速・高性能架線・VVVFの音色の選択 | [列車性能と架線](docs/railway-performance.md) |
 | 編成の重量・組立時の性能保存・共通給電 | [重量と共通給電](docs/train-mass-and-grid.md) |
-| CEEの給電・電圧降下・沿線変電所 | [給電ガイド](docs/railway-power-guide.md) |
+| ホーム・沿線設備 | [番線表示器](docs/platform-sign.md) · [信号機橋と進路表示機](docs/wayside.md) · [照明](docs/veil.md) |
+| 架線・電圧降下・沿線変電所 | [給電ガイド](docs/power.md) |
 | 床下蓄電池・列車モニター・回生ブレーキ | [蓄電池と計器](docs/train-battery-and-monitor.md) |
 | マスコン・運転HUD・ドア・TASC・ZUIKI | [運転操作](docs/mascon.md) |
 | ATS・速度制限標識 | [速度制限標識とATS](docs/train-protection.md) |
@@ -44,7 +45,7 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 | 接近・発車メロディ、放送、車内放送、列車検知器 | [放送と検知器](docs/train-announcements.md) |
 | シリコン鉱石・電子部品の作り方 | [シリコンと電子部品](docs/materials.md) |
 | サーバーラック・マイクロコンピュータ・情報接続ツール | [共通制御コンピュータ](docs/control-computer.md) |
-| 据置の液晶・画像と動画の再生 | [液晶ディスプレイボード](docs/lcd-display-board.md) |
+| 据置の液晶・動画の再生・車内広告 | [液晶ディスプレイボード](docs/lcd-display-board.md) |
 | 路線の監視・間隔調整・遠隔停止 | [運行管理コンピュータ](docs/railway-line-control.md) |
 | 種別・区間別の本数・単線・待避・折返し・直通 | [物理路線・種別・区間別運行](docs/railway-service-operation.md) |
 | Steam 'n' Railsのモノレールの運行管理と給電 | [モノレール](docs/railway-monorail.md) |
@@ -56,14 +57,15 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 
 | MOD | 必要か | 無いときに使えない機能 |
 | --- | --- | --- |
-| Create、Create: Electro Energetics（CEE） | 必須 | — |
+| Create | 必須 | — |
 | Create Railways Navigatorと前提のDragonLib | 任意 | 運行管理（在線モニタ・運行操作盤）。列車用LCDと放送はCreateの時刻表から情報を取る |
-| Create: Media Systems（CMS） | 任意 | 鉄道用・ホーム用スピーカーのレシピ、液晶での画像・動画の再生 |
 | Create Diesel Generators（CDG） | 任意 | 軽油と専用のエンジン音。床下ディーゼルのレシピは蒸気機関を使うものに替わる |
 
 版とそのほかの任意連携は[配布案内](dist/README.md#必須mod)にあります。
 
 ## 以前の版から移るとき
+
+- 0.2.5では架線と電源を内蔵しました。旧電化MODの線・発電設備は自動変換されません。移行前にワールドをバックアップし、[架線敷設キットと親変電所の手順](docs/power.md)を確認してください。
 
 ### MOD名とIDの変更（0.2.3）
 

@@ -21,7 +21,7 @@ public final class ComputerFixtures {
     /**
      * A server rack with twelve clusters whose rear terminal is at {@code terminal} (relative): the rack stands two blocks wide to the
      * right of its front and three deep, with its front {@code front}. The owner is the placing player. The rack is switched on and
-     * powered for this tick: a test that waits longer feeds it with {@link #power} or a CEE source, or it stops after an outage.
+     * powered for this tick: a test that waits longer feeds it with {@link #power} or an FE source, or it stops after an outage.
      * Returns the terminal's computer.
      */
     public static ControlComputerEntity rack(GameTestHelper h, BlockPos terminal, Direction front, Player owner) {
@@ -44,39 +44,25 @@ public final class ComputerFixtures {
         return computer;
     }
 
-    /**
-     * Feeds a rack every tick for {@code ticks} ticks. CEE solves a rack without wires as unpowered each tick, so this only holds the
-     * supply until a real circuit ({@link #battery}) takes over, or for checks made in the same tick.
-     */
+    /** Supplies a nominal voltage during the requested ticks, including isolated short tests. */
     public static void power(GameTestHelper h, ControlComputerEntity computer, int ticks) {
         for (int tick = 0; tick <= ticks; tick++) {
             h.runAfterDelay(tick, () -> computer.setVoltageSquared(14400));
         }
     }
 
-    /**
-     * A 120 V creative battery at {@code relative}, wired to the blocks at {@code loads} (absolute) after {@code connectAt} ticks (at
-     * least 25: the battery's device needs that long to appear). Call it when the test starts: delayed tasks cannot schedule more.
-     */
+    /** Feed the actual FE inputs from the requested tick, retaining the original fixture call signature. */
     public static void battery(GameTestHelper h, BlockPos relative, int connectAt, BlockPos... loads) {
-        var level = h.getLevel();
-        var battery = h.absolutePos(relative);
-        var type = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery");
-        level.setBlockAndUpdate(battery, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(type).defaultBlockState());
-        h.runAfterDelay(Math.max(25, connectAt), () -> {
-            var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).getDevice(battery,
-                com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-            source.voltage = 120;
-            source.acFrequency = 0;
-            var wires = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(level);
-            for (var load : loads) {
-                for (int node = 0; node < 2; node++) {
-                    wires.connect(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, battery),
-                        new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, load),
-                        com.george_vi.electroenergetics.CEEWireTypes.STANDARD.get());
+        for (int tick = connectAt; tick <= connectAt + 260; tick++) {
+            h.runAfterDelay(tick, () -> {
+                for (var load : loads) {
+                    var input = h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, load, null);
+                    if (input != null) {
+                        input.receiveEnergy(16, false);
+                    }
                 }
-            }
-        });
+            });
+        }
     }
 
     /** Registers a board with a computer, as the info link tool would after its checks. */

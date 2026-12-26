@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.power.DevWires;
 import net.createtraincontrol.registry.CTBlocks;
 import net.createtraincontrol.registry.CTItems;
 
@@ -52,7 +53,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.LevelResource;
@@ -750,11 +750,10 @@ public final class DispatchTestWorld {
                 if (level.getBlockEntity(terminal) instanceof ControlComputerEntity placed) {
                     placed.installGpuCard(CTItems.GPU_CARD.get().getDefaultInstance());
                 }
-                var monitorFeed = board(level, room.monitor(), room.monitorWidth(), room.monitorHeight());
-                var controlFeed = board(level, room.control(), room.controlWidth(), room.controlHeight());
-                power(level, terminal, terminal.east(2), 120);
-                power(level, monitorFeed, monitorFeed.north(2), 120);
-                power(level, controlFeed, controlFeed.north(2), 120);
+                board(level, room.monitor(), room.monitorWidth(), room.monitorHeight());
+                board(level, room.control(), room.controlWidth(), room.controlHeight());
+                // The midpoint feed covers both boards and the rack within the station supply radius.
+                DevWires.station(level, room.monitor().east(room.monitorWidth() / 2));
                 register(level, terminal, room.monitor());
                 register(level, terminal, room.control());
                 sign(level, room.rack().south(3).east(3), room.route().equals("main") ? "本線" : "いずみ線", "運行管理", "在線モニタ（左）", "運行操作盤（右）");
@@ -807,28 +806,6 @@ public final class DispatchTestWorld {
         }
         BoardStructure.rebuild(level, root);
         return root.relative(right, width - 1);
-    }
-
-    private static void power(ServerLevel level, BlockPos load, BlockPos source, int volts) {
-        Block battery = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("electroenergetics:creative_battery"));
-        level.setBlock(source, battery.defaultBlockState(), 3);
-        // The battery's own voltage setting is the value CEE keeps; the device follows it.
-        var sourceEntity = (com.simibubi.create.foundation.blockEntity.SmartBlockEntity) level.getBlockEntity(source);
-        var setting = (com.george_vi.electroenergetics.foundation.scroll_value.VoltageScrollValueBehaviour) sourceEntity
-            .getBehaviour(com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour.TYPE);
-        setting.setValue(volts * 1000);
-        var infrastructure = com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData.load(level);
-        infrastructure.registerOrUpdateNodes(load, List.of(0, 1));
-        infrastructure.registerOrUpdateNodes(source, List.of(0, 1));
-        var device = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).getDevice(source,
-            com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-        device.voltage = volts;
-        device.acFrequency = 0;
-        var wire = com.george_vi.electroenergetics.CEEWireTypes.IRON_BUS.get();
-        for (int node = 0; node < 2; node++) {
-            infrastructure.connect(new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, source),
-                new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(node, load), wire);
-        }
     }
 
     /** Registers a board with the rack as the info link tool does. */

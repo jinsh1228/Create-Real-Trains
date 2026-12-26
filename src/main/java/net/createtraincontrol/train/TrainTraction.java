@@ -1,5 +1,6 @@
 package net.createtraincontrol.train;
 
+import net.createtraincontrol.power.RailPower;
 import net.createtraincontrol.registry.CTBlocks;
 
 import java.util.List;
@@ -7,11 +8,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.george_vi.electroenergetics.config.CEEConfigs;
-import com.george_vi.electroenergetics.events.AddToElectricGraphEvent;
-import com.george_vi.electroenergetics.events.FinishElectricSimulationEvent;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
-import com.george_vi.electroenergetics.simulation.electrical_properties.ElectricalProperties;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.Train;
@@ -91,7 +87,8 @@ public final class TrainTraction {
         public double voltage;
         public double electricalWatts;
         public double requestedDrive;
-        public double graphDriveFraction;
+        public double nominalVoltage = 3000;
+        private boolean gridConnected;
         /** Share of the requested drive the catenary may carry at the measured voltage. */
         public double supplyFactor = 1;
         public double supplyStep = SUPPLY_STEP;
@@ -111,9 +108,7 @@ public final class TrainTraction {
         public long controlSequence;
         public double creepTarget;
         public boolean stationCreep;
-        public long lastCeeBatteryTick = -1;
         public long lastBatteryAccountedTick = -1;
-        public double fallbackBatteryDebit;
         public volatile Reading reading = new Reading(0, 0, 0, -100);
     }
 
@@ -194,14 +189,14 @@ public final class TrainTraction {
             return new View(0, 0, 0, 0, 0, enabled(), 0, 0, -1, 0, 0, 0, false, false, 0, false, false, 0, Double.NaN, Double.NaN, false, false, false);
         }
         var performance = state.assembly.performance();
-        var electric = ((ICEETrainExtension)train).getElectricTrainData();
+        var electric = TrainElectric.get(train);
         return new View(state.managed ? state.maximumSpeed : train.maxSpeed(), state.mechanicalWatts, state.dieselWatts,
             state.electricalWatts, state.voltage, enabled() && state.assembly.valid() && state.assembly.cars().size() == train.carriages.size(),
             performance.kilograms(), performance.nominalSpeed(), performance.secondsTo95(),
             Math.abs(train.speed), electric.accumulatorCharge, electric.accumulators, state.usingBattery || state.batteryAssistWatts > 0,
             train.runtime.getSchedule() != null && !train.runtime.paused, train.carriages.size(),
             state.brakes.sounding() || TrainBraking.reducing(train.speed, train.targetSpeed),
-            electric.hasCreativeSource || state.voltage > CEEConfigs.server().voltageValues.trainMinVoltage.get(), state.brakes.recoveredWatts(),
+            electric.hasCreativeSource || state.voltage > TrainElectric.cutoff(state.nominalVoltage), state.brakes.recoveredWatts(),
             state.air.mainReservoir(), state.air.brakeCylinder(), state.air.compressorRunning(), state.dieselAvailable, managed(train));
     }
 
@@ -389,6 +384,10 @@ public final class TrainTraction {
                 var state = state(train);
                 if (state != null) {
                     state.brakes.settle(train, state);
+                    if (state.gridConnected && !Double.isFinite(TrainElectric.get(train).voltageOverride)) {
+                        double regen = state.voltage > TrainElectric.cutoff(state.nominalVoltage) ? state.brakes.lineReturnWatts() : 0;
+                        RailPower.demand(train, (state.electricalWatts - regen) / 1000);
+                    }
                     if (state.protection.takeChange()) {
                         TrainAssemblyData.get(event.getServer().overworld()).limits(train.id, state.protection.limits());
                     }
@@ -411,15 +410,19 @@ public final class TrainTraction {
             return;
         }
         state.lastBatteryAccountedTick = tick;
-        state.fallbackBatteryDebit = 0;
-        // CEE's timed accumulator accounting only runs when an electrical simulation finishes.
-        if (state.usingBattery && !state.brakes.measuredNow() && state.lastCeeBatteryTick != tick && train instanceof ICEETrainExtension extension) {
-            var data = extension.getElectricTrainData();
-            double before = data.accumulatorCharge;
-            data.accumulatorCharge = Math.max(0, data.accumulatorCharge - 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorOnTrain.get());
-            state.fallbackBatteryDebit = before - data.accumulatorCharge;
-            Create.RAILWAYS.markTracksDirty();
+        var data = TrainElectric.get(train);
+        if (data.accumulators == 0 || data.hasCreativeSource || state.brakes.measuredNow()) return;
+        double before = data.accumulatorCharge;
+        if (state.usingBattery) {
+            data.accumulatorCharge = Math.max(0, before - 1d / TrainElectric.DISCHARGE_TICKS);
+        } else if (state.gridConnected && state.voltage > TrainElectric.cutoff(state.nominalVoltage)
+            && state.batteryAssistWatts <= 0 && before < data.accumulators) {
+            // Only charge what the cells can accept. Feed the actual transfer back into the section load.
+            double added = Math.min(data.accumulators - before, 1d / TrainElectric.CHARGE_TICKS);
+            data.accumulatorCharge += added;
+            state.electricalWatts += added * TrainBraking.joulesPerCharge(state) * 20;
         }
+        if (before != data.accumulatorCharge) Create.RAILWAYS.markTracksDirty();
     }
 
     @SubscribeEvent
@@ -441,7 +444,7 @@ public final class TrainTraction {
             java.util.Arrays.fill(state.activeDiesels, -1);
             state.dieselUnloaded = new boolean[state.activeDiesels.length];
             if (state.assembly.ratedElectric() > 0 || state.assembly.cars().stream().anyMatch(car -> car.diesels() > 0)) {
-                // The line voltage of a train that was just loaded or assembled is known only after CEE's next solve.
+                // The line voltage of a train that was just loaded or assembled is known only after the first line sample.
                 state.managed = true;
                 state.managedUntil = tick + POWER_GRACE;
             }
@@ -566,49 +569,67 @@ public final class TrainTraction {
             double used = TrainDieselFuel.consume(level, train, requested);
             state.dieselWatts = rated * Math.min(1, used / requested);
         }
+        var electric = TrainElectric.get(train);
+        electric.updateReserve(train);
+        boolean override = Double.isFinite(electric.voltageOverride);
+        // Test the breaker on a real traction request at rest. Compressor and charger load cannot trip it.
+        var supply = override || !valid || train.derailed ? null
+            : RailPower.supply(train, demand && fraction > 0 && state.ratedElectric > 0);
+        boolean connected = !train.derailed && valid && (override || supply != null && supply.connected());
+        state.nominalVoltage = override ? TrainElectric.nominal(train)
+            : supply != null && supply.nominal() > 0 ? supply.nominal() : TractionConfig.NOMINAL_VOLTAGE.get();
+        if (connected || state.gridConnected) {
+            // Clear the last section immediately on leaving the wire. A synthetic test reading
+            // on an isolated rig is otherwise allowed to expire normally.
+            double volts = !connected ? 0 : override ? electric.voltageOverride : supply.volts();
+            state.reading = new Reading(volts, 0, 0, tick);
+        }
+        state.gridConnected = connected;
         Reading reading = state.reading;
         boolean fresh = tick - reading.tick() <= 10;
         state.voltage = fresh ? reading.voltage() : 0;
         state.electricalWatts = fresh ? reading.gridWatts() : 0;
-        double voltageRatio = Math.clamp(state.voltage / TractionConfig.NOMINAL_VOLTAGE.get(), 0, 1);
-        double linePotential = state.voltage > CEEConfigs.server().voltageValues.trainMinVoltage.get()
+        double voltageRatio = Math.clamp(state.voltage / state.nominalVoltage, 0, 1);
+        double linePotential = state.voltage > TrainElectric.cutoff(state.nominalVoltage)
             ? state.ratedElectric * voltageRatio * voltageRatio : 0;
         supply(state, reading, linePotential > 0);
         state.requestedDrive = state.ratedElectric / state.efficiency * fraction * state.supplyFactor;
         double electricPotential = linePotential * state.supplyFactor;
-        double electricDrive = fresh && demand ? Math.clamp(reading.driveWatts() * state.efficiency, 0, Math.min(electricPotential, state.requestedDrive * state.efficiency)) : 0;
+        double input = connected ? state.requestedDrive : reading.driveWatts();
+        double electricDrive = fresh && demand ? Math.clamp(input * state.efficiency, 0, Math.min(electricPotential, state.requestedDrive * state.efficiency)) : 0;
+        boolean line = state.voltage > TrainElectric.cutoff(state.nominalVoltage);
+        if (connected && line && !electric.hasCreativeSource) {
+            double drive = electricDrive / state.efficiency;
+            state.electricalWatts = drive + Math.max(1, train.carriages.size()) * 2000d + state.air.compressorWatts();
+            state.reading = new Reading(state.voltage, state.electricalWatts, drive, tick);
+        }
         state.usingBattery = false;
         state.batteryAssistWatts = 0;
-        if (train instanceof ICEETrainExtension extension) {
-            var electric = extension.getElectricTrainData();
-            if (electric.hasCreativeSource) {
-                electricPotential = state.ratedElectric;
-                electricDrive = demand ? state.ratedElectric * fraction : 0;
-            } else if (linePotential == 0 && electric.accumulatorCharge > .001 && electric.accumulators > 0) {
-                electricPotential = Math.min(state.ratedElectric, electric.accumulators * 500_000d);
-                electricDrive = demand ? Math.min(electricPotential, state.ratedElectric * fraction) : 0;
-                state.usingBattery = electricDrive > 0;
-            } else if (TractionConfig.BATTERY_ASSIST.get() && state.supplyFactor < 1 && electric.accumulatorCharge > .001 && electric.accumulators > 0) {
-                // A hybrid drive: the accumulators make up what the low line voltage held back.
-                double scale = TrainBraking.joulesPerCharge(state);
-                double battery = Math.min(electric.accumulators * 500_000d, electric.accumulatorCharge * scale * 20 * state.efficiency);
-                electricPotential = Math.min(state.ratedElectric, electricPotential + battery);
-                state.batteryAssistWatts = demand ? Math.clamp(state.ratedElectric * fraction - electricDrive, 0, battery) : 0;
-                if (state.batteryAssistWatts > 0) {
-                    electricDrive += state.batteryAssistWatts;
-                    electric.accumulatorCharge = Math.max(0, electric.accumulatorCharge - state.batteryAssistWatts / state.efficiency / 20 / scale);
-                    Create.RAILWAYS.markTracksDirty();
-                }
+        if (electric.hasCreativeSource) {
+            electricPotential = state.ratedElectric;
+            electricDrive = demand ? state.ratedElectric * fraction : 0;
+        } else if (linePotential == 0 && electric.accumulatorCharge > .001 && electric.accumulators > 0) {
+            electricPotential = Math.min(state.ratedElectric, electric.accumulators * 500_000d);
+            electricDrive = demand ? Math.min(electricPotential, state.ratedElectric * fraction) : 0;
+            state.usingBattery = electricDrive > 0;
+        } else if (TractionConfig.BATTERY_ASSIST.get() && state.supplyFactor < 1 && electric.accumulatorCharge > .001 && electric.accumulators > 0) {
+            // A hybrid drive: the accumulators make up what the low line voltage held back.
+            double scale = TrainBraking.joulesPerCharge(state);
+            double battery = Math.min(electric.accumulators * 500_000d, electric.accumulatorCharge * scale * 20 * state.efficiency);
+            electricPotential = Math.min(state.ratedElectric, electricPotential + battery);
+            state.batteryAssistWatts = demand ? Math.clamp(state.ratedElectric * fraction - electricDrive, 0, battery) : 0;
+            if (state.batteryAssistWatts > 0) {
+                electricDrive += state.batteryAssistWatts;
+                electric.accumulatorCharge = Math.max(0, electric.accumulatorCharge - state.batteryAssistWatts / state.efficiency / 20 / scale);
+                Create.RAILWAYS.markTracksDirty();
             }
         }
         // The compressors run on the line, the battery, a creative source or a running diesel; the battery pays for them off the line.
-        var electricData = train instanceof ICEETrainExtension extension ? extension.getElectricTrainData() : null;
-        boolean line = state.voltage > CEEConfigs.server().voltageValues.trainMinVoltage.get();
-        boolean cells = electricData != null && electricData.accumulators > 0 && electricData.accumulatorCharge > .001;
-        boolean creative = electricData != null && electricData.hasCreativeSource;
+        boolean cells = electric.accumulators > 0 && electric.accumulatorCharge > .001;
+        boolean creative = electric.hasCreativeSource;
         double compressorWatts = state.air.compressorWatts();
         if (compressorWatts > 0 && !line && !creative && !(state.ratedDiesel > 0 && fuel > 0) && cells) {
-            electricData.accumulatorCharge = Math.max(0, electricData.accumulatorCharge - compressorWatts / 20 / TrainBraking.joulesPerCharge(state));
+            electric.accumulatorCharge = Math.max(0, electric.accumulatorCharge - compressorWatts / 20 / TrainBraking.joulesPerCharge(state));
             Create.RAILWAYS.markTracksDirty();
         }
         state.air.tick(1 / 20d, train.carriages.size(), state.compressors, line || creative || cells || state.ratedDiesel > 0 && fuel > 0, tick);
@@ -641,9 +662,9 @@ public final class TrainTraction {
     private static final double SUPPLY_STEP = .1;
 
     /**
-     * The drive's low-voltage current pattern. Between CEE's cutoff and the nominal voltage, the catenary share falls from
+     * The drive's low-voltage current pattern. Between the cutoff and the nominal voltage, the catenary share falls from
      * 40% of that span to zero at 10%, so a train heavier than its feed settles above the cutoff
-     * instead of pulling the line under it. The share moves once per CEE solve, by a step relative to itself that grows
+     * instead of pulling the line under it. The share moves once per line sample, by a step relative to itself that grows
      * while it keeps one direction and halves when it turns, so it settles without swinging on any feed resistance.
      */
     static void supply(State state, Reading reading, boolean live) {
@@ -658,8 +679,8 @@ public final class TrainTraction {
             return;
         }
         state.supplyReadingTick = reading.tick();
-        double nominal = TractionConfig.NOMINAL_VOLTAGE.get();
-        double cutoff = CEEConfigs.server().voltageValues.trainMinVoltage.get();
+        double nominal = state.nominalVoltage;
+        double cutoff = TrainElectric.cutoff(nominal);
         double span = Math.max(0, nominal - cutoff);
         double low = cutoff + .1 * span;
         double high = Math.max(low + 1, cutoff + .4 * span);
@@ -707,88 +728,10 @@ public final class TrainTraction {
         return com.simibubi.create.content.contraptions.actors.contraptionControls.ContraptionControlsMovement.isSameFilter(first, second);
     }
 
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void graph(AddToElectricGraphEvent event) {
-        if (!enabled()) {
-            return;
-        }
-        MonorailPower.connect(event);
-        for (Train train : Create.RAILWAYS.trains.values()) {
-            configureLoad(train, event);
-        }
-    }
-
-    public static void configureLoad(Train train, AddToElectricGraphEvent event) {
-        var state = state(train);
-        if (state == null || !(train instanceof ICEETrainExtension extension)) {
-            return;
-        }
-        var data = extension.getElectricTrainData();
-        if (data.connectedWireState != event.sd.wireSimulationState || data.trainNode == null || data.groundNode == null) {
-            return;
-        }
-        // An assisting battery is discharging, so it takes no charge from the line as well.
-        double charge = data.accumulatorCharge < data.accumulators && state.batteryAssistWatts <= 0
-            ? CEEConfigs.server().resistanceValues.electricTrainAccelerationPowerConsumption.get() : 0;
-        double auxiliary = Math.max(1, train.carriages.size()) * 2000d + charge + state.air.compressorWatts();
-        double total = state.requestedDrive + auxiliary;
-        double nominal = TractionConfig.NOMINAL_VOLTAGE.get();
-        state.graphDriveFraction = state.requestedDrive / total;
-        // The converter takes the power it needs: on a line above the nominal voltage it draws less current, not more power
-        // (a fixed resistance would pull (V/nominal)² times the power and sag or stall a 10 kV feed). Below nominal it never
-        // exceeds the rated current of full power on nominal.
-        double line = Math.max(nominal, state.voltage);
-        double rated = (state.ratedElectric / state.efficiency + auxiliary) / nominal;
-        double resistance = Math.max(line * line / total, line / rated);
-        event.builder.connect(data.groundNode, data.trainNode, ElectricalProperties.resistor(resistance));
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void beforeElectrical(FinishElectricSimulationEvent event) {
-        if (enabled()) {
-            for (Train train : Create.RAILWAYS.trains.values()) {
-                var state = state(train);
-                if (state != null) {
-                    state.brakes.beforeNative(train);
-                }
-            }
-        }
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void electrical(FinishElectricSimulationEvent event) {
-        if (!enabled()) {
-            return;
-        }
-        for (Train train : Create.RAILWAYS.trains.values()) {
-            var state = state(train);
-            if (state == null || !(train instanceof ICEETrainExtension extension)) {
-                continue;
-            }
-            state.lastCeeBatteryTick = tick;
-            double debit = state.brakes.afterNative(train);
-            var data = extension.getElectricTrainData();
-            if (state.lastBatteryAccountedTick == tick && state.fallbackBatteryDebit > 0 && debit > 0) {
-                double duplicate = Math.min(debit, state.fallbackBatteryDebit);
-                data.accumulatorCharge = Math.min(data.accumulators, data.accumulatorCharge + duplicate);
-                state.fallbackBatteryDebit -= duplicate;
-                Create.RAILWAYS.markTracksDirty();
-                TrainBatteryStorage.sync(train);
-            }
-            if (data.connectedWireState != event.sd.wireSimulationState) {
-                continue;
-            }
-            double voltage = data.trainNode == null || data.groundNode == null ? 0 : Math.abs(event.results.getVoltageAt(data.groundNode, data.trainNode));
-            double current = data.trainNode == null || data.groundNode == null ? 0 : Math.abs(event.results.getCurrentThrough(data.groundNode, data.trainNode));
-            double input = voltage * current;
-            state.reading = new Reading(voltage, input, input * state.graphDriveFraction, tick);
-        }
-    }
-
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) {
         TrainMascon.clear();
-        MonorailPower.clear();
+        TrainElectric.clear();
         STATES.clear();
         CLIENT.clear();
         tick = 0;

@@ -21,7 +21,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Water cooling of server racks : the CEE draw heats the rack and only cooling water takes the
+ * Water cooling of server racks : the rack power draw heats the rack and only cooling water takes the
  * heat away.
  */
 @GameTestHolder(CreateTrainControl.MOD_ID)
@@ -69,7 +69,7 @@ public final class RackCoolingGameTests {
                 "Every watt heats the rack: " + start[1] + " W for 5 s gives " + expected + " K, measured " + rise);
             h.assertTrue(rack.changePower(owner, false), "The owner shuts the rack down");
         });
-        // CEE takes a tick to see the load gone; from then on nothing changes the temperature.
+        // The power controller takes a tick to see the load gone; from then on nothing changes the temperature.
         h.runAfterDelay(170, () -> start[0] = rack.cooling().kelvin());
         h.runAfterDelay(200, () -> {
             h.assertTrue(Math.abs(rack.cooling().kelvin() - start[0]) < 1e-9,

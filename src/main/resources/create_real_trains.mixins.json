@@ -5,8 +5,6 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "TrainTractionMixin",
-    "CatenaryInfrastructureMixin",
-    "WireSimulationStateAccessor",
     "TrainDepartureMixin",
     "TrainDisassemblyMixin",
     "TrainDispatchScheduleMixin",

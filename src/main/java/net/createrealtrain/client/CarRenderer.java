@@ -26,6 +26,7 @@ public final class CarRenderer {
         float handleAngle, handleTick=Float.NaN;
         float collectorHeight = 6.98f, lastCollectorTick = Float.NaN, collectorRate = .07f;
         boolean trackingWire;
+        final Windshield.Motor wipers = new Windshield.Motor();
         final boolean pneumatic;
         final long epoch;
         final float[] yaw = new float[2], pitch = new float[2];
@@ -174,9 +175,10 @@ public final class CarRenderer {
         boolean installed=coach && !trailer && (seibu==0
             ? net.createrealtrain.E235Power.carriesPS33(length,number) : Seibu2071.hasPantograph(seibu));
         boolean spare=installed && seibu==0 && length==11 && number==6;
+        int snow=net.createrealtrain.integration.OnboardClient.snow(entity);
+        boolean snowOnHead=snow!=0 && eye.lengthSqr()<90*90;
         if (installed) {
             float target=net.createrealtrain.integration.OnboardClient.collectorHeight(entity);
-            if (seibu==0) target=PantographRenderer.wireHeight(entity,partialTick,target);
             // Preserve normal stroke speed, but let the longest manual stroke finish within 38 ticks.
             boolean raised=target>net.createrealtrain.CatenaryContact.DOWN;
             if (raised && seibu==0) doors.collectorRate=Math.max(.07f,(target-net.createrealtrain.CatenaryContact.DOWN)/38);
@@ -187,11 +189,15 @@ public final class CarRenderer {
             else doors.collectorHeight+=Math.clamp(target-doors.collectorHeight,-step,step);
             doors.trackingWire=seibu==0 && raised && Math.abs(doors.collectorHeight-target)<1e-4;
             if (seibu==0) PantographRenderer.drawPS33(pose,buffers,light,doors.collectorHeight);
+            if (snowOnHead && seibu==0)
+                CollectorSnow.draw(pose.last(),buffers,light,doors.collectorHeight,snow,false,entity.getId());
             if (spare || seibu!=0) {
                 pose.pushPose();
                 pose.scale(1,1,-1);
                 if (spare) PantographRenderer.drawPS33(pose,buffers,light,6.98);
                 else PantographRenderer.draw(pose,buffers,light,doors.collectorHeight);
+                if (snowOnHead) CollectorSnow.draw(pose.last(),buffers,light,spare?6.98:doors.collectorHeight,
+                    snow,true,entity.getId());
                 pose.popPose();
             }
         }
@@ -270,10 +276,27 @@ public final class CarRenderer {
             }
             pose.popPose();
         }
+        if (model.windshield()!=null) {
+            float phase=doors.wipers.phase(entity,partialTick,snow&63);
+            model.windshield().blades(phase,pose,buffers,light,model,eye,cabLights,supply);
+            if ((snow&63)!=0 && !IrisShaders.shadowPass() && eye.lengthSqr()<88*88)
+                Windshield.glass(pose.last(),buffers,light,snow&63,phase,eye);
+        }
+        if (snow!=0) {
+            double range=entity.distanceToSqr(net.minecraft.client.Minecraft.getInstance().gameRenderer
+                .getMainCamera().getPosition());
+            int seed=entity.getUUID().hashCode();
+            SnowCover.draw(pose.last(),buffers,light,model,snow,installed,spare,range,seed);
+            if (range<48*48 && !IrisShaders.shadowPass())
+                SnowWake.draw(entity,pose.last(),buffers,eye,seed,time,partialTick,snow);
+            if (!coach && seibu==0 && range<88*88)
+                CabSnow.draw(pose.last(),buffers,light,model,snow,seed);
+        }
         if (!displayed) screens(entity, partialTick, pose, buffers, model, center);
         if (damage!=null && !IrisShaders.shadowPass()) damage.glass(pose.last(),buffers,light);
         if (!coach && !legacy && seibu==0 && !IrisShaders.shadowPass())
-            CabLampGlow.draw(pose.last(),buffers,eye,cabLights);
+            CabLampGlow.draw(pose.last(),buffers,eye,cabLights,snow==0 ? 0 :
+                Math.min(1f,(snow&63)/12f)*entity.level().getRainLevel(partialTick));
         pose.popPose();
     }
 

@@ -8,7 +8,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 /**
- * Water cooling of a server rack. Every watt the rack draws from CEE becomes heat in the rack; nothing else takes it
+ * Water cooling of a server rack. Every watt the rack draws from the supply becomes heat in the rack; nothing else takes it
  * away, so a rack without cooling water only heats up. Water from the inlet passes through the rack once a second and leaves at the
  * rack's temperature as warm water, carrying {@link #JOULES_PER_MB_KELVIN} per millibucket and kelvin.
  * All values are provisional.

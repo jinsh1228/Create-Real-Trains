@@ -7,12 +7,6 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import com.george_vi.electroenergetics.config.CEEConfigs;
-import com.george_vi.electroenergetics.foundation.nodes.AttachedNode;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
-import com.george_vi.electroenergetics.events.AddToElectricGraphEvent;
-import com.george_vi.electroenergetics.simulation.CircuitBuilder;
-import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Carriage;
@@ -24,6 +18,8 @@ import com.simibubi.create.content.trains.graph.DimensionPalette;
 import net.createtraincontrol.block.entity.UnderfloorBlockEntity;
 import net.createtraincontrol.registry.CTTrains;
 import net.createtraincontrol.train.TractionConfig;
+import net.createtraincontrol.power.RailBlocks;
+import net.createtraincontrol.train.TrainElectric;
 import net.createtraincontrol.train.TrainBraking;
 import net.createtraincontrol.train.TrainTraction;
 import net.createtraincontrol.train.UnderfloorTankStorage;
@@ -53,62 +49,28 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public class TrainTractionGameTests {
     public record Rig(Train train, List<CarriageContraptionEntity> entities) { }
 
+    /** A test-only feeder model for rigs disconnected from the physical track graph. */
     public static final class NetworkProbe {
-        final GameTestHelper helper;
-        final BlockPos battery;
         final List<Rig> rigs;
-        final String nodeKey = UUID.randomUUID().toString();
-        double lineOhms = .05;
-        double mechanicalOutput = Double.POSITIVE_INFINITY;
         double sharedFeedOhms;
         int activeCount = Integer.MAX_VALUE;
 
-        NetworkProbe(GameTestHelper helper, BlockPos battery, List<Rig> rigs) {
-            this.helper = helper;
-            this.battery = helper.absolutePos(battery);
+        NetworkProbe(List<Rig> rigs) {
             this.rigs = rigs;
         }
 
-        @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
-        public void connect(AddToElectricGraphEvent event) {
-            if (event.level != helper.getLevel()) {
-                return;
-            }
-            com.george_vi.electroenergetics.foundation.nodes.Node feed = new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(0, battery);
-            com.george_vi.electroenergetics.foundation.nodes.Node back = new com.george_vi.electroenergetics.foundation.nodes.InWorldNode(1, battery);
-            if (sharedFeedOhms > 0) {
-                var source = feed;
-                var sourceBack = back;
-                feed = new AttachedNode(1, "crt_test_feeder_" + nodeKey);
-                back = new AttachedNode(2, "crt_test_feeder_" + nodeKey);
-                event.builder.addNode(feed);
-                event.builder.addNode(back);
-                var line = com.george_vi.electroenergetics.simulation.electrical_properties.ElectricalProperties.resistor(sharedFeedOhms);
-                event.builder.connect(source, feed, line);
-                event.builder.connect(sourceBack, back, line);
+        @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+        public void feed(net.neoforged.neoforge.event.tick.ServerTickEvent.Pre event) {
+            int active = Math.min(rigs.size(), activeCount);
+            double conductance = 0;
+            for (int i = 0; i < active; i++) {
+                var state = TrainTraction.state(rigs.get(i).train());
+                if (state != null) conductance += state.ratedElectric / state.efficiency / (3000d * 3000);
             }
             for (int i = 0; i < rigs.size(); i++) {
-                var train = rigs.get(i).train();
-                var data = ((ICEETrainExtension)train).getElectricTrainData();
-                data.connectedWireState = event.sd.wireSimulationState;
-                if (i >= activeCount) {
-                    data.trainNode = null;
-                    data.groundNode = null;
-                    continue;
-                }
-                data.trainNode = new AttachedNode(1600 + i, "crt_test_drive_" + nodeKey);
-                data.groundNode = new AttachedNode(1600 + i, "crt_test_return_" + nodeKey);
-                event.builder.addNode(data.trainNode);
-                event.builder.addNode(data.groundNode);
-                var properties = com.george_vi.electroenergetics.simulation.electrical_properties.ElectricalProperties.resistor(lineOhms);
-                event.builder.connect(data.trainNode, feed, properties);
-                event.builder.connect(data.groundNode, back, properties);
-                var state = TrainTraction.state(train);
-                if (state != null) {
-                    state.demandUntil = TrainTraction.currentTick() + 3;
-                    state.requestedDrive = Math.min(state.ratedElectric, mechanicalOutput) / state.efficiency * state.supplyFactor;
-                    TrainTraction.configureLoad(train, event);
-                }
+                var bus = TrainElectric.get(rigs.get(i).train());
+                bus.nominalOverride = 3000;
+                bus.voltageOverride = i < active ? 3000 / (1 + conductance * sharedFeedOhms) : 0;
             }
         }
 
@@ -376,211 +338,53 @@ public class TrainTractionGameTests {
     }
 
     @GameTest(template = "test_empty")
-    public static void vvvfGraphReplacesOneLoadAndUndervoltageDeratesNativeTrain(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+    public static void nativeTractionAccountsForDriveAndAuxiliariesOnce(GameTestHelper h) {
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var rig = rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor, motor);
-        TrainTraction.update(h.getLevel(), rig.train());
-        var state = TrainTraction.state(rig.train());
-        state.reading = new TrainTraction.Reading(3000, 600_000, 300_000 / .80, TrainTraction.currentTick());
-        // As a train that has stood under live catenary, not one just entering it.
-        state.supplyFactor = 1;
-        state.supplyReadingTick = TrainTraction.currentTick();
-        TrainTraction.update(h.getLevel(), rig.train());
-        float full = rig.train().maxSpeed();
-        h.assertTrue(full > 0 && state.ratedElectric == 300_000, "One GTO drive controls two actual CEE motors");
-        rig.train().targetSpeed = 1;
-        rig.train().approachTargetSpeed(1);
-        TrainTraction.update(h.getLevel(), rig.train());
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
-        var sd = InfrastructureSavedData.load(h.getLevel());
-        data.connectedWireState = sd.wireSimulationState;
-        data.groundNode = new AttachedNode(901, "test_return");
-        data.trainNode = new AttachedNode(901, "test_train");
-        var builder = new CircuitBuilder(java.util.Set.of());
-        builder.addNode(data.groundNode);
-        builder.addNode(data.trainNode);
-        builder.connect(data.groundNode, data.trainNode, com.george_vi.electroenergetics.simulation.electrical_properties.ElectricalProperties.resistor(100));
-        Create.RAILWAYS.trains.put(rig.train().id, rig.train());
-        try {
-            TrainTraction.graph(new AddToElectricGraphEvent(builder, h.getLevel(), sd));
-            double r = builder.getConnectionProperties(data.groundNode, data.trainNode).resistance();
-            h.assertTrue(Math.abs(9_000_000 / r - (state.requestedDrive + 2000)) < .01,
-                "The real CEE graph contains the work-dependent GTO demand plus auxiliaries exactly once");
-        } finally {
-            Create.RAILWAYS.trains.remove(rig.train().id);
-        }
-        state.reading = new TrainTraction.Reading(2200, 300_000, 290_000, TrainTraction.currentTick());
-        TrainTraction.update(h.getLevel(), rig.train());
-        h.assertTrue(rig.train().maxSpeed() < full && rig.train().maxSpeed() > 0, "Lower voltage reduces attainable speed before the CEE undervoltage cutoff");
-        state.reading = new TrainTraction.Reading(0, 0, 0, TrainTraction.currentTick());
-        TrainTraction.update(h.getLevel(), rig.train());
-        h.assertTrue(rig.train().maxSpeed() == 0, "Disconnected and uncharged electric trains cannot start");
-        h.assertTrue(CTTrains.GTO_SOUND.get().validBlocks.get().containsKey(CTBlocks.UNDERFLOOR_GTO.get())
-            && CTTrains.IGBT_SOUND.get().validBlocks.get().containsKey(CTBlocks.UNDERFLOOR_IGBT.get()), "CEE sees distinct installed sound profiles");
+        var train = rig.train();
+        var bus = TrainElectric.get(train);
+        bus.nominalOverride = 1500;
+        bus.voltageOverride = 1500;
+        TrainTraction.update(h.getLevel(), train);
+        var state = TrainTraction.state(train);
+        h.assertTrue(state.ratedElectric == 300_000 && state.potentialWatts == state.ratedElectric,
+            "One GTO converter controls two native motors at rated line voltage");
+        train.targetSpeed = state.assembly.performance().nominalSpeed();
+        state.demandUntil = TrainTraction.currentTick() + 3;
+        TrainTraction.update(h.getLevel(), train);
+        h.assertTrue(state.mechanicalWatts > 0 && Math.abs(state.electricalWatts - state.mechanicalWatts / state.efficiency
+            - 2000 - state.air.compressorWatts()) < .01, "Drive losses and auxiliaries are each accounted once");
+        bus.voltageOverride = 1200;
+        TrainTraction.update(h.getLevel(), train);
+        h.assertTrue(state.potentialWatts > 0 && state.potentialWatts < state.ratedElectric, "Voltage drop limits traction");
+        bus.voltageOverride = 900;
+        TrainTraction.update(h.getLevel(), train);
+        h.assertTrue(state.supplyFactor == 0 && state.potentialWatts == 0 && state.electricalWatts == 0,
+            "Undervoltage disconnects the load");
         h.succeed();
-    }
-
-    @GameTest(template = "test_empty", timeoutTicks = 220)
-    public static void actualCeeSolverMeasuresVvvfLossesAndSupplySag(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
-        var gto = rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor);
-        var igbt = rig(h, 1, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), motor);
-        var sic = rig(h, 1, CTBlocks.UNDERFLOOR_SIC.get().defaultBlockState(), motor);
-        body(sic, 0, Blocks.IRON_BLOCK.defaultBlockState(), 200);
-        body(gto, 0, Blocks.IRON_BLOCK.defaultBlockState(), 200);
-        body(igbt, 0, Blocks.IRON_BLOCK.defaultBlockState(), 200);
-        BlockPos battery = new BlockPos(4, 2, 6);
-        h.setBlock(battery, BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery")));
-        TrainTraction.update(h.getLevel(), gto.train());
-        TrainTraction.update(h.getLevel(), igbt.train());
-        TrainTraction.update(h.getLevel(), sic.train());
-        Create.RAILWAYS.trains.put(sic.train().id, sic.train());
-        Create.RAILWAYS.trains.put(gto.train().id, gto.train());
-        Create.RAILWAYS.trains.put(igbt.train().id, igbt.train());
-        var probe = new NetworkProbe(h, battery, List.of(gto, igbt, sic));
-        probe.mechanicalOutput = 200_000;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(probe);
-        double[] initial = new double[2];
-        h.runAfterDelay(15, () -> {
-            var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(h.getLevel()).getDevice(h.absolutePos(battery),
-                com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-            source.voltage = 3000;
-            source.acFrequency = 0;
-        });
-        h.runAfterDelay(60, () -> {
-            try {
-                var g = TrainTraction.state(gto.train());
-                var i = TrainTraction.state(igbt.train());
-                org.slf4j.LoggerFactory.getLogger(TrainTractionGameTests.class).info("TRAIN CEE: GTO {} W at {} V, IGBT {} W at {} V", g.electricalWatts, g.voltage, i.electricalWatts, i.voltage);
-                h.assertTrue(g.electricalWatts > i.electricalWatts && i.electricalWatts > TrainTraction.state(sic.train()).electricalWatts
-                    && TrainTraction.state(sic.train()).electricalWatts > 100_000,
-                    "The real CEE circuit supplies both loads and GTO needs more input for the same rated output");
-                initial[0] = g.voltage;
-                initial[1] = gto.train().maxSpeed();
-                probe.lineOhms = 2;
-            } catch (RuntimeException | Error failure) {
-                probe.close();
-                throw failure;
-            }
-        });
-        h.runAfterDelay(110, () -> {
-            try {
-                var state = TrainTraction.state(gto.train());
-                h.assertTrue(state.voltage < initial[0] && gto.train().maxSpeed() < initial[1],
-                    "Increased supply resistance causes measured voltage sag and a lower native speed cap");
-                var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(h.getLevel()).getDevice(h.absolutePos(battery),
-                    com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-                source.voltage = 0;
-            } catch (RuntimeException | Error failure) {
-                probe.close();
-                throw failure;
-            }
-        });
-        h.runAfterDelay(160, () -> {
-            try {
-                h.assertTrue(gto.train().maxSpeed() == 0 && igbt.train().maxSpeed() == 0 && sic.train().maxSpeed() == 0, "A live loss of supply removes traction from both native trains");
-                h.succeed();
-            } finally {
-                probe.close();
-            }
-        });
-    }
-
-    @GameTest(template = "test_empty", timeoutTicks = 260)
-    public static void heavyTrainOnWeakFeedSettlesAboveTheCutoff(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
-        var rig = rig(h, 1, CTBlocks.UNDERFLOOR_SIC.get().defaultBlockState(), motor, motor);
-        body(rig, 0, Blocks.IRON_BLOCK.defaultBlockState(), 200);
-        BlockPos battery = new BlockPos(4, 2, 6);
-        h.setBlock(battery, BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "creative_battery")));
-        TrainTraction.update(h.getLevel(), rig.train());
-        var state = TrainTraction.state(rig.train());
-        Create.RAILWAYS.trains.put(rig.train().id, rig.train());
-        var probe = new NetworkProbe(h, battery, List.of(rig));
-        // Both legs together as resistive as the train at full power: a fixed load would pull the line to 1,500 V.
-        probe.lineOhms = 9_000_000 / (state.ratedElectric / state.efficiency + 2000) / 2;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(probe);
-        h.runAfterDelay(15, () -> {
-            var source = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(h.getLevel()).getDevice(h.absolutePos(battery),
-                com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-            source.voltage = 3000;
-            source.acFrequency = 0;
-        });
-        double[] range = {Double.MAX_VALUE, 0};
-        for (int t = 160; t <= 220; t++) {
-            h.runAfterDelay(t, () -> {
-                range[0] = Math.min(range[0], state.voltage);
-                range[1] = Math.max(range[1], state.voltage);
-            });
-        }
-        h.runAfterDelay(225, () -> {
-            try {
-                double cutoff = CEEConfigs.server().voltageValues.trainMinVoltage.get();
-                org.slf4j.LoggerFactory.getLogger(TrainTractionGameTests.class).info("WEAK FEED: {} to {} V, share {}, {} W", range[0], range[1], state.supplyFactor, state.electricalWatts);
-                h.assertTrue(range[0] > cutoff && range[1] < cutoff + .4 * (3000 - cutoff), "The drive cuts back and holds the line above CEE's cutoff instead of collapsing it");
-                h.assertTrue(state.supplyFactor > .05 && state.supplyFactor < .95 && state.electricalWatts > 100_000, "It still draws what the feed can carry");
-                h.assertTrue(range[1] - range[0] < 30, "The cut-back load settles rather than swinging");
-                h.succeed();
-            } finally {
-                probe.close();
-            }
-        });
     }
 
     @GameTest(template = "test_empty")
-    public static void deadLineCarriesNoDriveAndCurrentStaysRatedAboveNominal(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
-        var rig = rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor, motor);
-        TrainTraction.update(h.getLevel(), rig.train());
-        var state = TrainTraction.state(rig.train());
-        rig.train().targetSpeed = state.assembly.performance().nominalSpeed();
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
-        var sd = InfrastructureSavedData.load(h.getLevel());
-        data.connectedWireState = sd.wireSimulationState;
-        data.groundNode = new AttachedNode(902, "test_return");
-        data.trainNode = new AttachedNode(902, "test_train");
-        Create.RAILWAYS.trains.put(rig.train().id, rig.train());
-        try {
-            state.demandUntil = TrainTraction.currentTick() + 3;
-            state.reading = new TrainTraction.Reading(1500, 1_000_000, 900_000, TrainTraction.currentTick());
-            TrainTraction.update(h.getLevel(), rig.train());
-            h.assertTrue(state.supplyFactor == 0 && state.requestedDrive == 0, "Under CEE's cutoff the drive lets go of the line");
-            h.assertTrue(Math.abs(9_000_000 / resistance(h, rig, sd) - 2000) < .01, "Only the auxiliaries stay on a line the train cannot run from");
-            state.reading = new TrainTraction.Reading(6000, 1_000_000, 900_000, TrainTraction.currentTick() + 1);
-            state.supplyFactor = 1;
-            TrainTraction.update(h.getLevel(), rig.train());
-            double rated = (state.ratedElectric / state.efficiency + 2000) / 3000;
-            h.assertTrue(state.requestedDrive > 0 && 6000 / resistance(h, rig, sd) <= rated * (1 + 1e-9),
-                "On a line above the nominal voltage the drive draws no more than its rated current");
-            double total = state.requestedDrive + 2000 + state.air.compressorWatts();
-            h.assertTrue(Math.abs(6000d * 6000 / resistance(h, rig, sd) / total - 1) < 1e-6,
-                "Above the nominal voltage the drive takes the power it needs, not (V/nominal)² times it");
-            state.reading = new TrainTraction.Reading(10_000, 1_000_000, 900_000, TrainTraction.currentTick() + 2);
-            TrainTraction.update(h.getLevel(), rig.train());
-            total = state.requestedDrive + 2000 + state.air.compressorWatts();
-            h.assertTrue(state.requestedDrive > 0 && Math.abs(1e8 / resistance(h, rig, sd) / total - 1) < 1e-6,
-                "A 10 kV line drives the train with the same power as the nominal one");
-        } finally {
-            Create.RAILWAYS.trains.remove(rig.train().id);
+    public static void highVoltageDoesNotExceedMotorRating(GameTestHelper h) {
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
+        for (var controller : List.of(CTBlocks.UNDERFLOOR_GTO, CTBlocks.UNDERFLOOR_IGBT, CTBlocks.UNDERFLOOR_SIC)) {
+            var train = rig(h, 1, controller.get().defaultBlockState(), motor, motor).train();
+            var bus = TrainElectric.get(train);
+            bus.nominalOverride = 1500;
+            bus.voltageOverride = 1800;
+            TrainTraction.update(h.getLevel(), train);
+            var state = TrainTraction.state(train);
+            h.assertTrue(state.ratedElectric > 0 && state.potentialWatts == state.ratedElectric,
+                "The converter caps usable power at its rating");
         }
         h.succeed();
-    }
-
-    private static double resistance(GameTestHelper h, Rig rig, InfrastructureSavedData sd) {
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
-        var builder = new CircuitBuilder(java.util.Set.of());
-        builder.addNode(data.groundNode);
-        builder.addNode(data.trainNode);
-        builder.connect(data.groundNode, data.trainNode, com.george_vi.electroenergetics.simulation.electrical_properties.ElectricalProperties.resistor(100));
-        TrainTraction.graph(new AddToElectricGraphEvent(builder, h.getLevel(), sd));
-        return builder.getConnectionProperties(data.groundNode, data.trainNode).resistance();
     }
 
     @GameTest(template = "test_empty")
     public static void batteryAssistMakesUpTheCutBackAndCanBeSwitchedOff(GameTestHelper h) {
-        var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor")).defaultBlockState();
+        var motor = RailBlocks.MOTOR.get().defaultBlockState();
         var rig = rig(h, 1, CTBlocks.UNDERFLOOR_GTO.get().defaultBlockState(), motor, motor);
-        var data = ((ICEETrainExtension)rig.train()).getElectricTrainData();
+        var data = TrainElectric.get(rig.train());
         data.accumulators = 1;
         data.accumulatorCharge = 1;
         TrainTraction.update(h.getLevel(), rig.train());
@@ -603,12 +407,12 @@ public class TrainTractionGameTests {
                         "The accumulators make up the drive the low line voltage held back");
                     double expected = 1 - state.batteryAssistWatts / state.efficiency / 20 / TrainBraking.joulesPerCharge(state);
                     h.assertTrue(Math.abs(data.accumulatorCharge - expected) < 1e-12 && !state.usingBattery && TrainTraction.view(rig.train()).usingBattery(),
-                        "Assist is paid for by its own energy, not CEE's timed off-line debit, and the monitor shows the battery working");
+                        "Assist is paid for by its own energy, not another timed off-line debit, and the monitor shows the battery working");
                     double before = data.accumulatorCharge;
                     state.brakes.beforeNative(rig.train());
-                    data.accumulatorCharge += 1d / CEEConfigs.server().trainValues.ticksPerAccumulatorChargeOnTrain.get();
+                    data.accumulatorCharge += 1d / TrainElectric.CHARGE_TICKS;
                     state.brakes.afterNative(rig.train());
-                    h.assertTrue(data.accumulatorCharge == before, "An assisting battery does not also take CEE's timed charge");
+                    h.assertTrue(data.accumulatorCharge == before, "An assisting battery does not also take another timed charge");
                 } else {
                     h.assertTrue(state.batteryAssistWatts == 0 && data.accumulatorCharge == 1 && state.mechanicalWatts > 0 && state.mechanicalWatts < requested,
                         "With assist switched off the train runs on what the line gives");

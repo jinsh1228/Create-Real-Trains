@@ -14,9 +14,23 @@ public class RailwayPonderPlugin implements PonderPlugin {
 
     @Override
     public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
+        helper.forComponents(ids("electrified_track", "high_capacity_wire_spool", "catenary_mast"))
+                .addStoryBoard("overhead_line", RailwayEquipmentScenes::wiring);
+        helper.forComponents(ids("railway_substation", "relay_substation", "feeder_wire", "pantograph", "traction_motor", "e235_motor"))
+                .addStoryBoard("traction_substation", RailwayEquipmentScenes::feed);
+        helper.forComponents(ids("station_cable", "railway_substation", "relay_substation"))
+                .addStoryBoard("microcomputer", RailwayEquipmentScenes::cable);
+        helper.forComponents(ids("signal_bridge", "signal_mast", "signal_3", "signal_4", "signal_5", "shunting_signal", "signal_name", "ats_p_confirmation"))
+                .addStoryBoard("rail_gantry", RailwayEquipmentScenes::gantry);
+        helper.forComponents(ids("route_indicator", "route_departure", "route_home", "route_matrix", "route_shunt", "signal_3", "signal_4", "signal_5", "shunting_signal"))
+                .addStoryBoard("rail_routes", RailwayEquipmentScenes::routes);
+        helper.forComponents(ids("platform_sign"))
+                .addStoryBoard("platform_indicator", RailwayEquipmentScenes::platform);
+        helper.forComponents(ids("e235_0", "e235_motor", "e235_saha_4611"))
+                .addStoryBoard("control_computer", RailwayEquipmentScenes::video);
         helper.forComponents(ResourceLocation.fromNamespaceAndPath("create", "controls"), CreateTrainControl.location("train_monitor"))
                 .addStoryBoard("zuiki_mascon", ZuikiPonderScenes::connection);
-        helper.forComponents(ids("high_capacity_wire", "high_capacity_wire_spool"))
+        helper.forComponents(ids("electrified_track", "high_capacity_wire", "high_capacity_wire_spool", "catenary_mast"))
                 .addStoryBoard("train_high_capacity", RailwayPowerPonderScenes::capacity);
         if (CTBlocks.MONORAIL_FEED != null) {
             helper.forComponents(ids("monorail_feed")).addStoryBoard("monorail_feed", RailwayPowerPonderScenes::monorail);
@@ -68,20 +82,26 @@ public class RailwayPonderPlugin implements PonderPlugin {
         helper.forComponents(ids("train_monitor"))
                 .addStoryBoard("train_monitor", TrainInstrumentsPonderScenes::monitor)
                 .addStoryBoard("train_accumulator", TrainInstrumentsPonderScenes::battery);
-        helper.forComponents(ResourceLocation.fromNamespaceAndPath("electroenergetics", "red_electric_motor"),
-                        ResourceLocation.fromNamespaceAndPath("electroenergetics", "pantograph"),
-                        ResourceLocation.fromNamespaceAndPath("electroenergetics", "catenary_holder"))
+        helper.forComponents(ids("traction_motor", "pantograph", "catenary_mast", "railway_substation"))
                 .addStoryBoard("train_power_flow", RailwayPowerPonderScenes::flow)
                 .addStoryBoard("train_power_budget", RailwayPowerPonderScenes::budget)
                 .addStoryBoard("train_grid_sag", RailwayPowerPonderScenes::sag);
         helper.forComponents(ids("underfloor_gto_vvvf", "underfloor_igbt_vvvf", "underfloor_sic_vvvf"))
                 .addStoryBoard("traction_substation", TrainPonderScenes::substation);
-        helper.forComponents(ResourceLocation.fromNamespaceAndPath("electroenergetics", "transformer_core"),
-                        ResourceLocation.fromNamespaceAndPath("electroenergetics", "catenary_holder"))
+        helper.forComponents(ids("railway_substation", "relay_substation", "catenary_mast"))
                 .addStoryBoard("traction_substation", TrainPonderScenes::substation);
         helper.forComponents(ids("underfloor_diesel_engine", "underfloor_gto_vvvf", "underfloor_igbt_vvvf", "underfloor_sic_vvvf",
                         "underfloor_fuel_tank", "underfloor_motor"))
                 .addStoryBoard("underfloor_traction", TrainPonderScenes::traction);
+
+        // Preserve the original tutorial indices used by the computer and rolling stock guides.
+        helper.forComponents(ids("high_capacity_wire"))
+                .addStoryBoard("overhead_line", RailwayEquipmentScenes::wiring);
+        helper.forComponents(ids("microcomputer", "server_rack", "lcd_power_board", "micro_lcd_power_board"))
+                .addStoryBoard("microcomputer", RailwayEquipmentScenes::cable);
+        helper.forComponents(ids("lcd_display_board", "lcd_power_board", "micro_lcd_power_board",
+                        "server_rack", "microcomputer", "info_link_tool"))
+                .addStoryBoard("control_computer", RailwayEquipmentScenes::video);
     }
 
     private static ResourceLocation[] ids(String... names) {

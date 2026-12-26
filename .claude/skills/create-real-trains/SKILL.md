@@ -12,6 +12,7 @@ description: >-
 
 The canonical skill instructions and references live in `.agents/skills/create-real-trains/` so they can be shared across Antigravity, Codex/GPT, Claude Code, Gemini CLI, and Cursor:
 
+- Native power, visual realism and comparison tests [electrification.md](../../../.agents/skills/create-real-trains/references/electrification.md)
 - Main workflow & commands: [SKILL.md](../../../.agents/skills/create-real-trains/SKILL.md)
 - Development rules & architecture: [conventions.md](../../../.agents/skills/create-real-trains/references/conventions.md)
 - Design policy: [design.md](../../../.agents/skills/create-real-trains/references/design.md)

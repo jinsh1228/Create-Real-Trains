@@ -8,16 +8,14 @@ import re
 import json
 from pathlib import Path
 import zipfile
-import zlib
 import nbtlib
-from audit_railway_power import audit_world, region_chunks
+from audit_railway_power import region_chunks
+from railway_save import ROOT, VERSIONS, Catenary, dependencies, equipment
 
-ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.22.1'
-NAME = 'cfs-railway-test-' + VERSION
+VERSION = VERSIONS['mod_version']
+NAME = 'crt-long-railway-test-' + VERSION
 VOLTS = 10000
 HILL = 8
-RNR = '9330d5352945de50a2b5c90a683316ca1d85e7e2'
 
 
 def main():
@@ -26,7 +24,7 @@ def main():
     parser.add_argument('--verification-log', required=True, type=Path)
     args = parser.parse_args()
     source = args.save.resolve()
-    log = args.verification_log.read_text()
+    log = args.verification_log.read_text(encoding='utf-8')
     assert 'LONG RAIL WORLD built' in log and f'nominal {VOLTS:.1f} V' in log, 'The save must be generated for the catenary voltage'
     assert 'LONG RAIL VERIFY ALL PASSED' in log, 'A complete four-train run must pass before distribution'
     passes = {}
@@ -38,7 +36,7 @@ def main():
     assert re.search(r'nominalVoltage\s*=\s*10000(\.0)?\b', config), 'The world server config must rate the trains for the 10 kV line'
     railways = nbtlib.load(source / 'data/create_tracks.dat')['data']
     assemblies = nbtlib.load(source / 'data/create_frontier_science_train_assemblies.dat')['data']
-    infrastructure = nbtlib.load(source / 'data/electroenergetics_infrastructure.dat')['data']
+    grid = Catenary(source, VOLTS, 9)
     trains = railways['Trains']
     assert len(trains) == len(assemblies['Trains']) == 4
     assert {tuple(t['Id']) for t in trains} == {tuple(a['Id']) for a in assemblies['Trains']}
@@ -47,16 +45,23 @@ def main():
     graph_ids = {tuple(g['Id']) for g, _ in stations}
     assert len(graph_ids) == 1 and {tuple(t['Graph']) for t in trains} == graph_ids, 'Every station and train must share one connected track network'
     assert all(a['Valid'] and a['Performance']['Kilograms'] > 0 and a['Performance']['Version'] == 3 for a in assemblies['Trains'])
-    assert all(t['Runtime']['Paused'] and abs(t['Speed']) < 1e-6 and not t['Derailed'] and not t['CEECreativeSource'] for t in trains)
-    assert sorted(int(t['CEEAccumulators']) for t in trains) == [0, 4, 4, 4]
-    assert all(int(t['CEEAccumulators']) == 0 or float(t['CEEAccumulatorCharge']) > 0 for t in trains)
-    spans = {tuple(sorted((tuple(n['From']), tuple(c['Pos'])))) for n in infrastructure['Catenary'] for c in n['Connections']}
-    assert all(c.get('CFSHighCapacity', 0) for n in infrastructure['Catenary'] for c in n['Connections'])
-    assert all(int(n['From'][0]) <= 1792 for n in infrastructure['Catenary']), 'The terminal branch must have no overhead line'
+    assert all(t['Runtime']['Paused'] and abs(t['Speed']) < 1e-6 and not t['Derailed'] for t in trains)
+    stock = [equipment(train) for train in trains]
+    assert sorted(record['battery_count'] for record in stock) == [0, 4, 4, 4]
+    assert all(bool(record['collectors']) == bool(record['battery_count']) for record in stock)
+    assert all(record['battery_count'] == 0 or record['charge'] > 0 for record in stock)
+    assert all(x <= 1792 and y == -60 for x, y, z in grid.links), 'The terminal branch must have no overhead line'
+    for z in (16, 32, 48):
+        grid.check_path((x, -60, z) for x in range(-32, 96))
+    for z in (96, 108):
+        grid.check_path((x, -60, z) for x in range(-32, 513))
+    for x in (628, 640):
+        grid.check_path((x, -60, z) for z in range(225, 352))
+    for z, end in ((480, 1792), (492, 1663)):
+        grid.check_path((x, -60, z) for x in range(769, end + 1))
     limit_points = [(g, p) for g in railways['RailGraphs'] for p in g['Points'].get('create_real_trains:speed_limit', [])]
     assert len(limit_points) == 13, 'Trunk curves both ways, four depot exits and their lift, hill halt both ways'
     assert sorted(int(p['Limit']) for _, p in limit_points) == [0] * 5 + [25] * 4 + [45] * 2 + [60] * 2
-    assert all(int(n['From'][1]) == -51 for n in infrastructure['Catenary']), 'Catenary must be ten blocks above the ground block at Y=-61'
     chunks = {}
     for path in (source / 'region').glob('*.mca'):
         for chunk in region_chunks(path.read_bytes()):
@@ -72,10 +77,6 @@ def main():
         return str(palette[selected]['Name'])
 
     checked = 0
-    for node in infrastructure['Catenary']:
-        x, y, z = map(int, node['From'])
-        assert block(x, y, z) == 'electroenergetics:catenary_holder', 'Missing raised holder'
-        assert block(x, y - 3, z) != 'electroenergetics:catenary_holder', 'Old holder remains below the raised line'
     for x1, z1, x2, z2, y in [(-32, 96, 512, 96, -60), (-32, 108, 512, 108, -60), (640, 224, 640, 352, -60), (628, 224, 628, 352, -60),
                               (768, 480, 1920, 480, -60), (2048, 480, 2304, 480, -60 + HILL), (2432, 480, 2944, 480, -60),
                               (768, 492, 1664, 492, -60)] + [(-32, z, 96, z, -60) for z in (0, 16, 32, 48)]:
@@ -103,6 +104,7 @@ def main():
     for key in ('RootVehicle', 'ShoulderEntityLeft', 'ShoulderEntityRight', 'enteredNetherPosition'):
         player.pop(key, None)
     output = ROOT / 'worlds' / (NAME + '.zip')
+    output.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(source.rglob('*')):
             if not path.is_file() or path.is_symlink(): continue
@@ -121,27 +123,24 @@ def main():
             '速度制限標識：基地出口25、本線カーブ60、Hill Halt前後45 km/h。ATSはDiesel/IGBT/SiCに搭載、GTOは非搭載。\n'
             '空の手で運転手を右クリックして時刻表再開。手動は運転装置を操作。\n'
             'Q=制動、Z=力行、X=N、E=EB、ESC=離脱、T=TASC、P=ATS開放。\n'
-            'https://github.com/jinsh1228/Create-Train-Controlling-Systems/blob/main/worlds/README.md\n'))
+            'CRTの電化システムと運転方法は docs/power.md と docs/mascon.md を参照。\n'))
 
     assert output.stat().st_size <= 8 * 1024 * 1024
-    audit = audit_world(output)
-    assert len(audit['sources']) == 20
-    assert all(s['settings_match_device'] and s['device_volts'] == VOLTS and s['ac_frequency'] == 0 for s in audit['sources'])
-    metadata = {'world': NAME, 'minecraft': '1.21.1', 'cfs': VERSION, 'create': '6.0.10', 'cee': '1.21.1-1.1.4',
-        'create_plant_ref': RNR, 'catenary_volts': VOLTS, 'nominal_traction_volts': VOLTS, 'real_trains': 4, 'forced_route_chunks': len(nbtlib.load(source / 'data/chunks.dat')['data']['Forced']),
+    metadata = {'world': NAME, **dependencies(VERSION), **grid.summary(),
+        'nominal_traction_volts': VOLTS, 'real_trains': 4, 'forced_route_chunks': len(nbtlib.load(source / 'data/chunks.dat')['data']['Forced']),
         'passenger_locations': 5, 'native_station_points': 14, 'double_track_stations': 3, 'unpowered_single_track_stations': 2,
-        'curves': len(curves), 'signal_blocks': 13, 'signal_blocks_on_terminal_branch': 1, 'catenary_spans': len(spans),
-        'ground_block_y': -61, 'catenary_holder_y': -51, 'catenary_height_above_ground_block': 10,
-        'catenary_holders': len(infrastructure['Catenary']), 'assembly_performance_version': 3,
+        'curves': len(curves), 'signal_blocks': 13, 'signal_blocks_on_terminal_branch': 1,
+        'ground_block_y': -61, 'contact_wire_y': -51, 'catenary_height_above_ground_block': 10,
+        'assembly_performance_version': 3,
         'straight_track_blocks_checked': checked, 'speed_limit_signs': len(signs), 'branch_summit_rise_blocks': HILL,
-        'verification_runs': passes, 'sources': audit['sources'], 'trunk_feeder_spacing_blocks': 'approximately 512 along the route; end and depot feeds are closer',
+        'verification_runs': passes, 'trunk_feeder_spacing_blocks': 'approximately 512 along the route; end and depot feeds are closer',
         'verification': 'All four native scheduled trains visited the five passenger locations in both directions, ran under the 25/45/60 km/h signs and over the hill summit, and returned to their own depot; electric trains drove the branch on battery without overhead power.',
         'trains': [{'name': json.loads(str(t['Name'])), 'id': list(map(int, t['Id'])), 'paused': bool(t['Runtime']['Paused']),
-                    'batteries': int(t['CEEAccumulators']), 'charge': float(t['CEEAccumulatorCharge'])} for t in trains],
+                    **record} for t, record in zip(trains, stock)],
         'zip_bytes': output.stat().st_size, 'sha256': hashlib.sha256(output.read_bytes()).hexdigest()}
-    output.with_name(f'manifest-{VERSION}.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n')
-    sums = output.parent / 'SHA256SUMS'; lines = [l for l in sums.read_text().splitlines() if not l.endswith(output.name)]
-    sums.write_text('\n'.join(lines + [f"{metadata['sha256']}  {output.name}"]) + '\n')
+    output.with_name(f'manifest-long-railway-{VERSION}.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    sums = output.parent / 'SHA256SUMS'; lines = [l for l in sums.read_text(encoding='utf-8').splitlines() if not l.endswith(output.name)] if sums.exists() else []
+    sums.write_text('\n'.join(lines + [f"{metadata['sha256']}  {output.name}"]) + '\n', encoding='utf-8')
     print(json.dumps(metadata, ensure_ascii=False, indent=2))
 
 

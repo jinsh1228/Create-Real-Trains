@@ -9,6 +9,8 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
 import net.createtraincontrol.compat.electro.ElectricalInput;
+import net.createtraincontrol.compat.electro.StationEnergy;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.createtraincontrol.compat.electro.ResistiveLoad;
 import net.createtraincontrol.registry.CTBlocks;
 import net.createtraincontrol.computer.DesktopApps;
@@ -45,6 +47,7 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
     private BlockPos computerOffset;
     private boolean microcomputer, screenStandby;
     private final ElectricalInput input = new ElectricalInput();
+    private final StationEnergy energy = new StationEnergy(this);
     private BlockPos controllerPos;
     private long structureTick = Long.MIN_VALUE;
     public static final int MAX_URL = 2048;
@@ -241,7 +244,7 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
 
     /**
      * The microcomputer built into this board, or null unless this is a micro power board. It is not a block entity of its own: this
-     * board saves it, ticks it and lends it the CEE power its terminals receive.
+     * board saves it, ticks it and lends it the power its terminals receive.
      */
     public MicrocomputerEntity builtInComputer() {
         if (DisplayBoardBlock.kindOf(getBlockState()) != DisplayBoardBlock.Kind.MICRO) {
@@ -771,6 +774,9 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
             imageUrl = url;
         } else {
             videoUrl = url;
+            if (level != null && runningSince < 0 && !url.isEmpty()) {
+                runningSince = level.getGameTime();
+            }
         }
     }
 
@@ -853,7 +859,7 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
         }
     }
 
-    /** Sets the address of a media app. Returns false when CMS refuses the URL. */
+    /** Sets the address of a media app. Returns false for invalid addresses. */
     public boolean setMediaUrl(int media, String url) {
         String value = url == null ? "" : url.strip();
         if (media != IMAGE && media != VIDEO || !value.isEmpty() && !BoardMedia.allowed(value)) {
@@ -910,6 +916,13 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
         return computerLinked && computer != null && computer.powered();
     }
 
+    public IEnergyStorage energy(Direction side) {
+        var state = getBlockState();
+        var kind = DisplayBoardBlock.kindOf(state);
+        return kind != null && kind.feeds() && state.getValue(DisplayBoardBlock.TERMINALS)
+            && (side == null || side == facing().getOpposite()) ? energy : null;
+    }
+
     @Override
     public double ohms() {
         var board = poweredBoard();
@@ -922,7 +935,7 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
         return WATTS_PER_PANEL * board.width * board.height + (micro == null ? 0 : micro.drawWatts());
     }
 
-    /** The screen's controller, when this board is the power board whose CEE terminals are on. */
+    /** The screen's controller, when this board is the power board whose power terminals are on. */
     private DisplayBoardBlockEntity poweredBoard() {
         return DisplayBoardBlock.kindOf(getBlockState()) != null && DisplayBoardBlock.kindOf(getBlockState()).feeds()
             && getBlockState().getValue(DisplayBoardBlock.TERMINALS) ? controller() : null;
@@ -950,6 +963,9 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
         super.tick();
         if (level == null || level.isClientSide) {
             return;
+        }
+        if (getBlockState().getValue(DisplayBoardBlock.TERMINALS)) {
+            energy.tick(this);
         }
         var micro = builtInComputer();
         if (micro != null) {
@@ -994,9 +1010,39 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
         }
     }
 
-    protected void tickMedia() { }
-    protected void stopMedia() { }
-    protected void resetMediaPosition() { }
+    // Only the time anchor crosses the network. Neither saves nor power outages count as playback.
+    private long elapsedTicks;
+    private long runningSince = -1;
+
+    public long videoTicks() {
+        return elapsedTicks + (runningSince < 0 || level == null ? 0 : Math.max(0, level.getGameTime() - runningSince));
+    }
+
+    private void tickMedia() {
+        if (!paused && !videoUrl.isEmpty() && runningSince < 0) {
+            runningSince = level.getGameTime();
+            setChanged();
+            sendData();
+        }
+        if (runningSince >= 0 && level.getGameTime() % 200 == 0) {
+            setChanged();
+        }
+    }
+
+    private void stopMedia() {
+        if (runningSince >= 0) {
+            elapsedTicks = videoTicks();
+            runningSince = -1;
+            if (level != null && !level.isClientSide) {
+                setChanged();
+            }
+        }
+    }
+
+    private void resetMediaPosition() {
+        elapsedTicks = 0;
+        runningSince = -1;
+    }
 
     @Override
     public void remove() {
@@ -1016,6 +1062,9 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider lookup, boolean packet) {
         super.write(tag, lookup, packet);
+        if (!packet) {
+            energy.write(tag);
+        }
         var inside = builtInComputer();
         if (inside != null) {
             tag.put("BuiltIn", inside.saveBuiltIn(lookup, packet));
@@ -1029,6 +1078,10 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
         tag.putString("ImageUrl", store.imageUrl);
         tag.putString("VideoUrl", store.videoUrl);
         tag.putBoolean("Paused", store.paused);
+        tag.putLong("VideoTicks", packet ? elapsedTicks : videoTicks());
+        if (packet) {
+            tag.putLong("VideoSince", runningSince);
+        }
         if (packet) {
             tag.putInt("MediaMode", mediaMode);
             tag.putBoolean("BoardPowered", powered);
@@ -1078,6 +1131,9 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
             }
         }
         super.read(tag, lookup, packet);
+        if (!packet) {
+            energy.read(tag);
+        }
         if (tag.contains("BuiltIn", Tag.TAG_COMPOUND)) {
             var inside = builtInComputer();
             if (inside != null) {
@@ -1100,6 +1156,8 @@ public class DisplayBoardBlockEntity extends SmartBlockEntity implements Resisti
             mediaMode = LOGO;
         }
         paused = tag.getBoolean("Paused");
+        elapsedTicks = Math.max(0, tag.getLong("VideoTicks"));
+        runningSince = packet && tag.contains("VideoSince") ? tag.getLong("VideoSince") : -1;
         powered = packet && tag.getBoolean("BoardPowered");
         fed = packet && tag.getBoolean("BoardFed");
         microcomputer = packet && tag.getBoolean("Microcomputer");

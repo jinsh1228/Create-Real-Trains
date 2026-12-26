@@ -15,10 +15,7 @@
     "E235MobVisionMixin",
     "E235RainMixin",
     "E235GangwayFloorMixin",
-    "E235EquipmentMixin",
-    "E235CatenaryMixin",
-    "CatenaryCircuitMixin",
-    "CatenaryMatrixMixin"
+    "E235EquipmentMixin"
   ],
   "client": [
     "CarriageRendererMixin",

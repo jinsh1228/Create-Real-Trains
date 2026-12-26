@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
  * A URL pasted from the client's clipboard into the address bar of the image or video app on an LCD.
- * The server checks the panel, the open app, the player's permission and CMS's URL policy before storing it.
+ * The server checks the panel, the open app, the player's permission and the media address before storing it.
  */
 public record MediaUrlPayload(BlockPos panel, int media, String url) implements CustomPacketPayload {
     public static final Type<MediaUrlPayload> TYPE = new Type<>(CreateTrainControl.location("board_media_url"));

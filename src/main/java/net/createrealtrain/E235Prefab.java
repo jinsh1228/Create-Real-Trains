@@ -48,7 +48,6 @@ final class E235Prefab extends CarriageContraption {
             // A prefab cab can follow a Create schedule without a separate conductor block.
             blockConductors = Couple.create(!reversed, reversed);
         }
-        E235Power.setup(this,motor && !trailer,number);
         expandBoundsAroundAxis(Direction.Axis.Y);
     }
 

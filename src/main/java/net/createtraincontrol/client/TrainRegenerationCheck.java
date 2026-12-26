@@ -3,14 +3,10 @@ package net.createtraincontrol.client;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
-import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
-import com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
 import net.createtraincontrol.train.TrainTraction;
 import net.createtraincontrol.train.sound.DriveSoundState;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.LoggerFactory;
 
@@ -33,12 +29,6 @@ public final class TrainRegenerationCheck {
 
     private TrainRegenerationCheck() { }
 
-    private static void sources(ServerLevel level, double voltage) {
-        for (var pos : java.util.List.of(new BlockPos(20, -60, 32), new BlockPos(-208, -60, 38))) {
-            net.createtraincontrol.train.CeeVoltageSettings.set(level, pos, voltage);
-        }
-    }
-
     public static void tick(ServerLevel level) {
         if (done || !level.getServer().getWorldData().getLevelName().equals("CFS Railway Test 0.15.0")) {
             return;
@@ -49,9 +39,9 @@ public final class TrainRegenerationCheck {
         }
         ticks++;
         if (ticks == 100) {
-            sources(level, 0);
+            RailwayTestWorld.supply(level, 0);
             for (Train train : trains) {
-                ((ICEETrainExtension)train).getElectricTrainData().accumulatorCharge = 1.25;
+                net.createtraincontrol.train.TrainElectric.get(train).accumulatorCharge = 1.25;
                 RESULTS.put(train.id, new Observation());
                 train.runtime.paused = false;
             }
@@ -92,10 +82,10 @@ public final class TrainRegenerationCheck {
         }
         if (parkedAt < 0 && RESULTS.size() == 3 && RESULTS.values().stream().allMatch(r -> r.home)) {
             parkedAt = ticks;
-            sources(level, 3000);
+            RailwayTestWorld.supply(level, 3000);
         }
         if (parkedAt >= 0 && ticks >= parkedAt + 100 || ticks > 1800) {
-            sources(level, 3000);
+            RailwayTestWorld.supply(level, 3000);
             boolean pass = parkedAt >= 0 && RESULTS.values().stream().allMatch(r -> r.home && r.recovery && r.chargeRise && r.brakeMode);
             LoggerFactory.getLogger(TrainRegenerationCheck.class).info("REGEN CHECK {}: all GTO/IGBT/SiC native scheduled round trips, battery SOC rises during braking; recovered={} J; client brake PCM frames={}",
                 pass ? "PASS" : "FAILED", RESULTS.values().stream().mapToDouble(r -> r.joules).sum(), net.createtraincontrol.client.sound.VvvfAudio.BRAKE_FRAMES.get());

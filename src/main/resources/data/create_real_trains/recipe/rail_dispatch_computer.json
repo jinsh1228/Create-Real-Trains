@@ -26,11 +26,5 @@
   "result": {
     "id": "create_real_trains:rail_dispatch_computer",
     "count": 1
-  },
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:mod_loaded",
-      "modid": "createrailwaysnavigator"
-    }
-  ]
+  }
 }

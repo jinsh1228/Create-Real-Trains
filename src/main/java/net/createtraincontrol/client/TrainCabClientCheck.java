@@ -1,11 +1,8 @@
 package net.createtraincontrol.client;
 
-import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
-import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
 import net.createtraincontrol.train.TrainTraction;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.LoggerFactory;
 
@@ -20,12 +17,6 @@ public final class TrainCabClientCheck {
 
     private static Train train() {
         return Create.RAILWAYS.trains.values().stream().filter(train -> train.name.getString().contains("IGBT")).findFirst().orElse(null);
-    }
-
-    private static void sources(ServerLevel level, double voltage) {
-        for (var pos : java.util.List.of(new BlockPos(20, -60, 32), new BlockPos(-208, -60, 38))) {
-            net.createtraincontrol.train.CeeVoltageSettings.set(level, pos, voltage);
-        }
     }
 
     public static void tick(ServerLevel level) {
@@ -43,7 +34,7 @@ public final class TrainCabClientCheck {
                 "tp @a 5.5 -58 29 0 20");
         }
         if (ticks == 200) {
-            sources(level, 0);
+            RailwayTestWorld.supply(level, 0);
         }
         if (ticks == 400) {
             startCharge = TrainTraction.view(train).batteryCharge();
@@ -63,9 +54,9 @@ public final class TrainCabClientCheck {
             var view = TrainTraction.view(train);
             boolean pass = sawBatteryDriving && view.voltage() == 0
                 && view.batteryCharge() < startCharge && view.batteries() == 2;
-            LoggerFactory.getLogger(TrainCabClientCheck.class).info("CAB CHECK {}: actual scheduled train runs from CEE-timed underfloor batteries with no catenary supply",
+            LoggerFactory.getLogger(TrainCabClientCheck.class).info("CAB CHECK {}: actual scheduled train runs from underfloor batteries with no catenary supply",
                 pass ? "PASS" : "FAILED");
-            sources(level, 3000);
+            RailwayTestWorld.supply(level, 3000);
             Create.RAILWAYS.trains.values().forEach(other -> other.runtime.paused = false);
             level.getServer().saveEverything(false, true, true);
             done = true;

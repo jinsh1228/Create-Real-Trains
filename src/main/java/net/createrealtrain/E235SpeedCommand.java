@@ -35,6 +35,9 @@ public final class E235SpeedCommand {
 
     static void register(RegisterCommandsEvent event) {
         var ads=Commands.literal("ad");
+        ads.then(Commands.literal("video").then(Commands.argument("address", StringArgumentType.greedyString())
+            .executes(ctx -> select(ctx.getSource(), false, net.createrealtrain.integration.MediaLink.VIDEO,
+                StringArgumentType.getString(ctx, "address").strip()))));
         String[] options={"auto","loop","spring","coast","night"};
         for (int i=0;i<options.length;i++) {
             final int selection=i;
@@ -56,10 +59,38 @@ public final class E235SpeedCommand {
             .then(Commands.literal("loop").executes(ctx->select(ctx.getSource(),false,-4))
                 .then(Commands.argument("route",StringArgumentType.greedyString())
                     .executes(ctx->select(ctx.getSource(),false,-4,StringArgumentType.getString(ctx,"route")))));
-        event.getDispatcher().register(Commands.literal("e235").then(ads).then(layout)
+        var pantograph = Commands.literal("pantograph")
+            .then(Commands.argument("car", IntegerArgumentType.integer(1))
+                .then(Commands.literal("up").executes(ctx -> pantograph(ctx.getSource(),
+                    IntegerArgumentType.getInteger(ctx, "car"), true)))
+                .then(Commands.literal("down").executes(ctx -> pantograph(ctx.getSource(),
+                    IntegerArgumentType.getInteger(ctx, "car"), false))));
+        event.getDispatcher().register(Commands.literal("e235").then(ads).then(layout).then(pantograph)
             .then(Commands.literal("battery").executes(context -> select(context.getSource(),false,-2))).then(Commands.literal("speed")
             .then(Commands.literal("160").executes(context -> select(context.getSource(),true,-1)))
             .then(Commands.literal("normal").executes(context -> select(context.getSource(),false,-1)))));
+    }
+
+    private static int pantograph(CommandSourceStack source, int number, boolean up) {
+        var train = nearby(source);
+        if (train == null) {
+            return fail(source, "speed_near");
+        }
+        if (!mayEdit(source, train)) {
+            return fail(source, "speed_owner");
+        }
+        if (train.derailed || Math.abs(train.speed) > .001) {
+            return fail(source, "pantograph_stop");
+        }
+        if (CabProtection.sending(train)) {
+            return fail(source, "te_on");
+        }
+        if (!E235Power.setCar(train, source.getPlayer(), number, up)) {
+            return fail(source, "pantograph_missing");
+        }
+        source.sendSuccess(() -> Component.translatable(up ? "message.create_real_trains.pantograph_up"
+            : "message.create_real_trains.pantograph_down", number), false);
+        return 1;
     }
 
     private static void information(ArgumentBuilder<CommandSourceStack,?> node, Kind kind) {
@@ -130,7 +161,14 @@ public final class E235SpeedCommand {
             return 1;
         }
         if (selection>=0) {
-            train.carriages.getFirst().leadingBogey().bogeyData.putInt(net.createrealtrain.integration.PassengerInfo.AD,selection);
+            var settings = train.carriages.getFirst().leadingBogey().bogeyData;
+            boolean video = selection == net.createrealtrain.integration.MediaLink.VIDEO;
+            if (video && !net.createtraincontrol.displayboard.BoardMedia.allowed(route)) {
+                source.sendFailure(Component.translatable("machine.create_real_trains.board.rejected"));
+                return 0;
+            }
+            net.createrealtrain.integration.MediaLink.set(settings, video ? route : "");
+            settings.putInt(net.createrealtrain.integration.PassengerInfo.AD, selection);
             com.simibubi.create.Create.RAILWAYS.markTracksDirty();
             source.sendSuccess(() -> Component.translatable("message.create_real_trains.ad_changed"),false);
             return 1;

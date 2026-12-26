@@ -70,8 +70,8 @@ final class TrialLineQa {
         var car = (CarriageContraptionEntity)level.getEntity(entity);
         var train = car.getCarriage().train;
         if (!net.createrealtrain.E235Power.energized(train))
-            throw new IllegalStateException("The CEE catenary has no live collector contact: "
-                + ((com.george_vi.electroenergetics.mixin_interfaces.ICEETrainExtension)train).getElectricTrainData().lastVoltage);
+            throw new IllegalStateException("No live collector on the test catenary: "
+                + net.createtraincontrol.power.RailPower.voltage(train));
         var leading = car.getCarriage().getLeadingPoint().getPosition(train.graph);
         var trailing = car.getCarriage().getTrailingPoint().getPosition(train.graph);
         var direction = leading.subtract(trailing);

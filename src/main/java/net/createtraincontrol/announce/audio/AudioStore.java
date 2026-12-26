@@ -151,29 +151,46 @@ public final class AudioStore {
      * store over its limit.
      */
     public static AudioClip put(MinecraftServer server, String name, byte[] data) throws IOException {
-        if (data.length == 0 || data.length > MAX_FILE_BYTES) {
-            throw new IOException("size");
+        return new ImportBatch(server).put(name, data);
+    }
+
+    /** Scoped to one synchronous library import before players can upload files. No cache survives startup. */
+    public static final class ImportBatch {
+        private final Path folder;
+        private long used = -1;
+
+        public ImportBatch(MinecraftServer server) {
+            folder = AudioStore.folder(server);
         }
-        String format = format(data);
-        if (format == null) {
-            throw new IOException("format");
-        }
-        String id = sha256(data);
-        Path folder = folder(server);
-        Files.createDirectories(folder);
-        Path file = folder.resolve(id + "." + format);
-        String clean = cleanName(name);
-        if (clean.isEmpty()) {
-            clean = id.substring(0, 8) + "." + format;
-        }
-        if (!Files.exists(file)) {
-            if (total(folder) + data.length > MAX_TOTAL_BYTES) {
-                throw new IOException("full");
+
+        public AudioClip put(String name, byte[] data) throws IOException {
+            if (data.length == 0 || data.length > MAX_FILE_BYTES) {
+                throw new IOException("size");
             }
-            Files.write(file, data);
+            String format = format(data);
+            if (format == null) {
+                throw new IOException("format");
+            }
+            String id = sha256(data);
+            Files.createDirectories(folder);
+            Path file = folder.resolve(id + "." + format);
+            String clean = cleanName(name);
+            if (clean.isEmpty()) {
+                clean = id.substring(0, 8) + "." + format;
+            }
+            if (!Files.exists(file)) {
+                if (used < 0) {
+                    used = total(folder);
+                }
+                if (used + data.length > MAX_TOTAL_BYTES) {
+                    throw new IOException("full");
+                }
+                Files.write(file, data);
+                used += data.length;
+            }
+            Files.writeString(folder.resolve(id + ".name"), clean, StandardCharsets.UTF_8);
+            return new AudioClip(id, clean, secondsOf(format, data), data.length);
         }
-        Files.writeString(folder.resolve(id + ".name"), clean, StandardCharsets.UTF_8);
-        return new AudioClip(id, clean, secondsOf(format, data), data.length);
     }
 
     private static long total(Path folder) throws IOException {

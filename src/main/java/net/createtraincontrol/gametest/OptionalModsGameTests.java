@@ -54,8 +54,7 @@ public class OptionalModsGameTests {
         }
         for (var item : CTItems.all()) {
             String name = BuiltInRegistries.ITEM.getKey(item.get().asItem()).getPath();
-            boolean dispatch = name.equals("rail_dispatch_computer");
-            h.assertTrue(crafted.contains(name) || name.endsWith("silicon_ore") || dispatch && !Mods.NAVIGATOR,
+            h.assertTrue(crafted.contains(name) || name.endsWith("silicon_ore"),
                 "No recipe makes " + name);
         }
         h.succeed();

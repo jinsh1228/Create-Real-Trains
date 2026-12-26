@@ -1,0 +1,126 @@
+{
+  "guiScale": 2,
+  "setup": [
+    "fill -30 -61 -20 40 -61 20 minecraft:smooth_stone",
+    "fill -5 -60 0 0 -58 0 create_real_trains:lcd_display_board[facing=north]",
+    "fill 12 -60 -19 12 -60 19 create:track[shape=zo]",
+    "item replace entity @a hotbar.0 with create_real_trains:e235_0"
+  ],
+  "setupWait": 200,
+  "shots": [
+    {
+      "name": "lcd-ad",
+      "camera": [
+        -2.9,
+        -58.5,
+        -3.0,
+        0,
+        22
+      ],
+      "board": {
+        "pos": [
+          0,
+          -60,
+          0
+        ],
+        "size": [
+          6,
+          3
+        ],
+        "mode": "video",
+        "url": "crt://media/demo.avi"
+      },
+      "wait": 140,
+      "output": "docs/images/lcd-ad.png",
+      "commandWait": 85
+    },
+    {
+      "name": "lcd-ad-later",
+      "camera": [
+        -2.9,
+        -58.5,
+        -3.0,
+        0,
+        22
+      ],
+      "board": {
+        "pos": [
+          0,
+          -60,
+          0
+        ],
+        "size": [
+          6,
+          3
+        ],
+        "mode": "video",
+        "url": "crt://media/demo.avi"
+      },
+      "wait": 25,
+      "output": "docs/images/lcd-ad-later.png"
+    },
+    {
+      "name": "car-place",
+      "camera": [
+        12.5,
+        -58.5,
+        -2,
+        0,
+        34
+      ],
+      "slot": 0,
+      "use": [
+        12,
+        -60,
+        0,
+        "up"
+      ],
+      "commandWait": 30,
+      "openWait": 6,
+      "wait": 3
+    },
+    {
+      "name": "car-video",
+      "camera": [
+        12.5,
+        -57.85,
+        0.5,
+        -90,
+        -18
+      ],
+      "slot": 1,
+      "commands": [
+        "execute as @p at @s run e235 ad video crt://media/demo.avi"
+      ],
+      "commandWait": 6,
+      "openWait": 5,
+      "wait": 5,
+      "output": "docs/images/car-video.png"
+    },
+    {
+      "name": "car-video-next",
+      "camera": [
+        12.5,
+        -57.85,
+        0.5,
+        -90,
+        -18
+      ],
+      "commandWait": 2,
+      "openWait": 2,
+      "wait": 3
+    },
+    {
+      "name": "car-reserve",
+      "camera": [
+        12.5,
+        -57.85,
+        0.5,
+        -90,
+        -18
+      ],
+      "wait": 60,
+      "output": "docs/images/car-reserve.png"
+    }
+  ]
+}

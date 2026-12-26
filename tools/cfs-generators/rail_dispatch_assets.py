@@ -4,7 +4,7 @@ BLOCK = 'rail_dispatch_computer'
 BLOCKS = (BLOCK,)
 BLOCK_NAMES = {BLOCK: ('Rail Dispatch Computer', '運行管理コンピュータ')}
 TEXTS = {
-    'power': ('CEE 120 V / 40 W, rear terminals', 'CEE 120 V・40 W、背面端子'),
+    'power': ('40 W, FE input at the back', '40 W、背面にFE入力'),
     'system': ('Rail Dispatch System', '運行管理システム'),
     'service_setup': ('Services', '運行設定'),
     'view': ('Display', '表示'),
@@ -23,7 +23,7 @@ TEXTS = {
     'unset': ('No line', '路線未選択'),
     'choose_hint': ('Choose a line in Line Control', '運行制御の矢印で路線を選びます'),
     'no_lines': ('No Railways Navigator line exists', 'Navigatorの路線がありません'),
-    'offline': ('Computer has no usable CEE power', 'コンピュータの給電不足'),
+    'offline': ('Computer has no usable power', 'コンピュータの給電不足'),
     'permission': ('Only the computer owner or an operator can change this line.', '運行設定を変更できるのは設置者または管理者です。'),
     'block_closed': ('Signal block closed to entry.', '閉塞区間を進入禁止にしました。'),
     'block_reopened': ('Signal block reopened.', '閉塞区間の進入禁止を解除しました。'),
@@ -50,7 +50,7 @@ TEXTS = {
     'no_pattern': ('No train has a readable stopping pattern', '停車順を確認できる編成がありません'),
     'panel_alerts': ('Alerts', 'アラート情報'),
     'alert_none': ('No alerts', '異常はありません'),
-    'alert_offline': ('Computer has no usable CEE power', 'コンピュータの給電不足'),
+    'alert_offline': ('Computer has no usable power', 'コンピュータの給電不足'),
     'alert_line_stopped': ('Whole line stopped', '全線停止中'),
     'alert_interval_long': ('Intervals stay longer than the target: add trains or shorten stops', '目標より到着間隔が長いままです（編成数・停車時間を確認）'),
     'alert_delay': ('%s late', '遅れ %s'),
@@ -124,8 +124,8 @@ PONDER = {BLOCK: [
     ('Managing a railway line from a board', '液晶ボードで路線を管理する'),
     ('Create the line and group the platforms into station tags in Railways Navigator. Then select the line on the control panel.',
      'Navigatorで路線を作り、同じ駅のホームを駅タグでまとめます。操作盤の上段でその路線を選びます。'),
-    ('Wire the computer at the rear. On each LCD board, wire the bottom-left panel as seen from behind. At 120 V the computer uses 40 W and each panel uses 20 W.',
-     'コンピュータの背面端子と、各液晶ボードを背面から見て左下の端子にCEEを配線します。120 Vでコンピュータは40 W、液晶は1枚20 Wです。'),
+    ('Feed FE to the back of the computer and each power board, or use a nearby railway substation.',
+     'コンピュータと給電用液晶ボードの背面にFEを供給するか、近くの鉄道変電所を使います。'),
     ("Use two LCD boards: a line monitor of at least 6 × 2 panels and a control panel of at least 5 × 2. Link each board to a control computer and open the line monitor or control panel app on it. An LCD no longer accepts this computer directly.",
      '液晶ボードを2つ使います。在線モニタは横6枚×縦2枚以上、操作盤は横5枚×縦2枚以上です。それぞれを共通制御コンピュータに接続し、在線モニタか運行操作盤のアプリを開きます。液晶はこのコンピュータを直接は受け付けません。'),
     ('The line monitor draws the track, its platforms and signals, and each train with its name, service and destination. The control panel chooses the line and sets the target arrival interval, the stop time at every station, control and Stop line.',
@@ -217,5 +217,6 @@ def generate():
     scene.block(6, 1, 3, f'{g.MOD}:{BLOCK}', facing='north')
     scene.block(6, 2, 3, 'create:display_link', facing='up', powered='false')
     scene.block(7, 1, 3, 'create:display_link', facing='east', powered='false')
-    scene.block(7, 1, 9, 'electroenergetics:creative_battery', facing='up', ac='false')
+    from trains import substation_cells
+    substation_cells(g, scene, 7, 1, 9)
     scene.save(g.ASSETS / ('ponder/' + BLOCK + '.nbt'))

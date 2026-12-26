@@ -1,10 +1,7 @@
 package net.createrealtrain.client;
 
-import com.george_vi.electroenergetics.client.WireRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.createrealtrain.CatenaryContact;
-import net.createrealtrain.E235Layout;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -13,36 +10,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-final class PantographRenderer {
+public final class PantographRenderer {
     private static final RenderType METAL = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(
         "create_real_trains", "textures/block/platform_face.png"));
 
     private PantographRenderer() {}
-
-    /** Sample exactly the spans CEE draws at the rendered car pose. The server still controls
-     * up/down and traction. Its last contact also covers spans outside the client's wire list. */
-    static float wireHeight(CarriageContraptionEntity car, float partialTick, float serverHeight) {
-        if (serverHeight <= CatenaryContact.DOWN) return CatenaryContact.DOWN;
-        var body = car.getContraption();
-        var centre = E235Layout.center(body);
-        double xz = E235Layout.horizontalScale(body), vertical = E235Layout.heightScale(body);
-        // On gradients the high end shifts horizontally, so bound the full raised stroke.
-        Vec3 head = car.toGlobalVector(centre.add(0,8*vertical,CatenaryContact.HEAD*xz),partialTick);
-        Vec3 top = serverHeight <= CatenaryContact.FREE ? head :
-            car.toGlobalVector(centre.add(0,serverHeight*vertical,CatenaryContact.HEAD*xz),partialTick);
-        double height = Double.POSITIVE_INFINITY;
-        for (var span : WireRenderer.CATENARY) {
-            var p = span.pos1();
-            var q = span.pos2();
-            // Reject distant spans before allocating any vectors or rotating the endpoints.
-            if (Math.max(head.x,top.x) < Math.min(p.getX(),q.getX())-2 || Math.min(head.x,top.x) > Math.max(p.getX(),q.getX())+3
-                    || Math.max(head.z,top.z) < Math.min(p.getZ(),q.getZ())-2 || Math.min(head.z,top.z) > Math.max(p.getZ(),q.getZ())+3) continue;
-            var a = car.toLocalVector(span.getStartPos(),partialTick).subtract(centre).multiply(1/xz,1/vertical,1/xz);
-            var b = car.toLocalVector(span.getEndingPos(),partialTick).subtract(centre).multiply(1/xz,1/vertical,1/xz);
-            height = Math.min(height,CatenaryContact.intersect(a,b));
-        }
-        return Double.isFinite(height) ? (float)height : serverHeight;
-    }
 
     static void draw(PoseStack pose, MultiBufferSource buffers, int light, double height) {
         var out = buffers.getBuffer(METAL);
@@ -108,6 +80,53 @@ final class PantographRenderer {
                 rod(pose,out,light,bend,horn,.019,frame);
                 rod(pose,out,light,horn,horn.add(end*.044,-.097,0),.016,alloy);
             }
+        }
+    }
+
+    /** Player-built vehicle. The origin is the bottom centre of the mount, in blocks. */
+    public static void mounted(PoseStack stack, MultiBufferSource buffers, int light, double h, int snow, int seed) {
+        var pose=stack.last();
+        var out=buffers.getBuffer(METAL);
+        var base=new Vec3(0,.15,-.4);
+        var wrist=new Vec3(0,h-.07,0);
+        // The ordinary arm is a two-link closure. Only the shafts extend for high custom wires.
+        double y=Math.clamp(h-.22,.18,2.24);
+        double len2=.16+y*y, len=Math.sqrt(len2);
+        double along=(len2+1.38*1.38-.98*.98)/(2*len);
+        double offset=Math.sqrt(Math.max(0,1.38*1.38-along*along));
+        var knee=base.add(0,(y*along-.4*offset)/len+(h-.22-y)*.54,(.4*along+y*offset)/len);
+        int graphite=0xff252b30, steel=0xff616b70, silver=0xffafb7ba, dark=0xff414b50;
+        rod(pose,out,light,base,knee,.047,steel);
+        rod(pose,out,light,knee.add(-.145,0,0),knee.add(.145,0,0),.042,dark);
+        rod(pose,out,light,wrist.add(-.34,0,0),wrist.add(.34,0,0),.022,silver);
+        var offsetRod=new Vec3(.125,-.04,-.036);
+        rod(pose,out,light,base.add(offsetRod),knee.add(offsetRod),.013,silver);
+        rod(pose,out,light,knee.add(offsetRod),wrist.add(offsetRod),.013,dark);
+        rod(pose,out,light,knee.add(offsetRod),knee.add(.125,0,0),.021,dark);
+        rod(pose,out,light,wrist.add(offsetRod),wrist.add(.125,0,0),.017,dark);
+        for (int side=-1;side<=1;side+=2) {
+            var hinge=knee.add(side*.10,0,0);
+            var fork=wrist.add(side*.24,0,0);
+            rod(pose,out,light,hinge,fork,.024,steel);
+            rod(pose,out,light,base.add(side*.235,0,0),base.lerp(knee,.43),.023,steel);
+            rod(pose,out,light,wrist.add(side*.32,0,-.142),wrist.add(side*.32,0,.142),.021,silver);
+            double z=side*.127;
+            rod(pose,out,light,new Vec3(-.85,h-.044,z),new Vec3(.85,h-.044,z),.023,silver);
+            rod(pose,out,light,new Vec3(-.84,h-.016,z),new Vec3(.84,h-.016,z),.016,graphite);
+            for (int end=-1;end<=1;end+=2) {
+                var endA=new Vec3(end*.83,h-.035,z);
+                var endB=new Vec3(end*1.01,h-.055,z);
+                var endC=new Vec3(end*1.135,h-.135,z);
+                rod(pose,out,light,endA,endB,.019,steel);
+                rod(pose,out,light,endB,endC,.017,steel);
+                rod(pose,out,light,endC,endC.add(end*.044,-.097,0),.014,silver);
+            }
+        }
+        if (snow>0) {
+            stack.pushPose();
+            stack.translate(0,h-8,-CatenaryContact.HEAD);
+            CollectorSnow.draw(stack.last(),buffers,light,8,snow*0x1041041,false,seed);
+            stack.popPose();
         }
     }
 

@@ -1,6 +1,6 @@
 import { LED, ledColor, stripOf } from '../shared/jre-board.js';
 
-// Presentation of the JR West style LED departure board. Departures come from Railways Navigator through
+// Presentation of the JR West style LED departure board. Departures come from CRT through
 // departures/board.js; the line symbol, through-line symbols and direction are the board's signage.
 
 const text = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
@@ -14,7 +14,7 @@ function saturated(css) {
 }
 
 /**
- * The LED colour of a train type: Navigator's type colour on the three LED colours, or, for a grey or missing one, green
+ * The LED colour of a train type: CRT's type colour on the three LED colours, or, for a grey or missing one, green
  * for local trains and orange for the others, as JR West boards show them.
  */
 export function typeColor(row) {

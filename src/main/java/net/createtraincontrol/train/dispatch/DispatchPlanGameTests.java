@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import net.createtraincontrol.CreateTrainControl;
 
 import java.util.List;
@@ -24,9 +25,6 @@ import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.signal.SignalEdgeGroup;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import com.simibubi.create.content.trains.track.TrackMaterial;
-import de.mrjulsen.crn.data.settings.GlobalSettings;
-import de.mrjulsen.crn.data.settings.StationTag;
-import de.mrjulsen.crn.data.settings.TagName;
 import net.createmod.catnip.data.Couple;
 import net.createtraincontrol.train.dispatch.DispatchPlanPayload.Status;
 import net.createtraincontrol.lcd.train.StationBoards;
@@ -173,7 +171,7 @@ public final class DispatchPlanGameTests {
     }
 
     @GameTest(template = "test_empty")
-    public static void routesDrawWithoutSchedulesAndUseNavigatorGroups(GameTestHelper helper) {
+    public static void routesDrawWithoutSchedulesAndUseStationGroups(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = UUID.randomUUID();
         var player = FakePlayerFactory.get(level, new GameProfile(owner, "RouteOwner"));
@@ -183,9 +181,7 @@ public final class DispatchPlanGameTests {
         var lines = new DispatchData();
         lines.lines.put(line.computer, line);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
-        var tag = navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Dispatch " + owner.toString().substring(0, 8)),
-            player, Map.of("Single A", new StationTag.StationInfo("1"))));
+        var tag = DispatchFixtures.group("Dispatch " + owner.toString().substring(0, 8), Map.of("Single A", "1"));
         try (var track = new SingleTrackDispatchGameTests.Railway(helper)) {
             var input = new JsonObject();
             input.addProperty("service", "Rapid");
@@ -200,11 +196,11 @@ public final class DispatchPlanGameTests {
             helper.assertTrue(saved.edit(line, player, 0, "save", input) == Status.SAVED, "A round trip can be registered without a Create schedule");
             DispatchTracks.refresh(lines, saved, 0);
             var diagram = DispatchTracks.diagram(line, List.of());
-            helper.assertTrue(diagram.drawable() && diagram.columns() == 3 && diagram.stations().contains(tag.getTagName().get()),
-                "The monitor reads physical links and the Navigator group with no trains: " + diagram.columns() + " columns, "
-                    + diagram.segments().size() + " segments, " + diagram.stations() + " expected " + tag.getTagName().get()
+            helper.assertTrue(diagram.drawable() && diagram.columns() == 3 && diagram.stations().contains(tag.name()),
+                "The monitor reads physical links and the station group with no trains: " + diagram.columns() + " columns, "
+                    + diagram.segments().size() + " segments, " + diagram.stations() + " expected " + tag.name()
                     + "; candidate " + DispatchTracks.stationOption(track.a));
-            helper.assertTrue(DispatchTracks.stationOption(track.a).contains(" · 1"), "The editor gets platform numbers from Navigator");
+            helper.assertTrue(DispatchTracks.stationOption(track.a).contains(" · 1"), "The editor gets platform numbers from the timetable");
             var plan = saved.definitions(line).getFirst();
             helper.assertTrue(plan.passengerTerminus(1) == 2 && plan.passengerTerminus(3) == 0, "The destination is the next marked turnback in each direction");
 
@@ -261,9 +257,9 @@ public final class DispatchPlanGameTests {
             helper.assertTrue(RailServices.sign(train.id).destination().equals(track.c.name), "En route, the display shows the upcoming turnback");
             train.runtime.state = ScheduleRuntime.State.POST_TRANSIT;
             restored.publish(lines);
-            helper.assertTrue(RailServices.sign(train.id).destination().equals(tag.getTagName().get()), "At the turnback the next direction becomes the destination");
+            helper.assertTrue(RailServices.sign(train.id).destination().equals(tag.name()), "At the turnback the next direction becomes the destination");
         } finally {
-            navigator.removeStationTag(tag.getId());
+            Timetable.removeTag(tag.id());
             DispatchTracks.clear();
             DispatchPlans.get(level.getServer()).publish(DispatchData.get(level.getServer()));
         }
@@ -288,10 +284,8 @@ public final class DispatchPlanGameTests {
         var lines = new DispatchData();
         lines.lines.put(line.computer, line);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
-        var tag = navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Branch Centre " + bayZ), player,
-            Map.of("Branch B up " + bayZ, new StationTag.StationInfo("1"), "Branch B bay " + bayZ, new StationTag.StationInfo("2"),
-                "Branch B down " + bayZ, new StationTag.StationInfo("3"))));
+        var tag = DispatchFixtures.group("Branch Centre " + bayZ, Map.of("Branch B up " + bayZ, "1", "Branch B bay " + bayZ, "2",
+                "Branch B down " + bayZ, "3"));
         var trains = new java.util.ArrayList<UUID>();
         try (var track = new DiscoveryRailway(helper)) {
             var westEnd = track.node(-155, 0);
@@ -381,7 +375,7 @@ public final class DispatchPlanGameTests {
             var restored = DispatchPlans.load(saved.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
             DispatchTracks.refresh(lines, restored, 20);
             var diagram = DispatchTracks.diagram(line, List.of());
-            var branch = diagram.platforms().stream().filter(platform -> platform.reversal() && platform.name().equals(tag.getTagName().get())).findFirst();
+            var branch = diagram.platforms().stream().filter(platform -> platform.reversal() && platform.name().equals(tag.name())).findFirst();
             if (secondConnection) {
                 helper.assertTrue(diagram.physicalLayout() && branch.isPresent(), "Use the physical diagram for the bay with two connections");
                 float lane = branch.orElseThrow().lane();
@@ -401,7 +395,7 @@ public final class DispatchPlanGameTests {
             var all = RailServices.sign(fullTrain.id);
             var shortTurn = RailServices.sign(shortTrain.id);
             helper.assertTrue(all.id().equals(shortTurn.id()) && all.name().equals("New Local") && all.color() == shortTurn.color()
-                    && all.destination().equals(c.name) && shortTurn.destination().equals(tag.getTagName().get()),
+                    && all.destination().equals(c.name) && shortTurn.destination().equals(tag.name()),
                 "Announcements show one service and each train's own destination after reload: " + all + " / " + shortTurn);
             var edge = track.graph.getConnectionsFrom(track.graph.locateNode(bayIn)).get(track.graph.locateNode(bayEnd));
             var lead = carriage.getLeadingPoint();
@@ -427,7 +421,7 @@ public final class DispatchPlanGameTests {
             helper.assertTrue(DispatchPlans.navigate(shortTrain.runtime, a.id) == null, "No reversal without the other driving cab");
         } finally {
             trains.forEach(Create.RAILWAYS.trains::remove);
-            navigator.removeStationTag(tag.getId());
+            Timetable.removeTag(tag.id());
             DispatchPlans.clear();
             DispatchPlans.get(level.getServer()).publish(DispatchData.get(level.getServer()));
         }
@@ -458,9 +452,8 @@ public final class DispatchPlanGameTests {
         var lines = new DispatchData();
         lines.lines.put(line.computer, line);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
         var tagIds = new java.util.ArrayList<UUID>();
-        var names = new java.util.ArrayList<java.util.Map<String, StationTag.StationInfo>>();
+        var names = new java.util.ArrayList<java.util.Map<String, String>>();
         for (int i = 0; i < 3; i++) {
             names.add(new java.util.LinkedHashMap<>());
         }
@@ -486,9 +479,9 @@ public final class DispatchPlanGameTests {
                 var a = eastbound ? track.station(left, split, 15, prefix + " A " + i) : track.station(split, left, 30, prefix + " A " + i);
                 var b = eastbound ? track.station(split, join, 80, prefix + " B " + i) : track.station(join, split, 90, prefix + " B " + i);
                 var c = eastbound ? track.station(join, right, 25, prefix + " C " + i) : track.station(right, join, 20, prefix + " C " + i);
-                names.get(0).put(a.name, new StationTag.StationInfo(Integer.toString(i + 1)));
-                names.get(1).put(b.name, new StationTag.StationInfo(Integer.toString(i + 1)));
-                names.get(2).put(c.name, new StationTag.StationInfo(Integer.toString(i + 1)));
+                names.get(0).put(a.name, Integer.toString(i + 1));
+                names.get(1).put(b.name, Integer.toString(i + 1));
+                names.get(2).put(c.name, Integer.toString(i + 1));
                 var kind = quadruple ? DispatchTracks.Mode.QUADRUPLE : DispatchTracks.Mode.THROUGH;
                 var from = eastbound ? a : c;
                 var to = eastbound ? c : a;
@@ -505,7 +498,7 @@ public final class DispatchPlanGameTests {
                     track.connect(in, join, platformBlock);
                     var platform = eastbound ? track.station(out, in, 40, prefix + " platform " + i)
                         : track.station(in, out, 50, prefix + " platform " + i);
-                    names.get(1).put(platform.name, new StationTag.StationInfo(Integer.toString(i + 3)));
+                    names.get(1).put(platform.name, Integer.toString(i + 3));
                     outer.add(platform);
                     var via = BlockPos.containing(track.origin.add(130, 0, side));
                     saveTrack(helper, saved, line, player, from, to, DispatchTracks.Mode.REFUGE, via);
@@ -513,8 +506,8 @@ public final class DispatchPlanGameTests {
                 stops.add(to);
             }
             for (int i = 0; i < names.size(); i++) {
-                var tag = navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName(prefix + " " + (char) ('A' + i)), player, names.get(i)));
-                tagIds.add(tag.getId());
+                var tag = DispatchFixtures.group(prefix + " " + (char) ('A' + i), names.get(i));
+                tagIds.add(tag.id());
             }
             DispatchTracks.refresh(lines, saved, 10);
             if (outerPlatforms) {
@@ -560,7 +553,7 @@ public final class DispatchPlanGameTests {
                     "The registered through route still guides a train that does not stop at the intermediate station");
             }
         } finally {
-            tagIds.forEach(navigator::removeStationTag);
+            tagIds.forEach(Timetable::removeTag);
             DispatchPlans.clear();
             DispatchPlans.get(level.getServer()).publish(DispatchData.get(level.getServer()));
         }
@@ -588,7 +581,6 @@ public final class DispatchPlanGameTests {
         line.powered = true;
         lines.lines.put(line.computer, line);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
         var tags = new java.util.ArrayList<UUID>();
         try (var outbound = new DiscoveryRailway(helper); var inbound = new DiscoveryRailway(helper)) {
             var a = outbound.node(-32, 0);
@@ -640,9 +632,9 @@ public final class DispatchPlanGameTests {
             var groups = Map.of("Long A", List.of(start, backStart), "Long B", List.of(middle, backMiddle, siding),
                 "Long C", List.of(end, backEnd, detached));
             groups.forEach((label, group) -> {
-                var names = new java.util.LinkedHashMap<String, StationTag.StationInfo>();
-                group.forEach(station -> names.put(station.name, new StationTag.StationInfo(Integer.toString(names.size() + 1))));
-                tags.add(navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName(label), player, names)).getId());
+                var names = new java.util.LinkedHashMap<String, String>();
+                group.forEach(station -> names.put(station.name, Integer.toString(names.size() + 1)));
+                tags.add(DispatchFixtures.group(label, names).id());
             });
             saveTrack(helper, saved, line, player, start, end, DispatchTracks.Mode.DOUBLE, null);
             DispatchTracks.refresh(lines, saved, 0);
@@ -700,7 +692,7 @@ public final class DispatchPlanGameTests {
                     && DispatchTracks.endpointPlatforms(DispatchTracks.Key.of(line), end.id).contains(backEnd.id),
                 "Either end can offer multiple platforms to the dispatcher");
         } finally {
-            tags.forEach(navigator::removeStationTag);
+            tags.forEach(Timetable::removeTag);
             DispatchPlans.clear();
         }
         helper.succeed();
@@ -716,7 +708,6 @@ public final class DispatchPlanGameTests {
         var lines = new DispatchData();
         lines.lines.put(line.computer, line);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
         var tags = new java.util.ArrayList<UUID>();
         String middle = "中央";
         try (var track = new DiscoveryRailway(helper)) {
@@ -770,9 +761,9 @@ public final class DispatchPlanGameTests {
             track.station(lowerFrom, yard, 30, "Unrelated yard");
             var groups = Map.of("西口", List.of(west, westBack), middle, List.of(island, closedDoors, otherIsland, twoSides), "東口", List.of(east, eastBack));
             groups.forEach((label, platforms) -> {
-                var names = new java.util.LinkedHashMap<String, StationTag.StationInfo>();
-                platforms.forEach(station -> names.put(station.name, new StationTag.StationInfo(Integer.toString(names.size() + 1))));
-                tags.add(navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName(label), player, names)).getId());
+                var names = new java.util.LinkedHashMap<String, String>();
+                platforms.forEach(station -> names.put(station.name, Integer.toString(names.size() + 1)));
+                tags.add(DispatchFixtures.group(label, names).id());
             });
             if (westFirst) {
                 saveTrack(helper, saved, line, player, eastBack, westBack, DispatchTracks.Mode.DOUBLE, null);
@@ -819,7 +810,7 @@ public final class DispatchPlanGameTests {
             helper.assertTrue(edited.get(2).sides() == DispatchDiagram.PLATFORM_BELOW && edited.getFirst().sides() == DispatchDiagram.PLATFORM_NONE
                     && changed.segments().equals(diagram.segments()), "Door settings change live and a door facing along the rail adds no lateral band");
         } finally {
-            tags.forEach(navigator::removeStationTag);
+            tags.forEach(Timetable::removeTag);
             DispatchPlans.clear();
         }
         helper.succeed();
@@ -875,10 +866,9 @@ public final class DispatchPlanGameTests {
         lines.lines.put(line.computer, line);
         lines.lines.put(other.computer, other);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
-        var tag = navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Priority Terminal"), player, Map.of(
-            "Priority terminal main", new StationTag.StationInfo("1"), "Priority terminal refuge", new StationTag.StationInfo("2"),
-            "Priority terminal reserve", new StationTag.StationInfo("3"), "Priority terminal other", new StationTag.StationInfo("4"))));
+        var tag = DispatchFixtures.group("Priority Terminal", Map.of(
+            "Priority terminal main", "1", "Priority terminal refuge", "2",
+            "Priority terminal reserve", "3", "Priority terminal other", "4"));
         var trains = new java.util.ArrayList<UUID>();
         try (var track = new DiscoveryRailway(helper)) {
             var approach = track.node(-110, 0);
@@ -967,7 +957,7 @@ public final class DispatchPlanGameTests {
             helper.assertFalse(DispatchPlans.waitForHigher(local), "With no approaching rapid, the local can leave");
         } finally {
             trains.forEach(Create.RAILWAYS.trains::remove);
-            navigator.removeStationTag(tag.getId());
+            Timetable.removeTag(tag.id());
             DispatchPlans.clear();
             DispatchPlans.get(level.getServer()).publish(DispatchData.get(level.getServer()));
         }
@@ -1133,7 +1123,6 @@ public final class DispatchPlanGameTests {
         var lines = new DispatchData();
         lines.lines.put(line.computer, line);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
         var tags = new java.util.ArrayList<UUID>();
         var trains = new java.util.ArrayList<UUID>();
         try (var track = new DiscoveryRailway(helper)) {
@@ -1175,10 +1164,9 @@ public final class DispatchPlanGameTests {
             var e = track.station(halfway, last, 640, "Forecast E");
             var back = track.station(last, halfway, 120, "Forecast E return");
             for (var platforms : List.of(List.of(b, refuge), List.of(c, nearRefuge))) {
-                var tag = navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName(platforms.getFirst().name), player,
-                    Map.of(platforms.getFirst().name, new StationTag.StationInfo("1"),
-                        platforms.getLast().name, new StationTag.StationInfo("2"))));
-                tags.add(tag.getId());
+                var tag = DispatchFixtures.group(platforms.getFirst().name, Map.of(platforms.getFirst().name, "1",
+                        platforms.getLast().name, "2"));
+                tags.add(tag.id());
             }
             DispatchTracks.refresh(lines, saved, 10);
             setPlatformRank(helper, saved, line, player, b, mainRank);
@@ -1329,7 +1317,7 @@ public final class DispatchPlanGameTests {
             helper.assertFalse(DispatchPlans.waitForHigher(local), "With an earlier reachable refuge the ordinary train may leave");
         } finally {
             trains.forEach(Create.RAILWAYS.trains::remove);
-            tags.forEach(navigator::removeStationTag);
+            tags.forEach(Timetable::removeTag);
             DispatchPlans.clear();
             DispatchPlans.get(level.getServer()).publish(DispatchData.get(level.getServer()));
         }
@@ -1387,13 +1375,7 @@ public final class DispatchPlanGameTests {
             snapshot = TrainSnapshot.create(train, new TrainJourney(), 1, doors, names);
             helper.assertTrue(snapshot.get("currentStation").isJsonNull() && snapshot.get("departureSeconds").isJsonNull(),
                 "No current station or departure countdown is announced for a technical call");
-            var station = de.mrjulsen.crn.api.core.ref.StationRef.of(track.b.name);
-            var entry = new de.mrjulsen.crn.api.core.snapshot.BoardEntry(train.id, UUID.randomUUID(), "Local", 1,
-                de.mrjulsen.crn.api.core.ref.LineRef.NONE, de.mrjulsen.crn.api.core.ref.TrainCategoryRef.NONE,
-                de.mrjulsen.crn.api.core.ref.LineRef.NONE, de.mrjulsen.crn.api.core.ref.TrainCategoryRef.NONE,
-                station, station, station, "", station, de.mrjulsen.crn.core.timing.StopTimes.UNKNOWN,
-                new de.mrjulsen.crn.core.timing.StopTimes(100, 200, 200), de.mrjulsen.crn.core.train.ServiceState.IN_SERVICE,
-                de.mrjulsen.crn.api.core.StopVisitState.UPCOMING, 2, 0, false, false, false, List.of(), List.of());
+            var entry = DispatchFixtures.departure(train, track.b.name, 2, 100, 200);
             var board = StationBoards.snapshot(new StationTarget("name", track.b.name), track.b.name, 0, "ok", List.of(entry), names);
             helper.assertTrue(board.getAsJsonArray("entries").isEmpty(), "A departure board omits this train's operational call");
             train.runtime.currentEntry = 4;
@@ -1504,9 +1486,7 @@ public final class DispatchPlanGameTests {
         var lines = new DispatchData();
         lines.lines.put(line.computer, line);
         var saved = new DispatchPlans();
-        var navigator = GlobalSettings.getInstance();
-        var tag = navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Passing station"), player,
-            Map.of("Passing 1", new StationTag.StationInfo("1"), "Passing 2", new StationTag.StationInfo("2"))));
+        var tag = DispatchFixtures.group("Passing station", Map.of("Passing 1", "1", "Passing 2", "2"));
         try (var track = new DiscoveryRailway(helper)) {
             var left = track.node(-100, 0);
             var west = track.node(-60, 0);
@@ -1564,7 +1544,7 @@ public final class DispatchPlanGameTests {
             helper.assertTrue(restored.edit(line, player, restored.revision(line), "track_save", input) == Status.TRACK_PASSING,
                 "Platforms in the same signal block cannot be registered for a meet");
         } finally {
-            navigator.removeStationTag(tag.getId());
+            Timetable.removeTag(tag.id());
             DispatchTracks.clear();
         }
         helper.succeed();

@@ -5,9 +5,7 @@ import net.createtraincontrol.registry.CTBlocks;
 
 import com.simibubi.create.content.decoration.copycat.CopycatBlockEntity;
 
-import net.createtraincontrol.lcd.compat.RailwaysNavigator;
 import net.createtraincontrol.lcd.design.DesignLibrary;
-import net.createtraincontrol.compat.Mods;
 import net.createtraincontrol.screen.ClockSnapshot;
 import net.createtraincontrol.screen.client.DevScreens;
 import net.createtraincontrol.screen.client.ScreenClient;
@@ -34,10 +32,10 @@ public final class TrainLcdClient {
 
     private TrainLcdClient() {}
 
-    /** Navigator's clock, or the time of day in the world: a departure board without Navigator lists its trains by that. */
+    /** Use the same world clock as station departure times. */
     private static ClockSnapshot clock() {
         var level = Minecraft.getInstance().level;
-        return Mods.NAVIGATOR || level == null ? RailwaysNavigator.clock() : ClockSnapshot.world(level.getDayTime());
+        return level == null ? null : ClockSnapshot.world(level.getDayTime());
     }
 
     public static void register(IEventBus bus) {

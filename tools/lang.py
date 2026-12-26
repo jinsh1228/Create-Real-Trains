@@ -80,7 +80,7 @@ TEXT = {
     'create_real_trains.ponder.control_computer.text_3': ('Register the LCD with the Info Link Tool: right-click the rack, then two opposite corners of the screen. A rack reaches screens up to 256 blocks away in the same dimension.', '情報接続ツールでラックを右クリックし、続けて液晶の対角の2つの角を右クリックして画面を登録します。ラックは同じディメンションの256ブロック以内の画面に届きます。'),
     'create_real_trains.ponder.control_computer.text_4': ('The front power button starts or stops the computer. Use the start button on the LCD to open the desktop or shut down. The activity LEDs flash while the computer is running.', '前面の電源ボタンで起動・停止します。液晶のスタートボタンからデスクトップとシャットダウンを選べます。動作中は前面LEDが点滅します。'),
     'create_real_trains.ponder.control_computer.text_5': ('Copy an image or video address and right-click the address bar. Use a resource pack or a trusted media origin.', '画像や動画のアドレスをコピーし、アドレスバーを右クリックします。リソースパックまたは許可した配信元を使えます。'),
-    'create_real_trains.ponder.control_computer.text_6': ('With Create Railways Navigator, bind a rail dispatch computer to the rack block with the terminals. The rail monitor and the operation console then appear on the desktop.', 'Create Railways Navigatorを導入すると、運行管理コンピュータをラックで端子がある部材に接続できます。デスクトップに在線モニタと運行操作盤が表示されます。'),
+    'create_real_trains.ponder.control_computer.text_6': ('Bind a rail dispatch computer to the rack block with the terminals. The rail monitor and the operation console then appear on the desktop.', '運行管理コンピュータをラックで端子がある部材に接続できます。デスクトップに在線モニタと運行操作盤が表示されます。'),
     'create_real_trains.ponder.gpu_card.header': ('Display slots and the GPU card', 'ディスプレイ枠とGPUカード'),
     'create_real_trains.ponder.gpu_card.text_1': ('Each registered screen uses one display slot, whatever its size. A GPU card gives a rack four slots; a rack without one drives no screens.', '登録した画面は大きさにかかわらず1枚で1枠を使います。GPUカードを付けるとラック1台に4枠でき、カードのないラックは画面を映せません。'),
     'create_real_trains.ponder.gpu_card.text_2': ('Right-click the rack with a GPU card to put it into the bay. Sneak and right-click the rear terminal block with empty hands to take it out.', 'GPUカードを持ってラックを右クリックするとベイに取り付けます。背面の端子部材を素手でスニーク右クリックすると取り出します。'),
@@ -661,7 +661,7 @@ TEXT = {
     'create_real_trains.dispatch.plan.track_conflict': ('These platforms are already registered as the other of single or double track.', 'この区間は単線・複線の反対の種類で登録済みです。'),
     'create_real_trains.dispatch.plan.track_draft': ('New section (%s saved)', '新規区間（登録済み %s件）'),
     'create_real_trains.dispatch.plan.track_duplicate': ('That section already exists, or the limit is reached.', '同じ区間が登録済みか、区間数の上限に達しています。'),
-    'create_real_trains.dispatch.plan.track_endpoint_group': ('Group the platforms at each end in one Navigator station tag.', '始点側・終点側それぞれの番線を、同じ駅タグに入れてください。'),
+    'create_real_trains.dispatch.plan.track_endpoint_group': ('Group the platforms at each end in one CRT station tag.', '始点側・終点側それぞれの番線を、同じ駅タグに入れてください。'),
     'create_real_trains.dispatch.plan.track_endpoint_unconnected': ('Check that every selected platform connects to the opposite end.', '選んだすべての番線が反対側に通じるか確認してください。'),
     'create_real_trains.dispatch.plan.track_endpoints': ('Choose at least one available platform at each end.', '始点と終点に有効な番線を一つ以上選んでください。'),
     'create_real_trains.dispatch.plan.track_extend': ('Next section', '次の区間'),
@@ -692,7 +692,7 @@ TEXT = {
     'create_real_trains.lcd.board.add_through': ('Add symbol', '記号を追加'),
     'create_real_trains.lcd.board.apply': ('Apply', '適用'),
     'create_real_trains.lcd.board.color': ('Line colour', '路線色'),
-    'create_real_trains.lcd.board.color_hint': ("#RRGGBB, for the platform's line. Blank uses the first train's Navigator line colour.", '#RRGGBB の形式。ホームの路線の色です。空欄は先頭の列車のNavigatorの路線色を使います。'),
+    'create_real_trains.lcd.board.color_hint': ("#RRGGBB, for the platform's line. Blank uses the first train's CRT line colour.", '#RRGGBB の形式。ホームの路線の色です。空欄は先頭の列車のCRTの路線色を使います。'),
     'create_real_trains.lcd.board.direction': ('Direction', '方面'),
     'create_real_trains.lcd.board.direction_en': ('Direction (English)', '方面（英語）'),
     'create_real_trains.lcd.board.display_hint': ('A player without the resource pack sees the board default font.', 'リソースパックを入れていないプレイヤーには、画面の既定の書体で表示されます。'),
@@ -703,7 +703,7 @@ TEXT = {
     'create_real_trains.lcd.board.font.none': ('No resource pack has fonts in assets/<namespace>/lcd_fonts/. Add a .ttf or .otf there to choose it here.', 'assets/<名前空間>/lcd_fonts/ に書体を入れたリソースパックがありません。そこへ .ttf か .otf を置くと、ここで選べます。'),
     'create_real_trains.lcd.board.font.rows': ('Departure rows font', '発車の行の書体'),
     'create_real_trains.lcd.board.font_hint': ('Click to step through the fonts of the loaded resource packs (assets/<namespace>/lcd_fonts/).', '押すたびに、読み込み中のリソースパックの書体（assets/<名前空間>/lcd_fonts/）を順に切り替えます。'),
-    'create_real_trains.lcd.board.hint': ('Blank fields are taken from Create Railways Navigator. The departing trains come from Navigator, or from Create timetables without it.', '空欄はCreate Railways Navigatorから自動で表示します。発車する列車の情報はNavigator（無い場合はCreateの時刻表）から取得します。'),
+    'create_real_trains.lcd.board.hint': ('Blank fields use the CRT timetable and the corresponding Create schedule.', '空欄はCRTの駅・路線設定とCreateの時刻表から補います。'),
     'create_real_trains.lcd.board.invalid_color': ('Use #RRGGBB or #RRGGBBAA for the line colour.', '路線色は #RRGGBB または #RRGGBBAA で入力してください。'),
     'create_real_trains.lcd.board.letter': ('Line symbol', '路線記号'),
     'create_real_trains.lcd.board.letter_hint': ('Shown in the board headers and in front of station numbers.', '見出しの路線記号と、駅番号の前に表示します。'),
@@ -719,7 +719,7 @@ TEXT = {
     'create_real_trains.lcd.board.rows.auto': ('Automatic (8 on a 2:1 panel)', '自動（2:1の画面で8行）'),
     'create_real_trains.lcd.board.rows_hint': ('Click to step through 4 to 20 rows (Shift: 4 at a time). Large displays draw in higher resolution, so more rows stay readable.', 'クリックで4〜20行を切り替えます（Shiftで4行ずつ）。大きな画面ほど高い解像度で描くので、行を増やしても読めます。'),
     'create_real_trains.lcd.board.platform': ('Platform', '番線'),
-    'create_real_trains.lcd.board.platform_hint': ("The platform number in the board header. Blank uses the first train's Navigator platform.", '見出しの番線の数字です。空欄は先頭の列車のNavigatorののりばを使います。'),
+    'create_real_trains.lcd.board.platform_hint': ("The platform number in the board header. Blank uses the first train's CRT platform.", '見出しの番線の数字です。空欄は先頭の列車のCRTののりばを使います。'),
     'create_real_trains.lcd.board.preset.delete': ('Delete', '削除'),
     'create_real_trains.lcd.board.preset.deleted': ('Deleted "%s".', '「%s」を削除しました。'),
     'create_real_trains.lcd.board.preset.empty': ('No saved presets.', '保存したプリセットはありません。'),
@@ -734,11 +734,11 @@ TEXT = {
     'create_real_trains.lcd.board.remove': ('Remove', '削除'),
     'create_real_trains.lcd.board.service.en': ('English name', '英語名'),
     'create_real_trains.lcd.board.service.name': ('Train type', '種別名'),
-    'create_real_trains.lcd.board.services_hint': ('Use the train type name as Navigator shows it. The English name appears in the English turn of the full-colour board.', 'Navigatorの種別名で入力します。英語名はフルカラー版の英語の表示に使います。'),
+    'create_real_trains.lcd.board.services_hint': ('Use the train type name as CRT shows it. The English name appears in the English turn of the full-colour board.', 'CRTの種別名で入力します。英語名はフルカラー版の英語の表示に使います。'),
     'create_real_trains.lcd.board.station.en': ('English name', '英語名'),
     'create_real_trains.lcd.board.station.name': ('Station name', '駅名'),
     'create_real_trains.lcd.board.station.number': ('Number', '駅番号'),
-    'create_real_trains.lcd.board.stations_hint': ('Use the Create or Navigator station name. The English name and number appear on destinations and the train-position strip; a number needs the line symbol.', 'CreateまたはNavigatorの駅名で入力します。英語名と駅番号を行先と列車位置の帯に表示します。駅番号の表示には路線記号が必要です。'),
+    'create_real_trains.lcd.board.stations_hint': ('Use the Create or CRT station name. The English name and number appear on destinations and the train-position strip; a number needs the line symbol.', 'CreateまたはCRTの駅名で入力します。英語名と駅番号を行先と列車位置の帯に表示します。駅番号の表示には路線記号が必要です。'),
     'create_real_trains.lcd.board.tab.display': ('Display', '表示'),
     'create_real_trains.lcd.board.tab.line': ('Line', '路線・方面'),
     'create_real_trains.lcd.board.tab.presets': ('Presets', 'プリセット'),
@@ -752,9 +752,9 @@ TEXT = {
     'create_real_trains.lcd.board.too_large': ('The settings are too long (%s bytes at most). Remove some stations or shorten the names.', '設定が長すぎます（最大%sバイト）。駅を減らすか名前を短くしてください。'),
     'create_real_trains.lcd.catalog.choose': ('Choose a screen from the list.', '左の一覧から画面を選んでください。'),
     'create_real_trains.lcd.catalog.clock': ('Clock', '時計'),
-    'create_real_trains.lcd.catalog.clock.description': ('A clock following Navigator time settings, or the time of day in the world without it.', 'Navigatorの設定に従う時計を表示します。Navigatorが無い場合はワールドの時刻です。'),
+    'create_real_trains.lcd.catalog.clock.description': ('A clock following the world time used on CRT departure boards.', 'CRTの発車標と同じワールド時刻を表示します。'),
     'create_real_trains.lcd.catalog.departures': ('Departure board', '発車標'),
-    'create_real_trains.lcd.catalog.departures.description': ('Displays departures for a station name or Navigator station tag.', '選んだ駅名またはNavigatorの駅タグに連動して発車案内を表示します。'),
+    'create_real_trains.lcd.catalog.departures.description': ('Displays departures for a station name or CRT station tag.', '選んだ駅名またはCRTの駅タグに連動して発車案内を表示します。'),
     'create_real_trains.lcd.catalog.group.onboard': ('Onboard', '車内'),
     'create_real_trains.lcd.catalog.group.station': ('Station displays', '駅の案内'),
     'create_real_trains.lcd.catalog.group.utility': ('Utility', 'その他'),
@@ -915,7 +915,7 @@ TEXT = {
     'create_real_trains.lcd.route.add_station': ('Add station', '駅を追加'),
     'create_real_trains.lcd.route.apply': ('Apply', '適用'),
     'create_real_trains.lcd.route.automatic': ('Leave fields blank to use train data or screen defaults.', '空欄は列車情報や画面の標準値を使います。'),
-    'create_real_trains.lcd.route.automatic_permission': ('Navigator supplies scheduled services automatically. Operators can configure fallback text for unscheduled trains.', '時刻表運転の案内はNavigatorから自動取得します。管理者は時刻表のない列車用の補助表示を設定できます。'),
+    'create_real_trains.lcd.route.automatic_permission': ('CRT supplies scheduled services automatically. Operators can configure fallback text for unscheduled trains.', '時刻表運転の案内はCRTから自動取得します。管理者は時刻表のない列車用の補助表示を設定できます。'),
     'create_real_trains.lcd.route.color': ('Line color', '路線色'),
     'create_real_trains.lcd.route.color_hint': ('Enter a color such as #00c8ff.', '#00c8ff のような色を入力します。'),
     'create_real_trains.lcd.route.default_stations': ('Using the default Keihin-Tohoku stations', '京浜東北線の標準駅を使います'),
@@ -932,7 +932,7 @@ TEXT = {
     'create_real_trains.lcd.route.open': ('Settings', '表示設定'),
     'create_real_trains.lcd.route.remove_station': ('Remove station', 'この駅を削除'),
     'create_real_trains.lcd.route.service': ('Service', '種別'),
-    'create_real_trains.lcd.route.service_hint': ('Navigator service categories take priority.', 'Navigatorの種別がある場合はそちらを使います。'),
+    'create_real_trains.lcd.route.service_hint': ('CRT service categories take priority.', 'CRTの種別がある場合はそちらを使います。'),
     'create_real_trains.lcd.route.station.code': ('Code', 'コード'),
     'create_real_trains.lcd.route.station.en': ('English', '英語名'),
     'create_real_trains.lcd.route.station.kana': ('Kana', 'かな'),
@@ -959,7 +959,7 @@ TEXT = {
     'create_real_trains.lcd.station.saved_tag': ('Saved station tag', '保存済みの駅タグ'),
     'create_real_trains.lcd.station.search': ('Search', '検索'),
     'create_real_trains.lcd.station.selected': ('Target: %s', '対象: %s'),
-    'create_real_trains.lcd.station.tag_filter': ('Search Navigator station tags', 'Navigatorの駅タグを検索'),
+    'create_real_trains.lcd.station.tag_filter': ('Search CRT station tags', 'CRTの駅タグを検索'),
     'create_real_trains.lcd.station.tag_option': ('Tag: %s', 'タグ: %s'),
     'create_real_trains.lcd.station.timeout': ('No response. Search again.', '応答がありません。もう一度検索してください。'),
     'create_real_trains.lcd.station.title': ('Departure board station', '発車標の駅設定'),
@@ -975,16 +975,16 @@ TEXT = {
     'create_real_trains.ponder.monorail_feed.text_4': ('Electric bogeys pick up power along the connected monorail. The line loses voltage with distance and load.', '電動の編成は、つながったモノレールに載る台車の位置から集電します。距離と負荷が増えると電圧が下がります。'),
     'create_real_trains.ponder.monorail_feed.text_5': ('Check the substation supply and the position of the feed if trains lose power.', '列車が受電できないときは変電所の電源と給電軌道の位置を確認します。'),
     'create_real_trains.ponder.rail_dispatch_computer.header': ('Managing a railway line from a board', '液晶ボードで路線を管理する'),
-    'create_real_trains.ponder.rail_dispatch_computer.text_1': ('Create the line and group the platforms into station tags in Railways Navigator. Use the arrows on each monitor or control panel to choose its line.', 'Navigatorで路線を作り、同じ駅のホームを駅タグでまとめます。在線モニタ・運行操作盤ごとに上段の矢印で路線を選べます。'),
+    'create_real_trains.ponder.rail_dispatch_computer.text_1': ('Create the line and group the platforms into station tags in CRT. Use the arrows on each monitor or control panel to choose its line.', 'CRTで路線を作り、同じ駅のホームを駅タグでまとめます。在線モニタ・運行操作盤ごとに上段の矢印で路線を選べます。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_10': ('Use Short turn to copy a service, shorten its stop order and mark both termini. On the Trains tab, assign the full route or the short turn to each train.', '「折返便を追加」で種別の停車順を複製し、運転する区間に絞って両端を折返しにします。「編成」で全区間運転と途中折返しを割り当てます。'),
-    'create_real_trains.ponder.rail_dispatch_computer.text_11': ('To use a reversing platform, give its Create station its own platform in the same Navigator tag. In the short turn, select that platform. It needs a route in and a route back out, signals, and a cab at each end.', '折返し専用線にはCreate駅を置き、Navigatorで同じ駅タグの別番線にします。折返し便ではその番線を選びます。進入・逆向きの発車ができる配線、信号、前後の運転台が必要です。'),
+    'create_real_trains.ponder.rail_dispatch_computer.text_11': ('To use a reversing platform, give its Create station its own platform in the same CRT tag. In the short turn, select that platform. It needs a route in and a route back out, signals, and a cab at each end.', '折返し専用線にはCreate駅を置き、CRTで同じ駅タグの別番線にします。折返し便ではその番線を選びます。進入・逆向きの発車ができる配線、信号、前後の運転台が必要です。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_12': ("For a turnback siding, add the arrival platform, the siding's Create station, then the departure platform. Mark only the siding as Reverse and Technical. To reverse on the main, mark the passenger platform as Reverse and provide a crossover to the return track.", '引上げ線を使うときは、到着ホーム、引上げ線のCreate駅、出発ホームの順に登録し、引上げ線だけを「逆出発」「客扱いなし」にします。本線ホームで折り返すときは、そのホームを「逆出発」にし、復路へ渡れる分岐を用意します。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_13': ("In Track sections, select the ends and check the intermediate stations. A double arrow marks a reversal. Put that platform in the train's stop order. Use a waypoint to choose a branch, or Next section to change the track type.", '「線路区間」で両端を選ぶと途中駅が出ます。↔の番線は列車の停車順にも入れます。分岐では経由点で線路を指定でき、種類が変わる駅では「次の区間」を使います。'),
-    'create_real_trains.ponder.rail_dispatch_computer.text_14': ('Group platforms at each end in one Navigator station tag. In Track sections, use Add start or Add end for each connected platform. At a terminus, give the tracks separate signal blocks so trains can wait and depart in priority order.', '始点側・終点側の番線をそれぞれ同じ駅タグに入れます。「線路区間」で、つながる番線ごとに「始点に追加」または「終点に追加」を押します。終着駅は番線を別々の閉そくにし、優先度に応じて列車が待てるようにします。'),
+    'create_real_trains.ponder.rail_dispatch_computer.text_14': ('Group platforms at each end in one CRT station tag. In Track sections, use Add start or Add end for each connected platform. At a terminus, give the tracks separate signal blocks so trains can wait and depart in priority order.', '始点側・終点側の番線をそれぞれ同じ駅タグに入れます。「線路区間」で、つながる番線ごとに「始点に追加」または「終点に追加」を押します。終着駅は番線を別々の閉そくにし、優先度に応じて列車が待てるようにします。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_15': ('For four tracks, register each track separately in Track sections. Give a bypass track its own Create station and choose Pass only under Platforms. The diagram shows that track and its signals without a platform.', '複々線は「線路区間」で1線ずつ登録します。通過線にもCreate駅を置き、「番線」で「通過専用」にします。配線図には線路と信号を表示し、ホームは表示しません。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_16': ('Set which doors open in each Create station. The line monitor draws a platform on each opening side. Facing platforms with enough overlap and no track between them appear as one island.', 'Createの駅でドアを開く向きを設定すると、その側にホーム帯が付きます。向かい合うホーム帯が十分に重なり、間に線路がなければ、一枚の島式ホームになります。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_17': ('For through running, use Next line in the stop order to choose which computer controls the leg after that stop. Assign the train once. The receiving line controls the departure from the junction.', '直通では停車順の「発車路線」で、この駅から次の駅までの担当を選びます。編成の割り当ては1回です。接続駅からの発車は直通先の路線が管理します。'),
-    'create_real_trains.ponder.rail_dispatch_computer.text_18': ("For a single-track meet, group the two platforms in Railways Navigator and give them separate Create signal blocks. In Track sections, choose the alternate platform at the intermediate station. Use the corresponding platforms in each train's stop order.", '行き違い駅の番線をNavigatorで同じ駅グループに入れ、Create信号で別の閉そくにします。「線路区間」の途中駅で相手の番線を選び、列車の停車順にそれぞれの番線を指定します。'),
+    'create_real_trains.ponder.rail_dispatch_computer.text_18': ("For a single-track meet, group the two platforms in CRT and give them separate Create signal blocks. In Track sections, choose the alternate platform at the intermediate station. Use the corresponding platforms in each train's stop order.", '行き違い駅の番線をCRTで同じ駅グループに入れ、Create信号で別の閉そくにします。「線路区間」の途中駅で相手の番線を選び、列車の停車順にそれぞれの番線を指定します。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_19': ('Sneak and right-click a signalled block to restrict trains on this dispatch line. Administrator-controlled lines can close it to all trains. Trains inside can leave. Click the same way to reopen it.', '配線図の信号のある線路をスニークしながら右クリックすると、担当列車の進入を止めます。管理者運用の路線では全列車を対象にします。在線中の列車は退出でき、同じ操作で解除できます。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_2': ("Feed FE to the back of the computer and each display's power board, or use a nearby railway substation. The computer draws 40 W and each panel draws 20 W.", 'コンピュータと各画面の給電用ボードの背面にFEを供給するか、近くの鉄道変電所を使います。消費電力は本体が40W、パネル1枚が20Wです。'),
     'create_real_trains.ponder.rail_dispatch_computer.text_20': ('Set platform ranks in Platforms and service priority in Stops. The controller compares journeys to the next refuge, including intermediate stops. If a priority train falls far enough behind, a waiting train can leave.', '「番線」で番線の順位を、「停車順」で種別の優先度を設定します。途中の停車時間を含め、次の待避駅までの走行を比較します。優等列車が遅れ、そこまで先行できる場合は待避中でも発車できます。'),
@@ -1058,7 +1058,7 @@ TEXT = {
     'create_real_trains.ponder.train_lcd.text_1': ('Place a train LCD, or an LCD mount, and right-click it with an LCD display to stick another display on where you click. Sneak and right-click with an empty hand to pull the selected display off again.', '列車用LCDかLCD土台を置き、LCD画面を持って右クリックすると、クリックした位置に画面を貼れます。スニークしながら素手で右クリックすると、選択中の画面を外して回収します。'),
     'create_real_trains.ponder.train_lcd.text_2': ('Right-click with an empty hand to open the LCD designer. Drag displays, edit their size and angles, and choose screens, station boards or presets. Done applies the draft; Cancel leaves the LCD unchanged.', '素手で右クリックするとLCDデザイナーを開きます。画面をドラッグし、サイズ・角度・表示画面・駅・プリセットを設定できます。「完了」で反映し、「キャンセル」なら元のLCDを維持します。'),
     'create_real_trains.ponder.train_lcd.text_3': ('Right-click with any block to use its texture as the casing. A clipboard copies a finished LCD and pastes it onto another; pasting costs the LCD displays it adds. Finish the layout before assembling the train.', 'ブロックを持って右クリックすると外装になります。クリップボードで完成したLCDをコピーして別のLCDへ貼り付けられ、増える画面の枚数分のLCD画面を使います。配置は列車を組み立てる前に済ませます。'),
-    'create_real_trains.ponder.train_lcd.text_4': ('On a train the LCD needs catenary supply, battery charge or a fuelled underfloor diesel engine; without them it goes dark. To show a departure board, select a station name, or select a Navigator tag and enter its platform. A Display Link can supply the station name.', '列車のLCDは、架線からの給電・蓄電池の残量・燃料のある床下ディーゼルエンジンのどれかで点灯し、どれもなければ消灯します。発車標を表示するには、駅名を選ぶか、Navigatorの駅タグを選んで番線を入力します。ディスプレイリンクで駅名を渡すこともできます。'),
+    'create_real_trains.ponder.train_lcd.text_4': ('On a train the LCD needs catenary supply, battery charge or a fuelled underfloor diesel engine; without them it goes dark. To show a departure board, select a station name, or select a CRT tag and enter its platform. A Display Link can supply the station name.', '列車のLCDは、架線からの給電・蓄電池の残量・燃料のある床下ディーゼルエンジンのどれかで点灯し、どれもなければ消灯します。発車標を表示するには、駅名を選ぶか、CRTの駅タグを選んで番線を入力します。ディスプレイリンクで駅名を渡すこともできます。'),
     'create_real_trains.ponder.train_monitor.header': ('Reading the train instrument monitor', '列車情報モニターの読み方'),
     'create_real_trains.ponder.train_monitor.text_1': ('Glue this monitor into a carriage facing the driver. It automatically reads that train, including manual and scheduled operation. An unconnected monitor stays dark; it does not open a separate GUI.', 'モニターを運転士へ向け、車両へ接着して組み立てます。その編成を自動で測定し、手動運転にも時刻表にも対応します。未接続では消灯し、独自GUIは開きません。'),
     'create_real_trains.ponder.train_monitor.text_2': ('The large dial shows current speed in km/h. MAX is the present power-dependent speed limit; the saved design speed and mass come from assembly. A needle above MAX can occur while coasting or braking.', '大きな速度計は現在のkm/h、MAXは給電状態を反映した速度上限です。設計速度と重量は組立時の保存値を使います。惰行・制動中は針がMAXを超えることがあります。'),
@@ -1195,7 +1195,7 @@ TEXT = {
     'machine.create_real_trains.dispatch.near_next': ('before %s', '%s手前'),
     'machine.create_real_trains.dispatch.next_limit': ('Next %s', '次は%s'),
     'machine.create_real_trains.dispatch.next_limit_end': ('Limit ends ahead', '先で制限解除'),
-    'machine.create_real_trains.dispatch.no_lines': ('No Railways Navigator line exists', 'Navigatorの路線がありません'),
+    'machine.create_real_trains.dispatch.no_lines': ('No CRT line exists', 'CRTの路線がありません'),
     'machine.create_real_trains.dispatch.no_pattern': ('No train has a readable stopping pattern', '停車順を確認できる編成がありません'),
     'machine.create_real_trains.dispatch.no_trains': ('No trains on this line', 'この路線に編成がありません'),
     'machine.create_real_trains.dispatch.now_at': ('Now at %s', '現在：%s駅'),
@@ -1367,6 +1367,19 @@ TEXT.update(WAYSIDE)
 TEXT.update(PLATFORM_SIGNS)
 from railway_ponder_lang import TEXT as RAILWAY_PONDER
 TEXT.update(RAILWAY_PONDER)
+from nav_schedule_lang import TEXT as SCHEDULE
+TEXT.update(SCHEDULE)
+TEXT["create_real_trains.timetable.columns"] = ("Stop · Scheduled arrival/departure · Predicted arrival", "駅・所定着発・到着予測")
+TEXT["create_real_trains.timetable.show"] = (" [Times]", " [時刻表]")
+TEXT["create_real_trains.timetable.assign"] = (" [Assign]", " [割当]")
+TEXT["create_real_trains.timetable.plan"] = (" [Edit]", " [定刻設定]")
+TEXT["create_real_trains.timetable.clear"] = (" [Clear]", " [解除]")
+TEXT["create_real_trains.timetable.saved"] = ("Timetable saved · %s", "ダイヤに登録しました　%s")
+TEXT["create_real_trains.timetable.invalid"] = ("Check timetable value · %s", "ダイヤの設定を確認してください　%s")
+from nav_route_lang import TEXT as ROUTES
+TEXT.update(ROUTES)
+from nav_dispatch_lang import TEXT as TIMED_DISPATCH
+TEXT.update(TIMED_DISPATCH)
 TEXT["subtitles.create_real_trains.shock"] = ("Electrical buzz", "感電して火花が散る")
 TEXT["death.attack.create_real_trains.overhead_contact"] = ("%1$s touched a live overhead wire", "%1$sは通電中の架線に触れて感電した")
 STOCK = json.loads(Path(__file__).with_name('rolling_stock_lang.json').read_text(encoding='utf-8'))

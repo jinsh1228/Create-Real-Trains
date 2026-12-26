@@ -17,7 +17,7 @@ test('text on a type colour is black on light colours and white on dark ones', (
 
 test('a colour set on the type is used as set, even grey or white', () => {
   assert.equal(bandColor('急行', '#ccccccff', true), '#cccccc');
-  assert.equal(bandColor('急行', '#ccccccff'), '#e8780c'); // Navigator grey: the built-in colour, as before
+  assert.equal(bandColor('急行', '#ccccccff'), '#e8780c'); // CRT grey: the built-in colour, as before
   const set = serviceOf({}, '特急', '#ffe600ff', true);
   assert.equal(set.color, '#ffe600');
   assert.equal(set.ink, '#000');

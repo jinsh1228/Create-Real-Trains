@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import net.createtraincontrol.CreateTrainControl;
 
 import java.util.List;
@@ -19,15 +20,7 @@ import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import com.simibubi.create.content.trains.track.TrackMaterial;
-import de.mrjulsen.crn.api.core.ref.LineRef;
-import de.mrjulsen.crn.api.core.ref.StationRef;
-import de.mrjulsen.crn.api.core.ref.TrainCategoryRef;
-import de.mrjulsen.crn.api.core.snapshot.BoardEntry;
-import de.mrjulsen.crn.core.timing.StopTimes;
-import de.mrjulsen.crn.core.TrainManager;
-import de.mrjulsen.crn.core.train.ServiceState;
-import de.mrjulsen.crn.data.settings.StationTag;
-import net.createtraincontrol.lcd.compat.RailwaysNavigator;
+import net.createtraincontrol.lcd.train.PassengerData;
 import net.createtraincontrol.lcd.train.StationBoards;
 import net.createtraincontrol.lcd.train.StationNames;
 import net.createtraincontrol.lcd.train.StationTarget;
@@ -45,7 +38,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class DispatchAuditGameTests {
     @GameTest(template = "test_empty")
-    public static void unassignedNavigatorTrainRemainsOnTheLcdAndDepartureBoard(GameTestHelper helper) {
+    public static void unassignedTrainRemainsOnTheLcdAndDepartureBoard(GameTestHelper helper) {
         var level = helper.getLevel();
         var data = RailServiceData.get(level.getServer());
         String previous = data.configuration;
@@ -56,27 +49,23 @@ public final class DispatchAuditGameTests {
             schedule(managed, "all", track.a, track.b, track.c);
             train.runtime.currentEntry = 1;
             managed.runtime.currentEntry = 2;
-            syncNavigator(level, train, managed);
+            Timetable.refresh(level.getServer());
             try {
                 data.configuration = track.input;
                 RailServices.update(level.getServer(), level.getGameTime());
                 RailServices.observe(managed, level.getGameTime());
                 RailServices.update(level.getServer(), level.getGameTime());
-                var lcd = RailwaysNavigator.train(train.id);
+                var lcd = PassengerData.train(train.id);
                 helper.assertTrue(lcd.get("line").isJsonNull() && lcd.get("service").isJsonNull() && lcd.get("destination").isJsonObject(),
                     "The unassigned train retains its native LCD destination without becoming an invented service: " + lcd);
-                var station = new StationRef(track.a.name, track.a.name, track.a.id, new StationTag.StationInfo("1"));
-                var entry = new BoardEntry(train.id, UUID.randomUUID(), "Train", 2, LineRef.NONE, TrainCategoryRef.NONE, LineRef.NONE,
-                    TrainCategoryRef.NONE, station, station, StationRef.NONE, "Native destination", StationRef.NONE,
-                    new StopTimes(0, 6000, 6000), new StopTimes(0, 6000, 6000), ServiceState.IN_SERVICE,
-                    de.mrjulsen.crn.api.core.StopVisitState.UPCOMING, 0, 0, false, false, false, List.of(), List.of());
+                var entry = DispatchFixtures.departure(train, track.a.name, 0, 0, 6000);
                 var json = StationBoards.snapshot(new StationTarget("name", track.a.name, "1"), track.a.name, 0, "ok", List.of(entry), new StationNames());
                 helper.assertTrue(json.getAsJsonArray("entries").size() == 1 && json.get("status").getAsString().equals("ok"),
                     "An unassigned departure does not invalidate the whole board");
                 helper.assertTrue(RailServices.managed(managed.id) && RailServices.sign(managed.id) != null,
-                    "An explicitly assigned train can have no Navigator line or CRT service");
+                    "An explicitly assigned train can have a service without a registered line");
             } finally {
-                resetNavigator(train, managed);
+                removeTrains(level, train, managed);
                 data.configuration = previous;
                 RailServices.update(level.getServer(), level.getGameTime());
             }
@@ -134,7 +123,7 @@ public final class DispatchAuditGameTests {
             schedule(train, "all", track.a, track.b, track.c);
             train.runtime.currentEntry = 3;
             train.runtime.state = ScheduleRuntime.State.POST_TRANSIT;
-            syncNavigator(level, train);
+            Timetable.refresh(level.getServer());
             try {
                 saved.configuration = track.input;
                 saved.assignments.put(train.id, "all");
@@ -152,7 +141,7 @@ public final class DispatchAuditGameTests {
                 helper.assertFalse(saved.assignments.containsKey(train.id) || saved.assignments.containsKey(missing) || saved.requests.containsKey(missing),
                     "Incompatible and deleted train assignments do not accumulate");
             } finally {
-                resetNavigator(train);
+                removeTrains(level, train);
                 saved.configuration = previous;
                 RailServices.update(level.getServer(), level.getGameTime());
             }
@@ -191,7 +180,7 @@ public final class DispatchAuditGameTests {
             schedule(train, "direct", track.a, track.c);
             moving.runtime.currentEntry = 1;
             moving.runtime.state = ScheduleRuntime.State.POST_TRANSIT;
-            syncNavigator(level, moving, train);
+            Timetable.refresh(level.getServer());
             var input = JsonParser.parseString(track.input).getAsJsonObject();
             input.getAsJsonObject("routes").add("extension", new com.google.gson.JsonObject());
             var patterns = input.getAsJsonObject("patterns");
@@ -214,7 +203,7 @@ public final class DispatchAuditGameTests {
                 RailServices.update(server, tick);
                 RailServices.observe(moving, tick);
                 RailServices.update(server, tick);
-                LineDispatch.readNavigator(dispatch, 0);
+                LineDispatch.readTimetable(dispatch, 0);
                 LineDispatch.observe(moving, level);
                 helper.assertTrue(RailServices.capture(server, "direct", train.id), "The replacement uses the actual timetable serializer");
                 // The template source is a timetable-only fixture, so exclude it from Create's path search.
@@ -226,7 +215,7 @@ public final class DispatchAuditGameTests {
                 moving.runtime.state = ScheduleRuntime.State.PRE_TRANSIT;
                 helper.assertTrue(RailServices.mayControl(moving.id, line.route), "The approaching timetable is assigned to the first controller");
                 var member = LineDispatch.views.get(line.route).trains().stream().filter(m -> m.train().trainId().equals(moving.id)).findFirst().orElseThrow();
-                helper.assertTrue(LineDispatch.belongs(line, member.train()), "Navigator reports the assembly within the controller dimension: " + member.train().position());
+                helper.assertTrue(LineDispatch.belongs(line, member.train()), "The timetable reports the assembly within the controller dimension: " + member.train().position());
                 helper.assertTrue(moving.navigation.findPathTo(track.c, Double.MAX_VALUE) != null, "Create can route the assembly to the replacement destination");
                 moving.runtime.tick(level);
                 helper.assertTrue(moving.runtime.schedule != prior && moving.navigation.destination == null,
@@ -237,7 +226,7 @@ public final class DispatchAuditGameTests {
                 RailServices.update(server, tick + 5);
                 RailServices.observe(moving, tick);
                 RailServices.update(server, tick + 5);
-                LineDispatch.readNavigator(dispatch, tick + 5);
+                LineDispatch.readTimetable(dispatch, tick + 5);
                 RailServices.publishScheduleSwitches();
                 helper.assertTrue(RailServices.mayControl(moving.id, extension.route), "The second computer takes authority while the train is still at the platform");
                 helper.assertTrue(LineDispatch.hold(moving, level), "Publication cannot let the train depart before its next observation");
@@ -247,11 +236,11 @@ public final class DispatchAuditGameTests {
                 extension.defaultDwell = 0;
                 track.westSpan.trains.add(train);
                 RailServices.update(server, tick + 5);
-                LineDispatch.readNavigator(dispatch, tick + 5);
+                LineDispatch.readTimetable(dispatch, tick + 5);
                 helper.assertTrue(LineDispatch.hold(moving, level), "The replacement leg still waits for the occupied single line");
                 track.westSpan.trains.clear();
                 RailServices.update(server, tick + 5);
-                LineDispatch.readNavigator(dispatch, tick + 5);
+                LineDispatch.readTimetable(dispatch, tick + 5);
                 helper.assertFalse(LineDispatch.hold(moving, level), "An open block releases the new departure");
             } finally {
                 dispatch.lines.remove(line.computer);
@@ -259,10 +248,10 @@ public final class DispatchAuditGameTests {
                 saved.templates.remove("direct");
                 saved.assignments.remove(moving.id);
                 saved.requests.remove(moving.id);
-                resetNavigator(moving, train);
+                removeTrains(level, moving, train);
                 saved.configuration = previous;
                 RailServices.update(server, tick);
-                LineDispatch.readNavigator(dispatch, tick);
+                LineDispatch.readTimetable(dispatch, tick);
             }
         }
         helper.succeed();
@@ -319,18 +308,8 @@ public final class DispatchAuditGameTests {
         train.runtime.setSchedule(schedule, false);
     }
 
-    private static void syncNavigator(ServerLevel level, Train... trains) {
-        var manager = TrainManager.getInstance();
-        manager.synchronizeWithWorld();
-        for (var train : trains) {
-            manager.getTrain(train.id).orElseThrow().prepareFullUpdate(level.getGameTime());
-        }
-    }
-
-    private static void resetNavigator(Train... trains) {
-        for (var train : trains) {
-            Create.RAILWAYS.trains.remove(train.id);
-            TrainManager.getInstance().hardReset(train.id);
-        }
+    private static void removeTrains(ServerLevel level, Train... trains) {
+        for (var train : trains) Create.RAILWAYS.trains.remove(train.id);
+        Timetable.refresh(level.getServer());
     }
 }

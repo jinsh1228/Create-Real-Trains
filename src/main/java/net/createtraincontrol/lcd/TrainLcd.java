@@ -22,10 +22,9 @@ public final class TrainLcd {
         bus.addListener(DesignPayloads::register);
         bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             net.createtraincontrol.lcd.train.DirectionInstruction.register();
-            if (net.createtraincontrol.compat.Mods.NAVIGATOR) {
-                net.createtraincontrol.train.dispatch.RailServiceInstruction.register();
-                net.createtraincontrol.train.dispatch.DispatchFollowInstruction.register();
-            }
+            net.createtraincontrol.timetable.LegacyTimetable.register();
+            net.createtraincontrol.train.dispatch.RailServiceInstruction.register();
+            net.createtraincontrol.train.dispatch.DispatchFollowInstruction.register();
         }));
         NeoForge.EVENT_BUS.addListener(LcdCommands::register);
         NeoForge.EVENT_BUS.addListener(TrainDataServer::tick);

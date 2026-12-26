@@ -109,10 +109,10 @@ public final class TrainLcdGameTests {
     }
 
     @GameTest(template = "test_empty")
-    public static void navigatorClockIsOptional(GameTestHelper helper) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("createrailwaysnavigator")) {
-            helper.assertTrue(net.createtraincontrol.lcd.compat.RailwaysNavigator.clock() == null, "Missing Navigator must select PC time without loading optional classes");
-        }
+    public static void stationClockRollsOverAtMidnight(GameTestHelper helper) {
+        var clock = net.createtraincontrol.screen.ClockSnapshot.world(18000);
+        helper.assertTrue(clock.hour() == 0 && clock.minute() == 0 && clock.second() == 0,
+            "Station displays must roll over at midnight with the world clock");
         helper.succeed();
     }
 

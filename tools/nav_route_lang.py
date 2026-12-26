@@ -1,0 +1,25 @@
+"""Journey search command and platform labels."""
+
+TEXT = {
+    "create_real_trains.route.usage": (
+        '/crtroute <from> <to> [transfer seconds, 0–3600, default 30]. Quote names containing spaces.',
+        '/crtroute <出発駅> <到着駅> [乗換余裕秒数 0～3600、既定30]　空白を含む駅名は " " で囲んでください。',
+    ),
+    "create_real_trains.route.wait": ("Please wait a second before searching again.", "再検索は1秒ほどお待ちください。"),
+    "create_real_trains.route.unknown": ("Unknown passenger station “%s”.", "旅客駅「%s」が見つかりません。"),
+    "create_real_trains.route.same": ("Choose two different stations.", "出発駅と到着駅に別の駅を指定してください。"),
+    "create_real_trains.route.none": (
+        "No upcoming journey from %s to %s with at least %s s per transfer.",
+        "%s から %s へ、乗換時間を各%s秒以上確保できる経路は現在の運行予定にありません。",
+    ),
+    "create_real_trains.route.summary": (
+        "%s → %s   %s–%s   Transfers %s   Minimum %s s",
+        "%s → %s　%s発 → %s着　乗換%s回（各%s秒以上）",
+    ),
+    "create_real_trains.route.leg": (
+        "%s. %s %s  →  %s  →  %s %s",
+        "%s. %s発 %s　→　%s　→　%s着 %s",
+    ),
+    "create_real_trains.route.platform": ("%s (platform %s)", "%s（%s番線）"),
+    "create_real_trains.route.more": ("…and %s more trains", "ほか%s本"),
+}

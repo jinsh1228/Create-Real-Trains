@@ -9,7 +9,7 @@ function approachOf(approach) {
 }
 
 /**
- * This board's own station as passengers read it: the kanji entered at the station block, else the Navigator tag's name
+ * This board's own station as passengers read it: the kanji entered at the station block, else the CRT tag's name
  * (a tag gathers its platforms under one name) or the Create station name.
  */
 export function hereName(data = {}, station = null) {
@@ -43,7 +43,7 @@ export function boardFor(data = {}, station = null, count = 4) {
       serviceLedColor: text(entry.serviceLedColor),
       platform: text(entry.platform) ?? '—',
       state: entry.cancelled ? 'cancelled' : entry.delayed ? 'delayed' : 'scheduled',
-      // Navigator's line, carriage count, later stops and the train's place among earlier stops, when known.
+      // CRT's line, carriage count, later stops and the train's place among earlier stops, when known.
       line: text(entry.line?.name) ? { name: text(entry.line.name), color: text(entry.line.color) } : null,
       carriages: Number.isInteger(entry.carriages) && entry.carriages > 0 ? entry.carriages : null,
       via: Array.isArray(entry.via) ? entry.via.map(text).filter(Boolean) : [],

@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Signage of a JR East style departure board that Railways Navigator cannot supply: the platform's line name, English
+ * Signage of a JR East style departure board that the timetable cannot supply: the platform's line name, English
  * name, symbol and colour, the direction, English names and numbers of stations, and English names of train types.
- * Blank fields fall back to Navigator; the departures themselves always come from Navigator. The display tab picks fonts
+ * Blank fields fall back to the timetable; the departures themselves always come from the timetable. The display tab picks fonts
  * from resource packs and, on the JR West board, whether the display shows the whole board, only its header or only its
  * LED rows. The signage, fonts included, can be saved as presets on this computer.
  */

@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -11,9 +12,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.graph.EdgePointType;
 import com.simibubi.create.content.trains.track.ITrackBlock;
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.crn.api.core.snapshot.CategorySnapshot;
-import de.mrjulsen.crn.api.core.snapshot.LineSnapshot;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
@@ -49,11 +47,11 @@ public final class RailServiceCommands {
             }))
             .then(Commands.literal("groups").executes(context -> {
                 var source = context.getSource();
-                RailwayBackendApi.getAllLines().stream().filter(line -> line.line().isKnown())
-                    .sorted(Comparator.comparing(LineSnapshot::name)).limit(128).forEach(line ->
+                Timetable.lines().stream().filter(line -> line.isKnown())
+                    .sorted(Comparator.comparing(Timetable.Line::name)).limit(128).forEach(line ->
                         source.sendSuccess(() -> Component.literal("Train Line  " + line.name() + "  " + line.id()), false));
-                RailwayBackendApi.getAllCategories().stream().filter(category -> category.category().isKnown())
-                    .sorted(Comparator.comparing(CategorySnapshot::name)).limit(128).forEach(category ->
+                Timetable.categories().stream().filter(category -> category.isKnown())
+                    .sorted(Comparator.comparing(Timetable.Category::name)).limit(128).forEach(category ->
                         source.sendSuccess(() -> Component.literal("Train Category  " + category.name() + "  " + category.id()), false));
                 return 1;
             }))

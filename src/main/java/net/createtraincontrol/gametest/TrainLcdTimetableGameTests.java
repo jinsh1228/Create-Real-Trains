@@ -13,31 +13,19 @@ import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.schedule.destination.ChangeTitleInstruction;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.simibubi.create.content.trains.schedule.destination.ScheduleInstruction;
-import de.mrjulsen.crn.api.core.StopVisitState;
-import de.mrjulsen.crn.api.core.ref.LineRef;
-import de.mrjulsen.crn.api.core.ref.StationRef;
-import de.mrjulsen.crn.api.core.ref.TrainCategoryRef;
-import de.mrjulsen.crn.api.core.snapshot.BoardEntry;
-import de.mrjulsen.crn.core.timing.StopTimes;
-import de.mrjulsen.crn.core.train.ServiceState;
+import net.createtraincontrol.timetable.Timetable;
+import net.createtraincontrol.timetable.Timetable.*;
+import net.createtraincontrol.timetable.TravelSectionInstruction;
+import net.createtraincontrol.lcd.train.PassengerData;
 import net.createtraincontrol.lcd.train.DirectionInstruction;
 import net.createtraincontrol.lcd.train.ScheduleSigns;
 import net.createtraincontrol.lcd.train.StationBoards;
 import net.createtraincontrol.lcd.train.StationTarget;
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.crn.core.TrainManager;
-import de.mrjulsen.crn.data.schedule.instruction.TravelSectionInstruction;
-import de.mrjulsen.crn.data.settings.GlobalSettings;
-import de.mrjulsen.mcdragonlib.util.DLColor;
-import de.mrjulsen.mcdragonlib.util.time.DLTime;
-import de.mrjulsen.mcdragonlib.util.time.TimeContext;
-import de.mrjulsen.mcdragonlib.util.time.VanillaTimeSystem;
-import de.mrjulsen.mcdragonlib.util.time.format.TimeFormat24Hours;
+import net.createtraincontrol.screen.ClockSnapshot;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.createtraincontrol.lcd.compat.RailwaysNavigator;
 import net.createtraincontrol.lcd.train.StationDoors;
 import net.createtraincontrol.lcd.train.StationNames;
 import net.createtraincontrol.lcd.train.TrainJourney;
@@ -48,42 +36,42 @@ import java.util.UUID;
 
 @GameTestHolder(CreateTrainControl.MOD_ID)
 @PrefixGameTestTemplate(false)
-public final class TrainLcdNavigatorGameTests {
+public final class TrainLcdTimetableGameTests {
     @GameTest(template = "test_empty")
-    public static void clockMatchesNavigatorsTimeBaseAndFormatter(GameTestHelper helper) {
+    public static void stationTimeMatchesWorldAtMidnightAndAfterDayChanges(GameTestHelper helper) {
         var level = helper.getLevel().getServer().overworld();
         long previous = level.getDayTime();
         try {
             for (long dayTime : new long[]{0, 6000, 18000, 23999, 48000}) {
                 level.setDayTime(dayTime);
-                var clock = RailwaysNavigator.clock();
-                helper.assertTrue(clock != null && clock.source().equals("createrailwaysnavigator"), "Must use Navigator when installed");
-                helper.assertTrue(clock.navigatorTicks() == RailwayBackendApi.getCurrentTime(), "Must preserve Navigator's time base");
-                String expected = DLTime.fromGameTicks(clock.navigatorTicks(), VanillaTimeSystem.INSTANCE)
-                        .format(TimeFormat24Hours.INSTANCE, TimeContext.INGAME, DLTime.defaultTimeSystem());
+                Timetable.refresh(level.getServer());
+                var clock = ClockSnapshot.world(level.getDayTime());
+                String expected = Timetable.clock(Timetable.now());
                 String actual = String.format(java.util.Locale.ROOT, "%02d:%02d", clock.hour(), clock.minute());
-                helper.assertTrue(actual.equals(expected), "Clock must agree with Navigator: " + actual + " / " + expected);
+                helper.assertTrue(actual.equals(expected), "Clock must agree with the station timetable: " + actual + " / " + expected);
                 helper.assertTrue(clock.second() >= 0 && clock.second() < 60, "Seconds must be in range");
             }
         } finally {
             level.setDayTime(previous);
+            Timetable.refresh(level.getServer());
         }
         helper.succeed();
     }
 
     @GameTest(template = "test_empty")
     public static void readsCurrentCategoryAndFollowsSectionAndNameChanges(GameTestHelper helper) {
-        helper.assertTrue(RailwayBackendApi.isActive(), "Navigator backend must be running");
+        var server = helper.getLevel().getServer();
         var train = new Train(UUID.randomUUID(), UUID.randomUUID(), new TrackGraph(), List.of(), List.of(), false, 0);
         var schedule = new Schedule();
-        var settings = GlobalSettings.getInstance();
         String[] names = {"普通", "快速", "急行", "特急"};
+        var ids = new java.util.ArrayList<UUID>();
         for (String name : names) {
-            var category = settings.createOrGetTrainCategory(name);
-            category.setColor(DLColor.fromInt(0xff123456));
+            var id = UUID.randomUUID();
+            ids.add(id);
+            Timetable.putCategory(new Category(id, name, 0xff123456));
             var section = new TravelSectionInstruction();
-            section.getData().putUUID("TrainCategory", category.getId());
-            section.getData().putBoolean("Usable", true);
+            section.getData().putUUID(TravelSectionInstruction.NBT_TRAIN_CATEGORY, id);
+            section.getData().putBoolean(TravelSectionInstruction.NBT_USABLE, true);
             schedule.entries.add(new ScheduleEntry(section, List.of()));
             var destination = new DestinationInstruction();
             destination.getData().putString("Text", "Category test " + name);
@@ -97,31 +85,29 @@ public final class TrainLcdNavigatorGameTests {
         train.runtime.currentEntry = 1;
         Create.RAILWAYS.trains.put(train.id, train);
         try {
-            var manager = TrainManager.getInstance();
-            manager.synchronizeWithWorld();
-            var tracked = manager.getTrain(train.id).orElseThrow();
-            tracked.prepareFullUpdate(0);
             for (int index = 0; index < names.length; index++) {
                 train.runtime.currentEntry = index * 2 + 1;
+                Timetable.refresh(server);
                 var snapshot = TrainSnapshot.create(train, new TrainJourney(), 0, new StationDoors(), new StationNames());
                 var service = snapshot.getAsJsonObject("service");
-                helper.assertTrue(service != null, "Navigator category must reach TrainLCD");
+                helper.assertTrue(service != null, "Timetable category must reach TrainLCD");
                 helper.assertTrue(service.get("name").getAsString().equals(names[index]), "Category must follow the active section");
                 helper.assertTrue(service.get("color").getAsString().equals("#123456ff"), "ARGB must become a CSS RGBA color");
-                helper.assertTrue(service.get("id").getAsString().equals(settings.getTrainCategoryByName(names[index]).orElseThrow().getId().toString()), "Category UUID must be preserved");
+                helper.assertTrue(service.get("id").getAsString().equals(ids.get(index).toString()), "Category UUID must be preserved");
             }
-            var category = settings.getTrainCategoryByName("特急").orElseThrow();
-            category.setName("臨時特急");
-            category.setColor(DLColor.TRANSPARENT);
-            var renamed = RailwaysNavigator.service(train.id);
+            Timetable.putCategory(new Category(ids.getLast(), "臨時特急", 0));
+            Timetable.refresh(server);
+            var renamed = PassengerData.train(train.id).getAsJsonObject("service");
             helper.assertTrue(renamed.get("name").getAsString().equals("臨時特急"), "Renames must not remain cached");
             helper.assertTrue(renamed.get("color").isJsonNull(), "Unconfigured color must stay unknown");
             train.runtime.currentEntry = names.length * 2 + 1;
-            helper.assertTrue(RailwaysNavigator.service(train.id) == null, "Unassigned categories must not default to a local service");
-            helper.assertTrue(RailwaysNavigator.service(UUID.randomUUID()) == null, "Untracked trains must not default to a local service");
+            Timetable.refresh(server);
+            helper.assertTrue(PassengerData.train(train.id).get("service").isJsonNull(), "Unassigned categories must not default to a local service");
+            helper.assertTrue(PassengerData.train(UUID.randomUUID()).get("service").isJsonNull(), "Untracked trains must not default to a local service");
         } finally {
             Create.RAILWAYS.trains.remove(train.id);
-            TrainManager.getInstance().hardReset(train.id);
+            ids.forEach(Timetable::removeCategory);
+            Timetable.refresh(server);
         }
         helper.succeed();
     }
@@ -206,42 +192,26 @@ public final class TrainLcdNavigatorGameTests {
                             && destination.get("name").getAsString().equals("Sign 7") && destination.get("platform").isJsonNull(),
                     "A destination set in the schedule must reach the train data: " + destination);
 
-            var manager = TrainManager.getInstance();
-            manager.synchronizeWithWorld();
-            manager.getTrain(train.id).orElseThrow().prepareFullUpdate(0);
-            var stops = RailwayBackendApi.getJourney(train.id).orElseThrow().stops().stream().map(stop -> stop.entryIndex()).sorted().toList();
-            helper.assertTrue(stops.equals(List.of(1, 2, 3, 5, 6, 7, 10)), "Navigator must number stops by their schedule entry: " + stops);
-            // A signal box hidden from the boards that Navigator keeps in as the current stop stays off the boards' journey.
-            var journey = RailwayBackendApi.getJourney(train.id).orElseThrow();
-            var box = journey.stops().get(2);
-            var atBox = new de.mrjulsen.crn.api.core.snapshot.JourneySnapshot(journey.trainId(), journey.trainName(), journey.line(),
-                    journey.cyclic(), journey.totalDuration(), journey.stops(), journey.sections(), 2, journey.currentSectionIndex());
-            helper.assertTrue(StationBoards.shown(atBox) == atBox, "A current stop the boards show must stay");
-            var settings = de.mrjulsen.crn.data.settings.GlobalSettings.getInstance();
-            // blacklistStation only takes names of stations in the world
-            var blacklist = stationBlacklist(settings);
-            blacklist.add(box.station().name());
-            try {
-                var shown = StationBoards.shown(atBox);
-                helper.assertTrue(shown.stops().size() == journey.stops().size() - 1 && shown.currentStopIndex() == -1
-                        && shown.stops().stream().noneMatch(stop -> stop.stopIndex() == box.stopIndex())
-                        && shown.sections().stream().allMatch(section -> section.stops().stream().noneMatch(stop -> stop.stopIndex() == box.stopIndex())),
-                        "A hidden current stop must leave the boards' journey and its section: " + shown.stops());
-            } finally {
-                blacklist.remove(box.station().name());
-            }
-            var station = new StationRef("Sign 4", "Sign 4", UUID.randomUUID(), new de.mrjulsen.crn.data.settings.StationTag.StationInfo("1"));
-            var category = new TrainCategoryRef(UUID.randomUUID(), "普通", DLColor.fromInt(0xff123456));
-            var entries = new java.util.ArrayList<BoardEntry>();
+            var server = helper.getLevel().getServer();
+            Timetable.refresh(server);
+            var stops = Timetable.journey(train.id).orElseThrow().stops().stream().map(Stop::entryIndex).sorted().toList();
+            helper.assertTrue(stops.equals(List.of(1, 2, 3, 5, 6, 7, 10)), "Stop IDs must match schedule entries: " + stops);
+            // An operational stop may remain in the train's journey, but the board must never list it.
+            var hidden = new Station("Sign 3", "Signal box", UUID.randomUUID(), "1", true);
+            var invisible = TrainLcdStationBoardGameTests.visit(train.id, hidden, Category.NONE, "Train",
+                "Sign 7", false, new Times(0, 6000), 3, 10000, Line.NONE, List.of());
+            var suppressed = StationBoards.snapshot(new StationTarget("name", "Sign 3"), "Sign 3", 0, "ok", List.of(invisible), names);
+            helper.assertTrue(suppressed.getAsJsonArray("entries").isEmpty(), "A hidden stop must not publish a departure");
+            var station = new Station("Sign 4", "Sign 4", UUID.randomUUID(), "1", false);
+            var category = new Category(UUID.randomUUID(), "普通", 0xff123456);
+            var entries = new java.util.ArrayList<Visit>();
             for (int stop : new int[] {5, 10, 4}) {
-                entries.add(new BoardEntry(train.id, UUID.randomUUID(), "Train", 2, LineRef.NONE, category, LineRef.NONE,
-                        category, station, station, StationRef.NONE, "Navigator's text", StationRef.NONE,
-                        new StopTimes(0, 6000 + stop, 6000 + stop), new StopTimes(9000, 10000 + stop, 10000 + stop), ServiceState.IN_SERVICE,
-                        StopVisitState.UPCOMING, stop, 0, false, false, false, List.of(), List.of()));
+                entries.add(TrainLcdStationBoardGameTests.visit(train.id, station, category, "Train", "Scheduled destination",
+                    false, new Times(0, 6000 + stop), stop, 10000 + stop, Line.NONE, List.of()));
                 var row = StationBoards.snapshot(new StationTarget("name", "Sign 4", "1"), "Sign 4", 0, "ok", entries.subList(entries.size() - 1, entries.size()), names)
                         .getAsJsonArray("entries").get(0).getAsJsonObject();
                 String shown = row.get("destination").getAsString() + " / " + (row.get("direction").isJsonNull() ? null : row.get("direction").getAsString());
-                String expected = stop == 5 ? "Sign 7 / 6、7" : stop == 10 ? "Sign 1 / null" : "Navigator's text / null";
+                String expected = stop == 5 ? "Sign 7 / 6、7" : stop == 10 ? "Sign 1 / null" : "Scheduled destination / null";
                 helper.assertTrue(shown.equals(expected), "A departure must be signed as its stop is, and an entry that is no stop left alone: " + shown);
             }
             var board = StationBoards.snapshot(new StationTarget("name", "Sign 4", "1"), "Sign 4", 0, "ok", entries.subList(0, 1), names);
@@ -250,7 +220,7 @@ public final class TrainLcdNavigatorGameTests {
                     "A board must spell a destination and a direction typed as station names");
         } finally {
             Create.RAILWAYS.trains.remove(train.id);
-            TrainManager.getInstance().hardReset(train.id);
+            Timetable.refresh(helper.getLevel().getServer());
         }
         helper.succeed();
     }
@@ -264,16 +234,5 @@ public final class TrainLcdNavigatorGameTests {
         train.runtime.currentEntry = entry;
         train.runtime.state = state;
         return ScheduleSigns.of(train.runtime).direction();
-    }
-
-    @SuppressWarnings("unchecked")
-    private static java.util.Set<String> stationBlacklist(de.mrjulsen.crn.data.settings.GlobalSettings settings) {
-        try {
-            var field = de.mrjulsen.crn.data.settings.GlobalSettings.class.getDeclaredField("stationBlacklist");
-            field.setAccessible(true);
-            return (java.util.Set<String>) field.get(settings);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException(error);
-        }
     }
 }

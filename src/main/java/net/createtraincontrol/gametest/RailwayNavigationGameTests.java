@@ -1,6 +1,9 @@
 package net.createtraincontrol.gametest;
 
 import net.createtraincontrol.train.TrainElectric;
+import net.createtraincontrol.timetable.Timetable;
+import net.createtraincontrol.train.dispatch.LineDispatch;
+import net.createtraincontrol.train.dispatch.ScheduledDriving;
 import net.createtraincontrol.power.PantographBlock;
 import net.createtraincontrol.power.PantographContact;
 import net.createtraincontrol.power.RailBlocks;
@@ -710,7 +713,7 @@ public class RailwayNavigationGameTests {
         var origin = EdgePointType.STATION.create();
         origin.setId(UUID.randomUUID());
         origin.name = "Release origin";
-        // These graph fixtures have no physical station block. Keep Navigator's optional
+        // These graph fixtures have no physical station block. Keep the optional
         // platform-side lookup on an unloaded, non-null position.
         origin.blockEntityPos = new BlockPos(29_999_990, 64, 29_999_990);
         origin.blockEntityDimension = h.getLevel().dimension();
@@ -772,6 +775,15 @@ public class RailwayNavigationGameTests {
     /** The door behaviour of Create on a train door of the carriage, at a station block that opens every door. */
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void trainDoorsOpenAfterTheStopAndCloseBeforeTheDeparture(GameTestHelper h) {
+        exerciseDeparture(h, false);
+    }
+
+    @GameTest(template = "test_empty", batch = "crt_timed_departure", timeoutTicks = 240)
+    public static void scheduledTrainWaitsWithDoorsOpenAndLeavesOnTime(GameTestHelper h) {
+        exerciseDeparture(h, true);
+    }
+
+    private static void exerciseDeparture(GameTestHelper h, boolean timed) {
         final int open = net.createtraincontrol.train.TrainBrakeRelease.DOOR_OPEN_TICKS;
         final int close = net.createtraincontrol.train.TrainBrakeRelease.DOOR_CLOSE_TICKS;
         final int leave = close + net.createtraincontrol.train.TrainBrakeRelease.DEPARTURE_TICKS;
@@ -806,6 +818,7 @@ public class RailwayNavigationGameTests {
         h.runAfterDelay(1, new Runnable() {
             long arrived = -1;
             long leaving = -1;
+            long due = -1;
             @Override
             public void run() {
                 try {
@@ -816,8 +829,38 @@ public class RailwayNavigationGameTests {
                     if (leaving < 0 && now - arrived == open + 5) {
                         var instruction = new DestinationInstruction();
                         instruction.getData().putString("Text", fixture.station().name);
-                        train.runtime.setSchedule(new Schedule(List.of(new ScheduleEntry(instruction, List.of())), false, 0), false);
+                        var entries = new java.util.ArrayList<ScheduleEntry>();
+                        if (timed) {
+                            var from = new DestinationInstruction();
+                            from.getData().putString("Text", origin.name);
+                            entries.add(new ScheduleEntry(from, List.of()));
+                        }
+                        entries.add(new ScheduleEntry(instruction, List.of()));
+                        train.runtime.setSchedule(new Schedule(entries, false, 0), false);
                         train.runtime.paused = false;
+                        train.runtime.currentEntry = entries.size() - 1;
+                        if (timed) {
+                            var server = h.getLevel().getServer();
+                            long start = h.getLevel().getGameTime();
+                            Timetable.refresh(server);
+                            Timetable.setTimes(train.id, start, 0, java.util.Map.of(
+                                0, new Timetable.Times(0, leave + 20),
+                                1, new Timetable.Times(leave + 220, leave + 300)));
+                            Timetable.refresh(server);
+                            due = start + leave + 20;
+                            var timing = ScheduledDriving.timing(train, start, false);
+                            h.assertTrue(timing.waiting() && timing.departure().equals(Timetable.clock(due))
+                                && !ScheduledDriving.timing(train, start, true).waiting(),
+                                "The board distinguishes a timed departure from a dispatcher hold");
+                            h.assertTrue(ScheduledDriving.beforeLeaving(train, due - 1)
+                                && !ScheduledDriving.beforeLeaving(train, due), "Departure guard uses the origin's booked time");
+                        }
+                    }
+                    if (timed && due >= 0 && leaving < 0) {
+                        h.assertTrue(LineDispatch.hold(train, h.getLevel()) == (h.getLevel().getGameTime() < due - leave),
+                            "Booking waits until the door and brake sequence fits");
+                    }
+                    if (leaving < 0 && now - arrived >= open + 5 && (!timed || h.getLevel().getGameTime() >= due - leave)) {
                         train.navigation.destination = fixture.station();
                         train.navigation.distanceToDestination = 80;
                         leaving = now;
@@ -841,17 +884,73 @@ public class RailwayNavigationGameTests {
                     } else if (train.speed > 0 || now - leaving >= leave + 3) {
                         h.assertTrue(train.getCurrentStation() == null && train.speed > 0, "The train leaves once the brake has released");
                         h.assertTrue(!opened && releases == 1, "The train leaves with its doors shut, after one release");
+                        if (timed) {
+                            long delay = h.getLevel().getGameTime() - due;
+                            h.assertTrue(delay >= 0 && delay <= 3, "Scheduled departure must not run early, delay " + delay);
+                            Timetable.clearTimes(train.id);
+                        }
                         fixture.close();
                         h.succeed();
                         return;
                     }
                     h.runAfterDelay(1, () -> this.run());
                 } catch (RuntimeException | Error error) {
+                    if (timed) Timetable.clearTimes(train.id);
                     fixture.close();
                     throw error;
                 }
             }
         });
+    }
+
+    @GameTest(template = "test_empty", batch = "crt_timed_run")
+    public static void runningTimeSlackCutsPowerAndNeverOverridesSignalOrDriver(GameTestHelper h) {
+        try (var fixture = track(h, CTBlocks.UNDERFLOOR_IGBT.get().defaultBlockState(), RailBlocks.MOTOR.get().defaultBlockState())) {
+            var train = fixture.rig().train();
+            TrainElectric.get(train).hasCreativeSource = true;
+            Create.RAILWAYS.trains.put(train.id, train);
+            train.carriages.forEach(car -> car.updateConductors());
+            var destination = new DestinationInstruction();
+            destination.getData().putString("Text", fixture.station().name);
+            train.runtime.setSchedule(new Schedule(List.of(new ScheduleEntry(destination, List.of())), false, 0), false);
+            train.runtime.paused = false;
+            train.runtime.state = com.simibubi.create.content.trains.schedule.ScheduleRuntime.State.IN_TRANSIT;
+            train.navigation.destination = fixture.station();
+            train.navigation.distanceToDestination = 80;
+            TrainTraction.update(h.getLevel(), train);
+            var server = h.getLevel().getServer();
+            Timetable.refresh(server);
+            try {
+                long start = h.getLevel().getGameTime();
+                Timetable.setTimes(train.id, start, 0, java.util.Map.of(0, new Timetable.Times(2000, 2100)));
+                Timetable.refresh(server);
+                train.speed = .35;
+                train.targetSpeed = .65;
+                train.manualTick = true;
+                h.assertTrue(!ScheduledDriving.coast(train, .65), "Driver retains control even on a timed schedule");
+                train.manualTick = false;
+                train.navigation.waitingForSignal = net.createmod.catnip.data.Pair.of(UUID.randomUUID(), true);
+                h.assertTrue(!ScheduledDriving.coast(train, .65), "A signal check takes priority over timing");
+                train.navigation.waitingForSignal = null;
+                h.assertTrue(!ScheduledDriving.coast(train, .25), "A lower target still requires braking");
+                var state = TrainTraction.state(train);
+                train.approachTargetSpeed(1);
+                h.assertTrue(train.speed < .35 && train.speed > 0 && state.demandUntil < TrainTraction.currentTick()
+                    && state.coastSequence == state.controlSequence, "A train with spare time coasts with no drive demand");
+                h.assertTrue(ScheduledDriving.timing(train, start, false).coasting(),
+                    "Timing reports coasting only after the traction controller has cut power");
+                Timetable.setTimes(train.id, start, 0, java.util.Map.of(0, new Timetable.Times(0, 100)));
+                Timetable.refresh(server);
+                train.approachTargetSpeed(1);
+                h.assertTrue(state.demandUntil >= TrainTraction.currentTick() && train.speed <= .65,
+                    "Normal traction resumes when late without raising the target");
+                h.assertTrue(!ScheduledDriving.timing(train, start, false).coasting(),
+                    "The board clears coasting after normal control resumes");
+            } finally {
+                Timetable.clearTimes(train.id);
+            }
+        }
+        h.succeed();
     }
 
     /** A driver brakes to a stand short of a station's stop position, then leaves again under power. */
@@ -864,7 +963,7 @@ public class RailwayNavigationGameTests {
         var train = fixture.rig().train();
         var entity = fixture.rig().entities().getFirst();
         var station = fixture.station();
-        // Navigator polls the stopped train across ticks. This graph-only station has no loaded block.
+        // The timetable samples the stopped train across ticks. This graph-only station has no loaded block.
         station.blockEntityPos = new BlockPos(29_999_990, 64, 29_999_990);
         station.blockEntityDimension = h.getLevel().dimension();
         BlockPos controls = new BlockPos(2, 1, 0);

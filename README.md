@@ -13,7 +13,7 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 
 必須の前提はCreateだけです。材料は、CRTが追加するシリコン鉱石とCreateの工程で作れます。
 
-- [配布案内](dist/README.md)：最新JAR（0.2.6）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
+- [配布案内](dist/README.md)：最新JAR（0.2.7）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
 - [文書案内](docs/README.md)：機能別の操作・製法・設定値
 - [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
 - [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)
@@ -69,13 +69,13 @@ E5系U4編成をモデルにした10両編成を、マスコンやCreateの時�
 | MOD | 必要か | 無いときに使えない機能 |
 | --- | --- | --- |
 | Create | 必須 | — |
-| Create Railways Navigatorと前提のDragonLib | 任意 | 運行管理（在線モニタ・運行操作盤）。列車用LCDと放送はCreateの時刻表から情報を取る |
 | Create Diesel Generators（CDG） | 任意 | 軽油と専用のエンジン音。床下ディーゼルのレシピは蒸気機関を使うものに替わる |
 
 版とそのほかの任意連携は[配布案内](dist/README.md#必須mod)にあります。
 
 ## 以前の版から移るとき
 
+- 0.2.7から運行管理・乗換検索・駅と車内の案内は、CRT内蔵の[時刻表と路線設定](docs/timetable.md)で動きます。旧ワールドはバックアップを取り、先にコピーで移行を確認してください。
 - 0.2.5で敷いた通常架線は、E235系や西武2071編成に引き続き使えます。E5系は専用架線を使います。通常架線の区間に新幹線用キットを使うと、その区間は専用架線に張り替わります。
 - 0.2.5では架線と電源を内蔵しました。旧電化MODの線・発電設備は自動変換されません。移行前にワールドをバックアップし、[架線敷設キットと親変電所の手順](docs/power.md)を確認してください。
 

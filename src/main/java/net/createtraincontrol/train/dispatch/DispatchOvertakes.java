@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,8 +18,6 @@ import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.station.GlobalStation;
 
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.crn.api.core.snapshot.StopSnapshot;
 import net.createtraincontrol.train.SpeedLimitPoint;
 import net.createtraincontrol.train.TrainBrakeRelease;
 import net.createtraincontrol.train.TrainBraking;
@@ -42,7 +41,7 @@ final class DispatchOvertakes {
             return passing + CLEARANCE_TICKS;
         }
     }
-    private record Timing(Map<Integer, StopSnapshot> stops, long clock) {
+    private record Timing(Map<Integer, Timetable.Stop> stops, long clock) {
         static final Timing UNKNOWN = new Timing(Map.of(), 0);
 
         long at(int index, boolean departure, long now) {
@@ -326,11 +325,11 @@ final class DispatchOvertakes {
             var motion = motion(train, running, train.speed, frame.tick());
             long freeFlowArrival = time + duration(motion, 0);
             long forecast = timings.at(next, false, time);
-            // If Navigator has no useful signal-delay estimate yet, let a stationary wait grow in the forecast.
+            // If the timetable has no useful signal-delay estimate yet, let a stationary wait grow in the forecast.
             long heldAtSignal = train.navigation.waitingForSignal != null && Math.abs(train.speed) < .01
                 ? train.navigation.ticksWaitingForSignal : 0;
             long arrival = Math.max(forecast, freeFlowArrival + heldAtSignal);
-            // A train already running covers the line at its own pace: the slack Navigator expects (a stop at the
+            // A train already running covers the line at its own pace: the slack the timetable predicts (a stop at the
             // destination, a platform still occupied) belongs to the end of the leg, not to every block of it.
             boolean moving = Math.abs(train.speed) >= .01 && heldAtSignal == 0;
             legs.add(new Leg(plan.controller(before), running, null, destination, time + heldAtSignal,
@@ -505,17 +504,17 @@ final class DispatchOvertakes {
     private static Timing timing(Frame frame, UUID train) {
         return frame.timings().computeIfAbsent(train, id -> {
             try {
-                if (RailwayBackendApi.isActive()) {
-                    var journey = RailwayBackendApi.getJourney(id).orElse(null);
+                if (Timetable.active()) {
+                    var journey = Timetable.journey(id).orElse(null);
                     if (journey != null) {
-                        var stops = new HashMap<Integer, StopSnapshot>();
+                        var stops = new HashMap<Integer, Timetable.Stop>();
                         journey.stops().forEach(stop -> stops.put(stop.entryIndex(), stop));
-                        return new Timing(Map.copyOf(stops), RailwayBackendApi.getCurrentTime());
+                        return new Timing(Map.copyOf(stops), Timetable.now());
                     }
                 }
             } catch (LinkageError | RuntimeException error) {
                 if (REPORTED_TIMING_ERROR.compareAndSet(false, true)) {
-                    LogUtils.getLogger().warn("Using track and train estimates for overtaking: Navigator predictions failed", error);
+                    LogUtils.getLogger().warn("Using track and train estimates for overtaking: timetable predictions failed", error);
                 }
             }
             return Timing.UNKNOWN;

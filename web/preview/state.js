@@ -47,8 +47,8 @@ export const PRESETS = [
     screen: 'create_real_trains:jre_led_platform_departures' },
 ];
 
-export const SAMPLE_CLOCK = { source: 'createrailwaysnavigator', hour: 8, minute: 0, second: 0,
-  text: '08:00:00', navigatorTicks: 12000, timeZone: null };
+export const SAMPLE_CLOCK = { source: 'minecraft', hour: 8, minute: 0, second: 0,
+  text: '08:00:00', navigatorTicks: null, timeZone: null };
 
 /**
  * Reproduces the game's fixed viewport or opt-in panel-shaped viewport: 512x256, with either the width or the height

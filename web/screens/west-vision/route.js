@@ -109,7 +109,7 @@ export function buildRoute(train, data = {}) {
   return route;
 }
 
-// English names follow JR West's announcements; colours are this screen's defaults for trains without a Navigator colour.
+// English names follow JR West's announcements; colours are this screen's defaults for trains without a CRT colour.
 const SERVICES = {
   普通: ['Local', '#ffffff'], 各駅停車: ['Local', '#ffffff'], 快速: ['Rapid Service', '#ff9e1b'],
   区間快速: ['Regional Rapid Service', '#ff9e1b'], 新快速: ['Special Rapid Service', '#4fb6ff'],
@@ -126,8 +126,8 @@ const LOGOS = {
 };
 
 /**
- * Train type label and colour on the black header. Railways Navigator's category (`train.service`) wins;
- * without Navigator `data.type` or, failing that, passed stations decide between 快速 and 普通.
+ * Train type label and colour on the black header. CRT's category (`train.service`) wins;
+ * without CRT `data.type` or, failing that, passed stations decide between 快速 and 普通.
  */
 export function serviceOf(train, data, route) {
   const ja = text(train?.service?.name) ?? text(data?.type) ?? (route.rapid ? '快速' : '普通');

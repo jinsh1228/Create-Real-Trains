@@ -28,7 +28,7 @@ final class DestinationNames {
         Map.entry("石神井公園","Shakujii-koen"), Map.entry("練馬","Nerima"), Map.entry("東長崎","Higashi-Nagasaki"));
     private static final Map<String, String> SERVICES = Map.of("試運転","TEST RUN","回送","OUT OF SERVICE",
         "臨時","EXTRA","団体","PARTY");
-    // Navigator exposes a single line label. Explicit bilingual names and the
+    // The timetable exposes a single line label. Explicit bilingual names and the
     // world's CTCS spellings take precedence over these common JR line names.
     private static final Map<String,String> LINES = Map.ofEntries(
         Map.entry("山手線","Yamanote Line"), Map.entry("中央線","Chuo Line"),

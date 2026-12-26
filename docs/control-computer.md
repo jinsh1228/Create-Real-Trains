@@ -103,7 +103,7 @@ IDの名前空間は `create_real_trains:` です。以前はCreate: Frontier Sc
 
 | アプリ | 使える条件 |
 | --- | --- |
-| 鉄道・在線モニタ／鉄道・運行操作盤 | Create Railways Navigatorが必要。[運行管理](railway-line-control.md) |
+| 鉄道・在線モニタ／鉄道・運行操作盤 | [CRTの時刻表](timetable.md)と[運行管理](railway-line-control.md)を使う |
 | 画像ビューア／動画プレーヤー | CRT内蔵。[使い方](#画像ビューアと動画プレーヤー) |
 
 開いているアプリは1件で1つのアプリ枠を使います。画面ごとに数え、枠が埋まっていると新しいアプリは開きません。アプリを閉じても、運行制御は続きます。

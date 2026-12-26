@@ -61,8 +61,7 @@ public class LegacySaveGameTests {
     @GameTest(template = "test_empty")
     public static void cfsScheduleInstructionsLoadAsThisModsInstructions(GameTestHelper h) {
         var registries = h.getLevel().registryAccess();
-        var paths = net.createtraincontrol.compat.Mods.NAVIGATOR ? java.util.List.of("direction", "follow_dispatch", "rail_service_pattern")
-            : java.util.List.of("direction");
+        var paths = java.util.List.of("direction", "follow_dispatch", "rail_service_pattern");
         for (String path : paths) {
             var tag = new CompoundTag();
             tag.putString("Id", "create_frontier_science:" + path);

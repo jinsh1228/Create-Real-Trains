@@ -42,7 +42,7 @@ public record StationTarget(String kind, String value, String platform) {
     }
 
     /**
-     * A named station whose platform Navigator does not know still shows its own departures; the entered
+     * A named station without an assigned platform still shows its own departures; the entered
      * platform is then only the board's label. Station tags must match the tagged platform.
      */
     public boolean matchesPlatform(String actual) {

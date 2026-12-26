@@ -2,9 +2,9 @@ package net.createrealtrain.integration;
 
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.station.GlobalStation;
-import net.createtraincontrol.compat.Mods;
-import net.createtraincontrol.lcd.compat.PassengerNavigator;
-import net.createtraincontrol.lcd.compat.RailwaysNavigator;
+import net.createtraincontrol.timetable.Timetable;
+import net.createtraincontrol.train.dispatch.DispatchPlans;
+import net.createtraincontrol.train.dispatch.LineDispatch;
 import net.createrealtrain.integration.AtosScript.Greeting;
 import net.createrealtrain.integration.AtosScript.Profile;
 import net.minecraft.server.MinecraftServer;
@@ -19,12 +19,23 @@ final class AtosTimetable {
     }
 
     static Profile now(Profile profile, MinecraftServer server) {
-        var clock = RailwaysNavigator.clock();
-        int hour = clock == null ? (int)(Math.floorMod(server.overworld().getDayTime() + 6000, 24000) / 1000) : clock.hour();
+        int hour = Math.floorMod(server.overworld().getDayTime() + 6000, 24000) / 1000;
         return at(profile, hour);
     }
 
     static String departure(Train train, GlobalStation station) {
-        return Mods.NAVIGATOR ? PassengerNavigator.departure(train, station) : "";
+        int entry = train.runtime.currentEntry;
+        if (train.runtime.getSchedule() == null || !net.createtraincontrol.train.dispatch.RailServices.passenger(train.id, entry)
+            || DispatchPlans.arrivalOnly(train, entry)
+            || DispatchPlans.technicalStop(train, entry)) return "";
+        for (var visit : Timetable.visits(station.name)) {
+            var stop = visit.stop();
+            if (!visit.train().trainId().equals(train.id) || stop.entryIndex() != entry
+                || !stop.scheduled().isKnown() || visit.train().cancelled() || stop.station().hidden()) continue;
+            long ticks = LineDispatch.boardDeparture(train, entry, stop.scheduled().arrival(),
+                stop.scheduled().departure(), false, Timetable.now());
+            return ticks < 0 ? "" : Timetable.clock(ticks);
+        }
+        return "";
     }
 }

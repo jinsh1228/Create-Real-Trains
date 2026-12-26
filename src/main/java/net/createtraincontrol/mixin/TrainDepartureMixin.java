@@ -2,6 +2,8 @@ package net.createtraincontrol.mixin;
 
 import com.simibubi.create.content.trains.entity.Navigation;
 import net.createtraincontrol.train.TrainBrakeRelease;
+import net.createtraincontrol.train.dispatch.ScheduledDriving;
+import net.createtraincontrol.timetable.TrainSeparationCondition;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,8 +17,10 @@ public class TrainDepartureMixin {
 
     @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/entity/Train;leaveStation()V"), cancellable = true)
     private void crt$releaseBeforeDeparture(Level level, CallbackInfo callback) {
-        if (TrainBrakeRelease.beforeDeparture(train)) {
+        if (TrainBrakeRelease.beforeDeparture(train) || ScheduledDriving.beforeLeaving(train, level.getGameTime())) {
             callback.cancel();
+        } else {
+            TrainSeparationCondition.departed(train, level);
         }
     }
 }

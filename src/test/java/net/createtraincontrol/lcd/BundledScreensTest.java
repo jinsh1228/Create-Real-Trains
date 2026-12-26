@@ -63,7 +63,7 @@ class BundledScreensTest {
             assertNotNull(resource);
             html = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
         }
-        String clock = new ClockSnapshot("createrailwaysnavigator", 8, 0, 0, 0L, null).json();
+        String clock = ClockSnapshot.world(2000).json();
         String data = "{\"station\":{\"kind\":\"name\",\"value\":\"Central\",\"platform\":\"2\"}}";
         String board =
                 "{\"target\":{\"key\":\"n:Central\",\"label\":\"Central\"},\"status\":\"ok\",\"now\":0,\"entries\":[{\"trainId\":\"one\",\"name\":\"Express"

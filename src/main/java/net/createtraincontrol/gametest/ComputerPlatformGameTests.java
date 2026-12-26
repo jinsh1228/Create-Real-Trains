@@ -109,7 +109,7 @@ public final class ComputerPlatformGameTests {
         click(board, player, ComputerApp.centerX(rect), ComputerApp.centerY(rect));
     }
 
-    /** An app these tests can open: the image app needs Create: Media Systems, the rail monitor Create Railways Navigator. */
+    /** An app these tests can open: the rail monitor is included. */
     private static ComputerApp app() {
         return BoardMedia.available() ? ComputerApp.IMAGE : ComputerApp.byKey("rail_monitor");
     }

@@ -36,7 +36,7 @@ CRTは、Createの列車・線路・信号・時刻表を土台に、電車ら�
 - 電子部品はシリコンからCreateの工程と作業台で作る。専用の製造装置を足さない。
 - 燃料はCreateおよび互換のMounted Fluid Storageと共有する。専用タンクは床下に置ける形が必要な場合だけ。
 - 案内表示は液晶（`net.createtraincontrol.screen` の画面基盤）で描く。Createのディスプレイボードで足りる情報は、ディスプレイリンクで出せるようにする。
-- 列車・駅の情報はCreate Railways Navigatorから取れるものを使い、取れない掲示だけを手入力にする。
+- 列車・駅の情報はCRTの共通時刻表から取得し、取れない掲示だけを手入力にする。
 
 ## 操作と情報表示
 
@@ -88,7 +88,7 @@ CRTは、Createの列車・線路・信号・時刻表を土台に、電車ら�
 
 ## 設計の受け入れ条件
 
-- Createだけで起動し、任意依存（Navigator、Create Diesel Generators、Steam 'n' Rails、Sable、FramedBlocks、Copycats+）が無くても動くこと（CEE・CMS・CFS・RnR の実行時依存は撤去済み）。
+- Createだけで起動し、任意依存（Create Diesel Generators、Steam 'n' Rails、Sable、FramedBlocks、Copycats+）が無くても動くこと（CEE・CMS・CFS・RnR の実行時依存は撤去済み）。
 - CRTの動力がない列車が、Create標準の動きで運転できること。
 - 旧ID（CFS / CTCS / CRT）を持つワールドを開いても、ブロック・アイテム・保存データが失われないこと。
 - 実装・Ponder・言語ファイル・機能別文書の数値が一致していること。

@@ -9,7 +9,7 @@ const entry = (id, fields) => ({ trainId: id, departureTick: 1, departureTime: '
   service: '普通', platform: '1', ...fields });
 const rows = entries => boardFor(data, { target: { key: 'n:大阪', label: '大阪' }, status: 'ok', entries }, 8).rows;
 
-test('types are green for locals and orange for others unless Navigator gives a coloured type', () => {
+test('types are green for locals and orange for others unless CRT gives a coloured type', () => {
   const [local, rapid, coloured, grey] = rows([entry('a', { serviceColor: '#ffffffff' }), entry('b', { service: '区間快速' }),
     entry('c', { service: '普通', serviceColor: '#e60012ff' }), entry('d', { service: '快速', serviceColor: '#808080ff' })]);
   assert.deepEqual([local, rapid, coloured, grey].map(typeColor), [LED.green, LED.orange, LED.red, LED.orange]);

@@ -69,7 +69,7 @@ window.addEventListener('trainlcd:train', event => update(event.detail));
 
 ## 駅の発車情報
 
-有効な `data.station = {kind: 'name' | 'tag', value: '駅名またはタグUUID', platform: '番線'}` を持つ画面は、列車への取り付けとは独立して `trainlcd.station` を受け取れます。番線は必須で、Navigatorの番線に完全一致する発車情報だけを受け取ります。SDKは `useStation()` / `useLcd().station` を提供します。初期スクリプト実行前から取得でき、変更時は `trainlcd:station` イベントを送ります。JavaScriptの状態を維持し、列車イベントを重複送信しません。
+有効な `data.station = {kind: 'name' | 'tag', value: '駅名またはタグUUID', platform: '番線'}` を持つ画面は、列車への取り付けとは独立して `trainlcd.station` を受け取れます。駅名を選ぶ場合は番線を省略できます。駅タグを選ぶ場合は番線が必須です。複数の番線は `1,2A` のように指定します。SDKは `useStation()` と `useLcd().station` を提供します。初期スクリプト実行前から取得でき、変更時は `trainlcd:station` イベントを送ります。
 
 ```js
 trainlcd.station = {
@@ -91,31 +91,31 @@ trainlcd.station = {
 | フィールド | 内容 |
 | --- | --- |
 | `target.platform` | 発車標に設定した番線。設定が有効な発車標だけに返します |
-| `destination` | 行先の文字。[運行設定](../railway-line-control.md#運行設定と時刻表)で折返しを指定した列車は、発車方向の折返し駅を使います。折返しのない種別は、以前から保存された固定の行先か次の停車駅を使います。管理側の行先が空の場合は、[時刻表の行先](../train-lcd.md#時刻表での方面と行先)かNavigatorの行先を使います |
+| `destination` | 行先の文字。[運行設定](../railway-line-control.md#運行設定と時刻表)で折返しを指定した列車は、発車方向の折返し駅を使います。折返しのない種別は、以前から保存された固定の行先か次の停車駅を使います。管理側の行先が空の場合は、[時刻表の行先](../train-lcd.md#時刻表での方面と行先)か時刻表の終着駅を使います |
 | `direction` | この駅で有効な時刻表の方面。末尾の「方面」を除いた文字で、例は `川崎・横浜`。設定のない発車は `null` |
-| `line` | Navigatorの路線（名前と `#rrggbbaa` の色）。路線のない列車は `null` |
-| `carriages` | Navigatorの両数。不明は `null` |
-| `via` | この駅より後の停車駅（Navigatorの経由駅）。最大8駅、順番どおり |
+| `line` | 発車区間の路線名と `#rrggbbaa` の色。路線がない列車は `null` |
+| `carriages` | 編成の両数。不明は `null` |
+| `via` | この駅を出た後の停車駅。停車順に最大8駅 |
 | `stationNames` | この発車標に出てくる駅の[駅名の表記](#駅名の表記)。`entries` の中ではなく `station` の直下にあります |
-| `approach` | 列車の行程でこの駅の手前にある駅（`stations`、近い順に最大3駅）と、その中の列車の位置（`position`）。`position` は0がこの駅、kが手前からk番目の駅、k + 0.5がk番目の駅とその1つ手前（この駅寄り）の駅の間。手前の駅より遠い・不明は `null`。Navigatorが行程を持たない列車は `approach: null` |
+| `approach` | 列車の行程でこの駅の手前にある駅（`stations`、近い順に最大3駅）と、その中の列車の位置（`position`）。`position` は0がこの駅、kが手前からk番目の駅、k + 0.5がk番目の駅とその1つ手前（この駅寄り）の駅の間。手前の駅より遠い・不明は `null`。行程が不明な列車は `approach: null` |
 
-`station: null` は未設定・未受信・情報の期限切れです。`status` は `ok` / `missing` / `inactive` / `error`。`ok` で `entries: []` は発車予定なしです。`now` と `departureTick` はNavigatorのtickで、Unix時刻ではありません。時刻文字列はNavigatorとDragonLibの設定に従う24時間制 `HH:mm`、取得不能な時刻・種別・色は `null` です。
+`station: null` は未設定・未受信・情報の期限切れです。`status` は `ok` / `missing` / `inactive` / `error` で、`ok` のときに `entries: []` なら発車予定はありません。`now` と `departureTick` はサーバーのゲーム内経過tickで、差分20 tickが通常の進行速度で1秒に相当します。表示用の時刻はワールド時刻の24時間制 `HH:mm` です。取得不能な時刻・種別・色は `null` です。
 
-最大8件、発車予測順、同一列車は先頭1件です。一般的な到着順一覧と順序が異なる場合があります。運休と遅延はNavigatorの値を使います。20ゲームtickごとに更新し、未受信3ゲーム秒で破棄します。対象名・ラベル・列車名などは最大256文字、返信JSONは16 KiB以内に制限します。操作手順は [駅の発車標](departure-boards.md) を参照してください。
+発車予測の早い順に最大20件、同一列車は次の発車1件です。運休は列車の状態、遅れは所定時刻と予測時刻の差を使います。20 tickごとに更新し、未受信3ゲーム秒で破棄します。対象名・ラベル・列車名などは最大256文字、返信JSONはUTF-8で32 KiB以内です。[駅の発車標](departure-boards.md)も参照してください。
 
 ## 現在時刻
 
-`trainlcd.clock` は列車情報とは独立しており、駅に設置したLCDでも使えます。クライアントにCreate Railways Navigatorがある場合は、公開APIの `RailwayBackendApi.getCurrentTime()` とDragonLibの設定済み時刻体系を使います。Navigatorの時計と同じ時刻オフセット・1日の長さを反映し、`train.dayTime` から独自に推測しません。
+`trainlcd.clock` は列車情報とは独立しており、駅のLCDでも使えます。ゲーム内の時計はワールドの時刻を使います。1日は24,000 tickで、0 tickが06:00、18,000 tickが翌日の00:00です。[CRTの時刻表](../timetable.md)の発車時刻もこの時計に合わせて表示します。
 
-Navigatorがない場合は、そのLCDを見ている**クライアントPCの現地時刻**です。PCの時計・タイムゾーンが違うプレイヤー間では異なる表示になります。対応外のNavigator APIで連携できない場合も、ログに記録してPC時刻へ切り替えます。ブラウザプレビューではPC時刻または明示したモック時刻を使います。
+ブラウザープレビューではPCの現地時刻か、指定したテスト時刻を表示できます。
 
 | フィールド | 内容 |
 | --- | --- |
-| `source` | `createrailwaysnavigator` または `pc` |
+| `source` | ゲーム内は `minecraft`、PC時刻のプレビューは `pc` |
 | `hour`, `minute`, `second` | 24時間制の時・分・秒。整数 |
 | `text` | `09:05:02` のような `HH:mm:ss` |
-| `navigatorTicks` | Navigator APIの時刻tick。PC時刻では `null`。Unix時刻ではありません |
-| `timeZone` | PCのタイムゾーンID。Navigator時刻では `null` |
+| `navigatorTicks` | 旧画面との互換項目。現在は `null`。発車までの時間を計算するには `station.now` と `entries[].departureTick` を使う |
+| `timeZone` | PC時刻のタイムゾーンID。ワールド時刻では `null` |
 
 初回のスクリプト実行前から取得できます。値が変わると `trainlcd:clock` イベントを送ります。描画は最大10 Hzなので、Minecraft内で速く進む秒をすべて表示する保証はありません。ゲーム内時刻の変更にも追従します。時計の更新で列車の発着イベントやドキュメントの再読み込みは発生しません。
 
@@ -139,7 +139,7 @@ function Clock() {
 mount(Clock);
 ```
 
-同梱の `trainlcd:clock` 画面もこのAPIを使います。`text` はNavigatorの12時間表示などの見た目の設定には依存せず、常に24時間制です。12時間表示にする場合は `hour` を画面側で整形してください。
+同梱の `trainlcd:clock` 画面もこのAPIを使います。`text` は常に24時間制です。12時間表示にする場合は `hour` を画面側で整形してください。
 
 ## 列車情報
 
@@ -148,9 +148,9 @@ mount(Clock);
 | フィールド | 内容 |
 | --- | --- |
 | `id`, `name` | Createの列車UUID、列車名 |
-| `service` | Navigatorの現在の列車カテゴリ。名前・UUID・色。未取得なら `null` |
-| `line` | Navigatorの路線。`id`・`name`・`color`（`#rrggbbaa`、未設定は `null`）。路線のない列車は `null` |
-| `destination` | 行先。`name` はNavigatorの終着駅のCreateの駅名、`label` は表示する文字、`platform` は終着駅ののりば。[時刻表の行先](../train-lcd.md#時刻表での方面と行先)が有効な間は `custom` が `true` で、`label` はその文字。`custom` が `false` の間の `label` はNavigatorの終着駅の表示名。Navigatorが終着駅を持たない列車に時刻表の行先があるときは、`name` もその文字。行先のない列車は `null` |
+| `service` | 現在区間の種別。`source` は `create_real_trains`。`name`・`id`・`color` を含み、種別がなければ `null` |
+| `line` | 現在区間の路線。`id`・`name`・`color`（`#rrggbbaa`、未設定は `null`）。路線のない列車は `null` |
+| `destination` | `name` は終着駅のCreateの駅名か設定済みの行先、`label` は表示する文字、`platform` は終着駅の番線。[時刻表の行先](../train-lcd.md#時刻表での方面と行先)を表示している間は `custom` が `true`。終着駅が不明でも行先の文字があれば `name` にも入ります。行先がない列車は `null` |
 | `direction` | 有効な時刻表の方面。末尾の「方面」を除いた文字で、例は `川崎・横浜`。設定のない区間は `null` |
 | `display.side`, `display.travelSide` | LCDパネルの左右と、進行方向を基準にした左右 |
 | `status` | `at_station`, `departing`, `arriving`, `travelling`, `waiting_signal`, `stopped`, `stalled`, `derailed` |
@@ -241,14 +241,14 @@ document.getElementById('kana').textContent = spelled?.kana ?? next?.name ?? '';
 サーバーは、その文字列が指すCreateの駅名で表記を引きます。
 
 - `schedule.stops[].filter` は、同じ線路ネットワークで一致する駅が1つだけのときに、その駅の表記を持ちます。複数の駅に一致するワイルドカードのフィルターは表記を持ちません。
-- 発車標の文字列がNavigatorの駅タグ名のときは、タグに入っているCreateの駅のうち、その列車が停車する駅の表記です。`target.label` がタグ名のときは、先頭の列車が停車する駅の表記です。
-- `entries[].destination` は列車の終着駅の表記です。Navigatorが終着駅を持たない行先の文字列は表記を持ちません。
+- 発車標の文字列が駅グループ名のときは、タグに入っているCreateの駅のうち、その列車が停車する駅の表記です。`target.label` がタグ名のときは、先頭の列車が停車する駅の表記です。
+- `entries[].destination` は列車の終着駅の表記です。行先を手入力した場合は、その文字列に一致する駅名の表記を使います。
 - 時刻表の行先の文字と、方面を「・」「、」「,」で区切った各部分は、Createの駅名と同じときにその駅の表記を持ちます。
 
 各表記は64文字までです。
 列車の情報は全体で16,384文字までなので、サーバーは残りに収まる駅だけを `train.stationNames` へ入れます。
 入れる順は、現在駅、次駅、直前の到着駅と出発駅、行先、時刻表の行先と方面の駅、時刻表の停車駅です。
-発車標の情報は全体で16 KiBまでです。収まらない発車は、その発車だけが使う駅の表記と一緒に省きます。
+発車標の返信が32 KiBに収まらない場合は、その列車の情報と、その列車だけが使う駅名の表記を省きます。
 
 SDKの型は `StationSpellings` です。`useTrain()?.stationNames` と `useStation()?.stationNames` で同じ値を取得できます。
 
@@ -284,7 +284,7 @@ mount(Display);
 
 ## 共有・保存・制限
 
-同一HTML＋設定JSON＋車両＋取付側＋画面の大きさのLCDはDOM、JavaScript実行状態、GPUテクスチャを共有します。可変サイズの画面は、パネルの縦横比が違うと共有しません。通常設置・列車以外のからくりでは車両情報のない画面として共有します。車両や取付側が異なるLCD同士は共有しません。左右の基準、Navigatorの導入と種別設定は [LCDの取付側と列車種別](train-integrations.md) を参照してください。APIは読み取り専用で、列車の運転操作は行いません。
+同一HTML＋設定JSON＋車両＋取付側＋画面の大きさのLCDはDOM、JavaScript実行状態、GPUテクスチャを共有します。可変サイズの画面は、パネルの縦横比が違うと共有しません。通常設置・列車以外のからくりでは車両情報のない画面として共有します。車両や取付側が異なるLCD同士は共有しません。左右の基準、種別の設定方法は [LCDの取付側と列車種別](train-integrations.md) を参照してください。APIは読み取り専用で、列車の運転操作は行いません。
 
 JSONは文字列から復号し、JavaScriptのソースとして組み立てません。外部スクリプト、ネットワークアクセス、ローカルファイル読み込みは無効です。Blitz/BoaのDOM・CSSはブラウザーとの完全互換ではありません。
 

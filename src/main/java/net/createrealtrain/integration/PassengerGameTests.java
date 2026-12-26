@@ -162,19 +162,19 @@ public final class PassengerGameTests {
     }
 
     @GameTest(template="rail_yard")
-    public static void navigatorInformation(GameTestHelper h) {
+    public static void timetableInformation(GameTestHelper h) {
         var names=net.createtraincontrol.lcd.train.StationNames.get(h.getLevel().getServer());
         var main=DestinationNames.line(names,"山手線");
         var transfer=DestinationNames.line(names,"中央線");
         var custom=DestinationNames.line(names,"臨海線 | Waterfront Line");
         h.assertTrue(main.text(true).equals("Yamanote Line") && transfer.text(true).equals("Chuo Line")
             && custom.text(true).equals("Waterfront Line") && custom.text(false).equals("臨海線"),"Line language");
-        h.assertTrue(NavigatorDelays.rank(true,false,"",main,List.of())==3
-            && NavigatorDelays.rank(false,true,"山手線",main,List.of())==2
-            && NavigatorDelays.rank(false,true,"中央線",main,List.of(transfer))==1
-            && NavigatorDelays.rank(false,true,"東海道線",main,List.of(transfer))==0
-            && NavigatorDelays.rank(false,false,"中央線",main,List.of(transfer))==0,"Network and line matching");
-        h.assertTrue(NavigatorDelays.minutes(0)==0 && NavigatorDelays.minutes(1200)>0,"Navigator clock units");
+        h.assertTrue(ServiceDelays.rank(true,false,"",main,List.of())==3
+            && ServiceDelays.rank(false,true,"山手線",main,List.of())==2
+            && ServiceDelays.rank(false,true,"中央線",main,List.of(transfer))==1
+            && ServiceDelays.rank(false,true,"東海道線",main,List.of(transfer))==0
+            && ServiceDelays.rank(false,false,"中央線",main,List.of(transfer))==0,"Network and line matching");
+        h.assertTrue(ServiceDelays.minutes(0)==0 && ServiceDelays.minutes(1200)>0,"Timetable clock units");
         var state=new ServiceInformation();
         var report=new Bulletin(Kind.DELAY,"中央線",10,ServiceInformation.Cause.from("signal_malfunction"));
         var first=state.advance(10,Kind.NORMAL,true,report);
@@ -318,8 +318,8 @@ public final class PassengerGameTests {
     }
 
     public static void playTrack(GameTestHelper h, Train train) {
-        var live=NavigatorDelays.forTrain(h.getLevel().getServer(),train,DestinationNames.line(null,"山手線"),List.of());
-        h.assertTrue(live.kind()==Kind.NORMAL || live.kind()==Kind.DELAY,"Navigator delay lookup on assembled E235");
+        var live=ServiceDelays.forTrain(h.getLevel().getServer(),train,DestinationNames.line(null,"山手線"),List.of());
+        h.assertTrue(live.kind()==Kind.NORMAL || live.kind()==Kind.DELAY,"Timetable delay lookup on assembled E235");
         var state=new OnboardAnnouncements();
         String played=state.play(h.getLevel().getServer(),train,"track",new String[]{"","","","",""});
         h.assertTrue(played.contains("転線"),"CTCS interior playback on a real E235");

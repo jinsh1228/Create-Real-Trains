@@ -11,7 +11,7 @@ import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.schedule.condition.ScheduledDelay;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.simibubi.create.content.trains.station.GlobalStation;
-import net.createtraincontrol.lcd.compat.RailwaysNavigator;
+import net.createtraincontrol.timetable.Timetable;
 import net.createtraincontrol.lcd.network.TrainDataPayload;
 import net.createtraincontrol.train.dispatch.DispatchPlans;
 
@@ -57,12 +57,12 @@ public final class TrainSnapshot {
         JsonObject result = new JsonObject();
         result.addProperty("id", train.id.toString());
         result.addProperty("name", train.name.getString());
-        JsonObject navigator = RailwaysNavigator.train(train.id);
-        result.add("service", navigator.get("service"));
-        result.add("line", navigator.get("line"));
+        JsonObject passenger = PassengerData.train(train.id);
+        result.add("service", passenger.get("service"));
+        result.add("line", passenger.get("line"));
         var signs = ScheduleSigns.of(runtime);
         var service = net.createtraincontrol.train.dispatch.RailServices.sign(train.id);
-        JsonElement destination = navigator.get("destination");
+        JsonElement destination = passenger.get("destination");
         if (service != null && !service.destination().isEmpty()) {
             if (!(destination instanceof JsonObject known) || !service.destination().equals(known.get("name").getAsString())) {
                 var displayed = destination(JsonNull.INSTANCE, service.destination()).getAsJsonObject();
@@ -101,12 +101,12 @@ public final class TrainSnapshot {
         String estimateSource = null;
         if (next != null && !train.derailed && !stalled && navigation.waitingForSignal == null) {
             if (runtime.getSchedule() != null && !runtime.getSchedule().entries.isEmpty() && !runtime.paused && train.throttle > 0) {
-                for (var prediction : runtime.submitPredictions()) {
-                    if (prediction.destination.equals(next.name) && prediction.ticks >= 0) {
-                        arrival = prediction.ticks / 20.0;
-                        estimateSource = "create";
-                        break;
-                    }
+                var stop = Timetable.journey(train.id).flatMap(journeyView -> journeyView.stops().stream()
+                    .filter(s -> s.entryIndex() == runtime.currentEntry && s.state() != Timetable.State.PASSED)
+                    .findFirst()).orElse(null);
+                if (stop != null && stop.realtime().arrival() >= 0) {
+                    arrival = Math.max(0, stop.realtime().arrival() - Timetable.now()) / 20.0;
+                    estimateSource = "create";
                 }
             }
             if (arrival == null && moving) {
@@ -129,14 +129,14 @@ public final class TrainSnapshot {
     }
 
     /**
-     * Navigator's destination, signed as {@code title} where the schedule sets one. {@code name} stays the terminus
-     * Navigator knows and {@code custom} tells that {@code label} is the schedule's text.
+     * The timetable's destination, signed as {@code title} where the schedule sets one. {@code name} stays the terminus
+     * the timetable records and {@code custom} tells that {@code label} is the schedule's text.
      */
-    private static JsonElement destination(JsonElement navigator, String title) {
+    private static JsonElement destination(JsonElement passenger, String title) {
         if (title == null) {
-            return navigator;
+            return passenger;
         }
-        JsonObject result = navigator instanceof JsonObject known ? known.deepCopy() : new JsonObject();
+        JsonObject result = passenger instanceof JsonObject known ? known.deepCopy() : new JsonObject();
         if (!result.has("name")) {
             result.addProperty("name", title);
             result.add("platform", JsonNull.INSTANCE);
@@ -254,7 +254,7 @@ public final class TrainSnapshot {
                 Integer outgoingColor = net.createtraincontrol.train.dispatch.RailServices.outgoingColor(train, index);
                 if (outgoingColor == null) {
                     if (sectionColors == null) {
-                        sectionColors = RailwaysNavigator.sectionColors(train.id);
+                        sectionColors = PassengerData.sectionColors(train.id);
                     }
                     outgoingColor = sectionColors.get(index);
                 }

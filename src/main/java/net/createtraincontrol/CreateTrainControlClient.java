@@ -9,7 +9,6 @@ import net.createtraincontrol.client.SpeedLimitSignRenderer;
 import net.createtraincontrol.client.TrainMonitorRenderer;
 import net.createtraincontrol.client.TrainRegenerationCheck;
 import net.createtraincontrol.client.UnderfloorModel;
-import net.createtraincontrol.compat.Mods;
 import net.createtraincontrol.registry.CTBlocks;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.world.level.block.Block;
@@ -26,9 +25,7 @@ public class CreateTrainControlClient {
         net.createtraincontrol.client.mascon.MasconClient.register(modEventBus);
         net.createtraincontrol.screen.client.ScreenClient.register(modEventBus);
         net.createtraincontrol.displayboard.client.BoardClient.register(modEventBus);
-        if (Mods.NAVIGATOR) {
-            net.createtraincontrol.train.dispatch.client.RailDispatchClient.register();
-        }
+        net.createtraincontrol.train.dispatch.client.RailDispatchClient.register();
         if (System.getProperty("createtraincontrol.docShots") != null) {
             net.createtraincontrol.client.DocShots.register();
         }

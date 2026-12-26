@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
@@ -251,7 +252,7 @@ public final class DispatchConsole {
             var position = info.position();
             float map = DispatchPanel.OFF_MAP;
             if (!pattern.isEmpty() && pattern.equals(member.pattern()) && position.position() != null) {
-                if (info.liveState() == de.mrjulsen.crn.core.train.LiveTrainState.AT_STATION && member.current() != null) {
+                if (info.atStation() && member.current() != null) {
                     map = index(calls, member.current().key());
                 } else if (member.next() != null && position.distanceToNextStop() >= 0) {
                     int next = index(calls, member.next().key());
@@ -269,12 +270,12 @@ public final class DispatchConsole {
             }
             var pos = position.position();
             String coordinates = pos == null || !dimension().equals(String.valueOf(position.dimension()))
-                ? "" : pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
-            boolean atStation = info.liveState() == de.mrjulsen.crn.core.train.LiveTrainState.AT_STATION;
+                ? "" : net.minecraft.core.BlockPos.containing(pos).toShortString();
+            boolean atStation = info.atStation();
             var stop = atStation && member.current() != null ? member.current() : member.next();
             UUID id = info.trainId();
             var next = member.next();
-            var created = atStation ? com.simibubi.create.Create.RAILWAYS.trains.get(id) : null;
+            var created = atStation || member == selected ? com.simibubi.create.Create.RAILWAYS.trains.get(id) : null;
             int eta = atStation ? created == null ? -1 : LineDispatch.departureSeconds(created, computer.getLevel().getGameTime())
                 : next == null || next.arrival() == LineDispatch.UNKNOWN ? -1
                 : (int) Math.max(0, (next.arrival() - view.now()) / LineDispatch.TICKS);
@@ -298,7 +299,9 @@ public final class DispatchConsole {
             trains.add(new DispatchPanel.Train(destination, map, LineDispatch.status(line, member, protection), coordinates,
                 (int) Math.round(Math.abs(position.speed()) * 72), stop == null ? "" : stop.label(), atStation,
                 eta, delay, line.enabled && line.holds(id), !member.calls().isEmpty() && LineDispatch.belongs(line, info),
-                member == selected, protection, Math.clamp(info.carriageCount(), 0, 99), run, trainName(info)));
+                member == selected, protection, Math.clamp(info.carriageCount(), 0, 99), run, trainName(info),
+                member == selected ? ScheduledDriving.timing(created, computer.getLevel().getGameTime(), line.enabled && line.holds(id))
+                    : DispatchPanel.Timing.NONE));
         }
         String status = !line.powered ? "offline" : route == null ? "choose" : !line.enabled ? "monitor"
             : line.stopped ? (!line.suspended.isEmpty() && trains.stream().anyMatch(train -> "held".equals(train.state()))
@@ -312,8 +315,7 @@ public final class DispatchConsole {
         if (line.powered && line.enabled) {
             diagram = diagram.withClosures(line.closedBlocks);
         }
-        var clock = net.createtraincontrol.lcd.compat.RailwaysNavigator.clock();
-        String time = clock == null ? "" : String.format(java.util.Locale.ROOT, "%02d:%02d", clock.hour(), clock.minute());
+        String time = Timetable.clock(Timetable.now());
         return new DispatchPanel(route == null ? "" : route.name(), route == null ? DispatchPanel.EMPTY.color() : route.color(), status, time,
             !LineDispatch.routes.isEmpty(), line.interval, line.enabled, line.stopped,
             confirmPlayer != null && computer.getLevel().getGameTime() <= confirmUntil, patterns.indexOf(pattern), patterns.size(), page,
@@ -321,7 +323,7 @@ public final class DispatchConsole {
     }
 
     /** The train's name in Create, which the monitor shows as its train number. */
-    private static String trainName(de.mrjulsen.crn.api.core.snapshot.TrainSnapshot info) {
+    private static String trainName(Timetable.TrainView info) {
         String name = info.trainName();
         return name == null ? "" : name.length() > 24 ? name.substring(0, 24) : name;
     }
@@ -347,7 +349,7 @@ public final class DispatchConsole {
         return null;
     }
 
-    /** Distinct stopping patterns in Navigator's train order. */
+    /** Distinct stopping patterns in timetable order. */
     private List<String> patterns(List<LineDispatch.Member> members) {
         var patterns = new ArrayList<>(RailServices.patterns(line.route));
         if (computer.getLevel() instanceof ServerLevel server) {

@@ -121,20 +121,11 @@ configurations {
 }
 
 // -Pstandalone runs the game with only what the mod requires: Create.
-// -PwithNavigator adds Create Railways Navigator to it.
 def standalone = providers.gradleProperty("standalone").isPresent()
 if (standalone) {
-    // The game test loader reads every test class; those written against an absent mod cannot be loaded.
-    def names = ["com\\.jesz"]
-    def navigator = providers.gradleProperty("withNavigator").isPresent()
-    if (!navigator) {
-        names += "de\\.mrjulsen"
-    }
-    def absent = ~("(?m)^import (static )?(" + names.join("|") + ")\\.")
+    // Diesel-only tests need the optional engine classes. All dispatch tests run standalone.
     sourceSets.main.java.exclude { element ->
-        element.name.endsWith("GameTests.java") && (element.file.text =~ absent
-            // Line operation works only with Create Railways Navigator.
-            || !navigator && element.path.contains("/dispatch/") && !element.name.startsWith("Monorail"))
+        element.name.endsWith("GameTests.java") && (element.file.text =~ /(?m)^import (static )?com[.]jesz[.]/)
     }
 }
 
@@ -184,13 +175,6 @@ dependencies {
     }
     if (providers.gradleProperty("withSable").isPresent()) {
         runtimeOnly("maven.modrinth:sable:${sable_version_id}") { transitive = false }
-    }
-    // Create Railways Navigator and its library DragonLib: line, category, destination and station departure boards.
-    optional("maven.modrinth:create-railways-navigator:${navigator_version_id}".toString())
-    optional("maven.modrinth:dragonlib:${dragonlib_version_id}".toString())
-    if (standalone && providers.gradleProperty("withNavigator").isPresent()) {
-        runtimeOnly("maven.modrinth:create-railways-navigator:${navigator_version_id}") { transitive = false }
-        runtimeOnly("maven.modrinth:dragonlib:${dragonlib_version_id}") { transitive = false }
     }
     testCompileOnly(files(provider {
         zipTree(configurations.createDistribution.singleFile).matching { include "META-INF/jarjar/*.jar" }.files

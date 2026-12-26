@@ -304,7 +304,7 @@ public final class DispatchGameTests {
             computer.stop(net.createtraincontrol.computer.ComputerPower.Stop.SHUTDOWN);
             helper.assertTrue(line.stopped && !line.powered && branchLine.stopped && !branchLine.powered,
                 "A shutdown holds all controlled lines");
-            // The dispatcher adds every train of the route to the held line on its next pass; the test has no navigator.
+            // The dispatcher adds every train of the route to the held line on its next pass; this fixture has no live timetable.
             for (var train : trains) line.suspended.add(train.id);
             LineDispatch.started(started);
             for (var train : trains) {
@@ -486,6 +486,25 @@ public final class DispatchGameTests {
             "The assigned terminal only applies when the actual Create schedule matches it");
         helper.assertTrue(DispatchPanel.load(DispatchPanel.serviceExample().save()).selectedTrain().run().target() == 4,
             "The operation board transmits the number of departures without losing its selected service");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void selectedTrainTimingSurvivesBoardSyncAndOldPanelsStayUntimed(GameTestHelper helper) {
+        var base = DispatchPanel.serviceExample();
+        var selected = base.selectedTrain();
+        var timing = new DispatchPanel.Timing("23:59", "00:01", 21, false, true);
+        var train = new DispatchPanel.Train(selected.destination(), selected.position(), selected.state(),
+            selected.coordinates(), 0, selected.stop(), true, 8, 21, false, true, true,
+            selected.protection(), selected.cars(), selected.run(), selected.name(), timing);
+        var panel = new DispatchPanel(base.line(), base.color(), base.status(), base.time(), base.lineChoice(),
+            base.interval(), base.enabled(), base.stopped(), base.confirm(), base.pattern(), base.patterns(),
+            base.page(), base.dwell(), base.stops(), List.of(train));
+        var restored = DispatchPanel.load(panel.save()).selectedTrain();
+        helper.assertTrue(timing.equals(restored.timing()) && selected.run().equals(restored.run())
+            && selected.protection().equals(restored.protection()), "Booked times cross midnight without displacing ATS or service data");
+        helper.assertTrue(!DispatchPanel.load(base.save()).selectedTrain().timing().known(),
+            "A panel without booked times still shows ordinary train details");
         helper.succeed();
     }
 

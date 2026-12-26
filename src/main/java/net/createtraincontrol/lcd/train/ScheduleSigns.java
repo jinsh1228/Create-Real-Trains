@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 /**
  * What a schedule signs a train as between its stops: the direction of a {@link DirectionInstruction} and the
  * destination of Create's Change Title instruction. An instruction counts from the stop after it, when the train arrives
- * there, until the next instruction of its kind. That is the stop Railways Navigator gives a title to, so a departure
+ * there, until the next instruction of its kind. That is the stop the timetable gives a title to, so a departure
  * board and the train agree. An instruction with an empty text ends the one before it.
  */
 public final class ScheduleSigns {

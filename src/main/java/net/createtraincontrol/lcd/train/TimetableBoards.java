@@ -24,11 +24,7 @@ import java.util.Locale;
 import java.util.TreeSet;
 import java.util.UUID;
 
-/**
- * The departure boards without Create Railways Navigator: the arrivals Create predicts from its own timetables, as its station
- * summary shows them. Rows have the members of {@link StationBoards#snapshot}. What only Navigator knows (line, category, tagged
- * platform, delay, the strip of stations a train is coming from) stays empty.
- */
+/** Direct Create prediction fallback during startup, before the first complete timetable snapshot. */
 public final class TimetableBoards {
     private static final int MAX_ROWS = 20;
 

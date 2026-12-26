@@ -31,10 +31,6 @@ public final class DispatchDiagramGameTests {
      */
     @GameTest(template = "test_empty")
     public static void passingTrackIsDrawnBesideTheMainTrackWithItsTrain(GameTestHelper helper) {
-        if (!net.createtraincontrol.compat.Mods.NAVIGATOR) {
-            helper.succeed();
-            return;
-        }
         passingTrack(helper, false);
     }
 
@@ -209,10 +205,6 @@ public final class DispatchDiagramGameTests {
     /** Example boards keep their diagrams through the board's data packet, with one mark for each train. */
     @GameTest(template = "test_empty")
     public static void exampleDiagramSurvivesTheBoardPacket(GameTestHelper helper) {
-        if (!net.createtraincontrol.compat.Mods.NAVIGATOR) {
-            helper.succeed();
-            return;
-        }
         var panel = DispatchPanel.diagramExample(true, true);
         var loaded = DispatchPanel.load(panel.save());
         helper.assertTrue(loaded.equals(panel), "Every diagram element, train name and service colour reaches the board");

@@ -730,6 +730,8 @@ final class DispatchPainter {
         switch (layout.selection) {
             case TRAIN -> {
                 var train = data.selectedTrain();
+                var timing = train.timing();
+                if (timing.known()) row = info.h() / 5;
                 panel(layout.detailPanel, label("panel_train"));
                 var run = train.run();
                 text(joined(run.service(), name(train)), YELLOW, new BoardBox(info.x(), info.y(), info.w(), row * 1.2f), BoardCanvas.Align.LEFT, .82f);
@@ -778,6 +780,18 @@ final class DispatchPainter {
                     departureRow ? WHITE : protection.ats() == DispatchPanel.Protection.ATS_BRAKING || protection.signal() == 3 ? RED
                         : technical.isEmpty() ? DIM : SOFT,
                     new BoardBox(info.x(), info.y() + row * 3.05f, info.w(), row * .9f), BoardCanvas.Align.LEFT, .74f);
+                if (timing.known()) {
+                    String times = label("booked_times", timing.arrival(), timing.departure());
+                    String delay = timing.delaySeconds() > 0 ? label("alert_delay", duration(timing.delaySeconds())) : label("booked_on_time");
+                    if (timing.waiting()) delay = joined(label("booked_wait"), delay);
+                    else if (timing.coasting()) delay = joined(label("booked_coast"), delay);
+                    var strip = new BoardBox(info.x(), info.y() + row * 4, info.w(), row * .95f);
+                    float split = strip.w() * .51f;
+                    text(times, WHITE, new BoardBox(strip.x(), strip.y(), split, strip.h()), BoardCanvas.Align.LEFT, .78f);
+                    text(delay, timing.delaySeconds() > 0 ? ORANGE : timing.waiting() ? YELLOW : GREEN,
+                        new BoardBox(strip.x() + split + strip.w() * .02f, strip.y(), strip.w() * .47f, strip.h()),
+                        BoardCanvas.Align.RIGHT, .78f);
+                }
                 boolean usable = data.enabled() && train.controllable();
                 button(layout.primary, label(train.held() ? "train_resume" : "train_hold"), usable, train.held() ? 0 : 1);
                 button(layout.depart, label("depart_now"), usable && train.atStation() && !train.held(), 1);

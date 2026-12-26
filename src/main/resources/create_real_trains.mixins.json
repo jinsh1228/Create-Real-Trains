@@ -13,6 +13,7 @@
     "TrainDoorMixin",
     "CarriageControlMixin",
     "LegacyScheduleInstructionMixin",
+    "LegacyConditionMixin",
     "LegacyEdgePointMixin",
     "LegacyEdgeAttachMixin",
     "EntityWideCollisionMixin"

@@ -22,7 +22,7 @@ function rgb(css) {
 }
 
 /**
- * A type's box: Navigator's type colour unless it is white, grey or missing (it could not carry white text), then the
+ * A type's box: CRT's type colour unless it is white, grey or missing (it could not carry white text), then the
  * built-in colour, then local blue. `light` boxes (山陽普通) are white with the text in blue. `en` is the board's own
  * English name (`services: [{name, en}]`), then the built-in one, else null.
  */

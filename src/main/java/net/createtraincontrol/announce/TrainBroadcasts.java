@@ -31,9 +31,9 @@ import com.simibubi.create.content.trains.station.GlobalStation;
 import com.simibubi.create.content.trains.station.StationBlockEntity;
 import com.simibubi.create.content.decoration.slidingDoor.DoorControl;
 
-import de.mrjulsen.crn.data.settings.GlobalSettings;
+import net.createtraincontrol.timetable.Timetable;
 import net.createtraincontrol.train.dispatch.DispatchPlans;
-import net.createtraincontrol.lcd.compat.RailwaysNavigator;
+import net.createtraincontrol.lcd.train.PassengerData;
 import net.createtraincontrol.train.TrainTraction;
 import net.createtraincontrol.registry.CTAnnounce;
 import net.minecraft.core.BlockPos;
@@ -97,7 +97,7 @@ public final class TrainBroadcasts {
     /** A late train's departure melody plays at least this long before it is cut. */
     static final int MIN_MELODY_TICKS = 100;
     private static final Map<UUID, List<BlockPos>> SPEAKERS = new HashMap<>();
-    /** Navigator's station and platform names, read with {@link #SPEAKERS}. */
+    /** the timetable's station and platform names, read with {@link #SPEAKERS}. */
     private static Map<String, StationNames.Name> NAMES = Map.of();
     /** The side the doors opened at each station the last time it was loaded. */
     private static final Map<UUID, String> DOORS = new ConcurrentHashMap<>();
@@ -419,7 +419,7 @@ public final class TrainBroadcasts {
 
     /**
      * The plain name of a station as the train LCD shows it, for {@code {station}} and {@code {destination}}: the kanji
-     * spelling set on the station, else Navigator's station group, else the Create name without a trailing platform
+     * spelling set on the station, else the timetable's station group, else the Create name without a trailing platform
      * such as "1番線".
      */
     static String plain(MinecraftServer server, String raw) {
@@ -508,9 +508,9 @@ public final class TrainBroadcasts {
         }
         // Once a station: its platforms (station blocks) share the speakers set to the station as a whole.
         Map<String, List<GlobalStation>> byStation = new java.util.LinkedHashMap<>();
-        Map<String, StationNames.Name> navigator = names(server);
+        Map<String, StationNames.Name> groups = names(server);
         for (GlobalStation station : StationNames.stations()) {
-            byStation.computeIfAbsent(StationNames.of(station, navigator).station(), name -> new ArrayList<>()).add(station);
+            byStation.computeIfAbsent(StationNames.of(station, groups).station(), name -> new ArrayList<>()).add(station);
         }
         byStation.forEach((name, platforms) -> {
             List<Mouth> mouths = platforms.stream().flatMap(station -> mouths(server, station).stream())
@@ -1030,7 +1030,7 @@ public final class TrainBroadcasts {
     }
 
     /**
-     * Whether {@code here} ends the train's run: Navigator's board says its call there is a terminus, or its
+     * Whether {@code here} ends the train's run: the timetable's board says its call there is a terminus, or its
      * destination is this station.
      */
     private static boolean terminal(MinecraftServer server, Train train, String[] labels, GlobalStation here) {
@@ -1040,7 +1040,7 @@ public final class TrainBroadcasts {
 
     /**
      * The labels a train ending its run at {@code here} arrives with: its destination is this station. By the time it
-     * stops Navigator may already show its next run's destination (where it came from), which is not what it arrived as.
+     * stops the timetable may already show its next run's destination (where it came from), which is not what it arrived as.
      */
     static String[] terminusLabels(MinecraftServer server, String[] labels, GlobalStation here) {
         String[] out = labels.clone();
@@ -1066,9 +1066,9 @@ public final class TrainBroadcasts {
         return new String[] {labels[0], labels[1], call.departingDestination(), labels[3]};
     }
 
-    /** The line, category and destination of {@code train}, as Create Railways Navigator names them; empty where it doesn't. */
+    /** The line, category and destination of {@code train}, as the timetable names them; empty where it doesn't. */
     public static String[] labels(Train train) {
-        JsonObject json = RailwaysNavigator.train(train.id);
+        JsonObject json = PassengerData.train(train.id);
         return new String[] {name(json, "line"), name(json, "service"), name(json, "destination"), scheduleStops(train)};
     }
 
@@ -1101,7 +1101,7 @@ public final class TrainBroadcasts {
 
     private static boolean passengerCall(Train train, int index, String name) {
         return !DispatchPlans.technicalStop(train, index)
-            && !(net.createtraincontrol.compat.Mods.NAVIGATOR && GlobalSettings.getInstance().isStationBlacklisted(name));
+            && !Timetable.station(name).hidden();
     }
 
     private static GlobalStation passengerStop(Train train, GlobalStation heading) {
@@ -1279,7 +1279,7 @@ public final class TrainBroadcasts {
     /**
      * The loaded platform speakers that belong to {@code station} (one platform): those set to its station and platform
      * or to all its platforms, and those set to no station that are nearest it. Each says its platform: the station
-     * block's Navigator platform, else the one it is set to or named.
+     * block's assigned platform, else the one it is set to or named.
      */
     private static List<Mouth> mouths(MinecraftServer server, GlobalStation station) {
         refreshSpeakers(server);
@@ -1323,7 +1323,7 @@ public final class TrainBroadcasts {
      */
     public static void rebuildSpeakers(MinecraftServer server) {
         SPEAKERS.clear();
-        NAMES = StationNames.navigator();
+        NAMES = StationNames.groups();
         List<GlobalStation> stations = StationNames.stations();
         for (ServerLevel level : server.getAllLevels()) {
             for (BlockPos speaker : List.copyOf(PlatformSpeakerBlock.loaded(level))) {

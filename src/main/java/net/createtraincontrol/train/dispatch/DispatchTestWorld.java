@@ -35,8 +35,7 @@ import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackShape;
 
-import de.mrjulsen.crn.data.schedule.instruction.TravelSectionInstruction;
-import de.mrjulsen.crn.data.settings.GlobalSettings;
+import net.createtraincontrol.timetable.TravelSectionInstruction;
 import net.createtraincontrol.computer.RackStructure;
 import net.createtraincontrol.block.entity.UnderfloorBlockEntity;
 import net.createtraincontrol.displayboard.BoardStructure;
@@ -680,8 +679,7 @@ public final class DispatchTestWorld {
     }
 
     private static void schedule(ServerLevel level) {
-        var settings = GlobalSettings.getInstance();
-        var lines = Map.of("main", settings.createOrGetTrainLine("本線").getId(), "izumi", settings.createOrGetTrainLine("いずみ線").getId());
+        var lines = Map.of("main", DispatchFixtures.line("本線").id(), "izumi", DispatchFixtures.line("いずみ線").id());
         var config = RailServiceConfig.read(RailServiceData.get(level.getServer()).configuration);
         for (int i = 0; i < TRAINS.size(); i++) {
             var train = TRAINS.get(i);

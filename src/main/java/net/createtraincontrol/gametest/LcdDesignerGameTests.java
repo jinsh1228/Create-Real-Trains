@@ -119,7 +119,7 @@ public final class LcdDesignerGameTests {
         var manual = DisplayPanel.DEFAULT.withContent(new DisplayContent("create_real_trains:welcome", "{\"destination\":\"Override\"}"));
         h.assertTrue(!player.hasPermissions(2), "The test player is not an operator");
         h.assertTrue(SetLayoutPayload.create(lcd.getBlockPos(), original, List.of(manual), 4, 4, 4, 4).apply(player) != null
-                && lcd.panels().equals(original), "UI restoration does not allow ordinary players to override Navigator data");
+                && lcd.panels().equals(original), "UI restoration does not allow ordinary players to override timetable data");
         var station = DisplayPanel.DEFAULT.withContent(new DisplayContent("create_real_trains:departures",
                 "{\"station\":{\"kind\":\"name\",\"value\":\"Central\"}}"));
         var allowed = SetLayoutPayload.create(lcd.getBlockPos(), original, List.of(station), 4, 4, 4, 4);

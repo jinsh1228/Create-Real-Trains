@@ -5,7 +5,7 @@ import net.createtraincontrol.train.dispatch.DispatchPlanPayload;
 import net.createtraincontrol.train.dispatch.DispatchTestWorld;
 import net.neoforged.neoforge.common.NeoForge;
 
-/** Client side of rail dispatch. Loaded only with Railways Navigator. */
+/** Client side of rail dispatch. */
 public final class RailDispatchClient {
     private RailDispatchClient() { }
 

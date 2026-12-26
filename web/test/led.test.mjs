@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 import { boardFor } from '../screens/departures/board.js';
 import { layoutOf, ROW } from '../screens/jre-led-platform/board.js';
 
 // Load the JSX module with the same JSX runtime as the bundled screens.
 const result = await build({
-  entryPoints: [new URL('../screens/shared/led.jsx', import.meta.url).pathname],
+  entryPoints: [fileURLToPath(new URL('../screens/shared/led.jsx', import.meta.url))],
   bundle: true, write: false, format: 'esm', jsx: 'automatic', jsxImportSource: 'preact',
 });
 const { glyphRun, glyphPosition, snap, DOT, Dots, boardStation } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);

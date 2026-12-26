@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -18,7 +19,6 @@ import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.station.GlobalStation;
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
 import net.createmod.catnip.data.Couple;
 import net.createtraincontrol.lcd.train.StationDoors;
 import net.minecraft.core.BlockPos;
@@ -319,7 +319,7 @@ final class DispatchTracks {
         return label != null ? label.name().label() : station == null ? "" : station.name;
     }
 
-    /** The name shown to passengers: the Navigator station group, or the Create station name. */
+    /** The name shown to passengers: the station group, or the Create station name. */
     static String stationLabel(GlobalStation station) {
         var label = catalog.get(station.id);
         return label != null ? label.name().label() : station.name;
@@ -335,10 +335,10 @@ final class DispatchTracks {
 
     private static Map<UUID, Station> catalog(Map<UUID, GlobalStation> stations) {
         var byName = new HashMap<String, Station>();
-        if (RailwayBackendApi.isActive()) {
-            RailwayBackendApi.getAllStationTags().stream().sorted(Comparator.comparing(tag -> tag.getId())).forEach(tag -> {
-                var name = new RailDiagram.StationName(tag.getId().toString(), tag.getTagName().get());
-                tag.getAllStations().forEach((raw, info) -> byName.putIfAbsent(raw, new Station(name, platform(info))));
+        if (Timetable.active()) {
+            Timetable.stationTags().stream().sorted(Comparator.comparing(Timetable.Tag::id)).forEach(tag -> {
+                var name = new RailDiagram.StationName(tag.id().toString(), tag.name());
+                tag.platforms().forEach((raw, platform) -> byName.putIfAbsent(raw, new Station(name, platform)));
             });
         }
         var result = new HashMap<UUID, Station>();
@@ -354,11 +354,6 @@ final class DispatchTracks {
     private static boolean shareGroups(Section section, Map<UUID, Station> labels) {
         return java.util.stream.Stream.of(section.starts(), section.ends()).allMatch(group -> group.stream().allMatch(labels::containsKey)
             && group.stream().map(id -> labels.get(id).name().key()).distinct().count() == 1);
-    }
-
-    private static String platform(de.mrjulsen.crn.data.settings.StationTag.StationInfo info) {
-        String name = info.platform();
-        return name == null ? "" : name;
     }
 
     static void refresh(DispatchData lines, DispatchPlans saved, long tick) {
@@ -608,7 +603,7 @@ final class DispatchTracks {
                 names.put(id, labels.get(id).name());
             }
         }
-        // Include Navigator siblings for finding platforms on connected station tracks, even without a service.
+        // Include other platforms in a station group for finding platforms on connected station tracks, even without a service.
         var groups = names.values().stream().map(RailDiagram.StationName::key).collect(java.util.stream.Collectors.toSet());
         labels.forEach((id, label) -> {
             if (groups.contains(label.name().key()) && stations.containsKey(id)) {

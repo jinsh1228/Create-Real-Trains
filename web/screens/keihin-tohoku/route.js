@@ -61,8 +61,8 @@ const key = value => String(value).normalize('NFKD').replace(/[̀-ͯ]/g, '').toL
 const text = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
 /**
- * The line colour is Railways Navigator's (`train.line.color`). Operators may still declare a line in the LCD's
- * JSON for trains Navigator knows nothing about: `line: {color, letter}` and
+ * The line colour is CRT's (`train.line.color`). Operators may still declare a line in the LCD's
+ * JSON for trains CRT knows nothing about: `line: {color, letter}` and
  * `stations: [{name, kana, en, code, number}]` in line order. Without `stations` the Keihin-Tohoku line supplies
  * readings and numbering (another screen may pass its own `preset` line). Only a declared list may contribute passed
  * stations, because the default list cannot know which of its stations exist in the world.
@@ -173,7 +173,7 @@ export function buildRoute(train, data = {}, preset = KEIHIN_TOHOKU) {
   });
 
   const next = ahead.find(entry => !entry.pass)?.station ?? null;
-  // Navigator knows the terminus of the running service; the JSON value only serves trains without one.
+  // CRT knows the terminus of the running service; the JSON value only serves trains without one.
   const terminus = line.find(text(train?.destination?.name) ?? text(data.destination)) ?? ahead[ahead.length - 1]?.station ?? next;
   // The schedule may sign the train for something else (`destination`) or for a direction; 終点 still follows the terminus.
   const custom = train?.destination?.custom ? text(train.destination.label) : null;
@@ -197,7 +197,7 @@ const SERVICE_EN = { 各駅停車: 'Local', 普通: 'Local', 快速: 'Rapid', �
   急行: 'Express', 特急: 'Limited Express' };
 
 /**
- * Train type label and colour. Railways Navigator's category (`train.service`) wins; without Navigator
+ * Train type label and colour. CRT's category (`train.service`) wins; without CRT
  * `data.type` or, failing that, passed stations decide between 快速 and 各駅停車.
  */
 export function serviceOf(train, data, route) {

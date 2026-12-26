@@ -20,7 +20,7 @@ function rgb(css) {
 }
 
 /**
- * The band colour under a departure: Navigator's type colour unless it is white, grey or missing (it could not carry
+ * The band colour under a departure: CRT's type colour unless it is white, grey or missing (it could not carry
  * white text), then the built-in colour of the type, then the local blue.
  */
 export function bandColor(service, css, set = false) {
@@ -119,7 +119,7 @@ export function noticeOf(station) {
 /**
  * The approach strip under the first departure, "和歌山市 ⇒ 紀ノ川 ⇒ 当駅": the stations before this one, farthest
  * first, then this station. `at` is the box (an integer slot) or the arrow (slot + 0.5, between two boxes) where the
- * train is; this station is the last slot. Null when Navigator gives no approach.
+ * train is; this station is the last slot. Null when CRT gives no approach.
  */
 export function approachOf(data, row, names = null) {
   if (!row?.approach) return null;

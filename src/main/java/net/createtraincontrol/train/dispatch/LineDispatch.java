@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -17,11 +18,6 @@ import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.mojang.logging.LogUtils;
 
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.crn.api.core.ref.StationRef;
-import de.mrjulsen.crn.api.core.snapshot.StopSnapshot;
-import de.mrjulsen.crn.api.core.snapshot.TrainSnapshot;
-import de.mrjulsen.crn.core.train.LiveTrainState;
 import net.createtraincontrol.train.TrainBrakeRelease;
 import net.createtraincontrol.train.TrainMascon;
 import net.createtraincontrol.train.TrainProtection;
@@ -42,7 +38,7 @@ public final class LineDispatch {
     /** @param delay predicted minus scheduled arrival in ticks, or {@link #UNKNOWN} */
     record Call(int entry, String key, String legacyLive, String legacyScheduled, String station, String label,
                 long departure, long arrival, int travelTicks, long delay) {}
-    record Member(TrainSnapshot train, List<Call> calls, Call current, Call next, String pattern) {}
+    record Member(Timetable.TrainView train, List<Call> calls, Call current, Call next, String pattern) {}
     record RouteView(Route route, List<Member> trains, long now) {}
     private record StopPattern(int first, String fingerprint) {
         private String key(int index, int stops) {
@@ -279,8 +275,8 @@ public final class LineDispatch {
             return;
         }
         try {
-            readNavigator(saved, tick);
-            if (RailwayBackendApi.isActive()) {
+            readTimetable(saved, tick);
+            if (Timetable.active()) {
                 RailServices.publishScheduleSwitches();
             }
         } catch (LinkageError | RuntimeException error) {
@@ -293,7 +289,7 @@ public final class LineDispatch {
             previous.putAll(savedStops(saved, tick));
             directives = Map.copyOf(previous);
             if (!reported) {
-                LogUtils.getLogger().warn("CRT dispatch could not read the Railways Navigator backend", error);
+                LogUtils.getLogger().warn("CRT dispatch could not read the service timetable", error);
                 reported = true;
             }
         }
@@ -309,19 +305,19 @@ public final class LineDispatch {
         }
     }
 
-    static void readNavigator(DispatchData saved, long tick) {
-        if (!RailwayBackendApi.isActive()) {
+    static void readTimetable(DispatchData saved, long tick) {
+        if (!Timetable.active()) {
             directives = Map.copyOf(savedStops(saved, tick));
             views = Map.of();
             routes = List.of();
             watched = Set.of();
             return;
         }
-        long now = RailwayBackendApi.getCurrentTime();
+        long now = Timetable.now();
         if (routes.isEmpty() || tick % 40 == 0) {
-            var legacy = RailwayBackendApi.getAllLines().stream().filter(line -> line.line().isKnown())
-                .map(line -> new Route(line.id(), line.name(), line.line().color() == null ? 0x62c5af : line.line().color().getAsARGB() & 0xffffff));
-            routes = java.util.stream.Stream.concat(RailServices.routes().stream(), legacy)
+            var registered = Timetable.lines().stream().filter(line -> line.isKnown())
+                .map(line -> new Route(line.id(), line.name(), line.color() & 0xffffff));
+            routes = java.util.stream.Stream.concat(RailServices.routes().stream(), registered)
                 .sorted(Comparator.comparing(Route::name).thenComparing(Route::id)).toList();
         }
         Map<UUID, RouteView> shown = new HashMap<>();
@@ -329,7 +325,7 @@ public final class LineDispatch {
         // A confirmed move to a different line supersedes an old hold. During
         // backend start-up, keep the explicit per-train hold already saved.
         controls.entrySet().removeIf(entry -> {
-            var train = RailwayBackendApi.getTrain(entry.getKey()).orElse(null);
+            var train = Timetable.train(entry.getKey()).orElse(null);
             var control = entry.getValue();
             if (RailServices.physical(control.route()) || train == null || !train.hasLine() || control.route().equals(train.line().id())
                     || control.route().equals(DispatchPlans.route(entry.getKey()))) {
@@ -352,11 +348,11 @@ public final class LineDispatch {
             if (RailServices.physical(route.id())) {
                 trains = RailServices.members(route.id());
             } else {
-                var definition = RailwayBackendApi.getLine(route.id()).orElse(null);
+                var definition = Timetable.line(route.id()).orElse(null);
                 if (definition == null) {
                     continue;
                 }
-                trains = definition.trainIds().stream().sorted().limit(MAX_TRAINS).map(RailwayBackendApi::getTrain)
+                trains = definition.trainIds().stream().sorted().limit(MAX_TRAINS).map(Timetable::train)
                     .flatMap(java.util.Optional::stream).filter(train -> train.hasLine() && route.id().equals(train.line().id()))
                     .map(train -> member(route.id(), train)).toList();
             }
@@ -371,7 +367,7 @@ public final class LineDispatch {
             com.simibubi.create.Create.RAILWAYS.trains.values().stream().filter(train -> route.id().equals(DispatchPlans.route(train.id)))
                 .sorted(Comparator.comparing(train -> train.id)).limit(MAX_TRAINS).forEach(train -> {
                     if (!RailServices.managed(train.id) || !joined.containsKey(train.id)) {
-                        RailwayBackendApi.getTrain(train.id).ifPresent(snapshot -> joined.put(train.id, assignedMember(route.id(), train, snapshot)));
+                        Timetable.train(train.id).ifPresent(snapshot -> joined.put(train.id, assignedMember(route.id(), train, snapshot)));
                     }
                 });
             trains = joined.values().stream().limit(MAX_TRAINS).toList();
@@ -426,21 +422,21 @@ public final class LineDispatch {
         }
     }
 
-    private static Member member(UUID route, TrainSnapshot train) {
-        var journey = RailwayBackendApi.getJourney(train.trainId()).orElse(null);
+    private static Member member(UUID route, Timetable.TrainView train) {
+        var journey = Timetable.journey(train.trainId()).orElse(null);
         if (journey == null || !journey.cyclic() || journey.stops().size() > MAX_STOPS) {
             return new Member(train, List.of(), null, null, "");
         }
         // A route assignment can change at a schedule section; treat only a complete
         // single-line circulation as one set of stations for automatic spacing.
-        boolean oneLine = journey.sections().stream().allMatch(section -> route.equals(section.line().id()));
+        boolean oneLine = journey.stops().stream().allMatch(stop -> route.equals(stop.line().id()));
         var stops = journey.stops();
         if (!oneLine || stops.size() < 2 || stops.stream().anyMatch(stop -> stop.stationFilter().isBlank())) {
             return new Member(train, List.of(), null, null, "");
         }
-        // Navigator can change the resolved platform or its provisional name between snapshots.
+        // The timetable can change the resolved platform or its provisional name between snapshots.
         // Stop settings follow the schedule's stable station selectors.
-        var ids = stops.stream().map(stop -> stationKey(StationRef.of(stop.stationFilter()))).toList();
+        var ids = stops.stream().map(stop -> stationKey(Timetable.Station.of(stop.stationFilter()))).toList();
         var pattern = pattern(ids);
         var liveIds = stops.stream().map(stop -> stationKey(stop.station())).toList();
         var scheduledIds = stops.stream().map(stop -> stationKey(stop.scheduledStation())).toList();
@@ -449,7 +445,7 @@ public final class LineDispatch {
         var calls = new ArrayList<Call>();
         for (int j = 0; j < ids.size(); j++) {
             int index = (pattern.first() + j) % ids.size();
-            StopSnapshot stop = stops.get(index);
+            Timetable.Stop stop = stops.get(index);
             var station = stop.station().isKnown() ? stop.station() : stop.scheduledStation();
             boolean known = stop.realtime().isKnown();
             calls.add(new Call(stop.entryIndex(), pattern.key(index, ids.size()), legacyLive.key(index, ids.size()),
@@ -459,9 +455,9 @@ public final class LineDispatch {
         }
         var current = call(calls, journey.currentStop().orElse(null));
         var next = call(calls, journey.nextStop().orElse(null));
-        // CRN's current visit follows Create's current schedule entry, which is
+        // The current visit follows Create's current schedule entry, which is
         // already the destination while Navigation is active.
-        if (train.position().distanceToNextStop() >= 0 && current != null) {
+        if (!train.atStation() && train.position().distanceToNextStop() >= 0 && current != null) {
             next = current;
             var previous = calls.get(Math.floorMod(calls.indexOf(current) - 1, calls.size()));
             current = previous.station().equals(train.currentStation().name()) ? previous : null;
@@ -469,16 +465,16 @@ public final class LineDispatch {
         return new Member(train, List.copyOf(calls), current, next, pattern.fingerprint());
     }
 
-    private static String stationKey(StationRef station) {
+    private static String stationKey(Timetable.Station station) {
         return station.hasTag() ? station.tagId().toString() : station.name();
     }
 
-    private static Member assignedMember(UUID route, Train train, TrainSnapshot snapshot) {
+    private static Member assignedMember(UUID route, Train train, Timetable.TrainView snapshot) {
         var schedule = train.runtime.schedule;
         if (!DispatchPlans.follows(schedule) || schedule.entries.size() < 3 || train.graph == null) {
             return member(route, snapshot);
         }
-        var journey = RailwayBackendApi.getJourney(train.id).orElse(null);
+        var journey = Timetable.journey(train.id).orElse(null);
         var plan = DispatchPlans.assignedPlan(train.id);
         int stopCount = schedule.entries.size() - 1;
         var calls = new ArrayList<Call>();
@@ -531,7 +527,7 @@ public final class LineDispatch {
         return new StopPattern(start, UUID.nameUUIDFromBytes(pattern.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
     }
 
-    private static Call call(List<Call> calls, StopSnapshot stop) {
+    private static Call call(List<Call> calls, Timetable.Stop stop) {
         return stop == null ? null : calls.stream().filter(c -> c.entry() == stop.entryIndex()).findFirst().orElse(null);
     }
 
@@ -551,7 +547,7 @@ public final class LineDispatch {
             UUID id = member.train().trainId();
             var group = headways(member);
             headways.put(id, group);
-            if (line.holds(member.train().trainId()) || !member.train().liveState().isOperating()) {
+            if (line.holds(member.train().trainId()) || !member.train().isOperating()) {
                 continue;
             }
             for (Call call : member.calls()) {
@@ -598,9 +594,9 @@ public final class LineDispatch {
         var result = new HashMap<Integer, Spacing>();
         for (int i = 0; i < calls.size(); i++) {
             var call = calls.get(i);
-            String from = stationKey(StationRef.of(call.station()));
-            String to = stationKey(StationRef.of(calls.get((i + 1) % calls.size()).station()));
-            String previous = stationKey(StationRef.of(calls.get(Math.floorMod(i - 1, calls.size())).station()));
+            String from = stationKey(Timetable.Station.of(call.station()));
+            String to = stationKey(Timetable.Station.of(calls.get((i + 1) % calls.size()).station()));
+            String previous = stationKey(Timetable.Station.of(calls.get(Math.floorMod(i - 1, calls.size())).station()));
             if (plan != null && call.entry() >= 1 && call.entry() <= plan.stops().size()) {
                 from = DispatchTracks.stationGroup(plan.stops().get(call.entry() - 1));
                 to = DispatchTracks.stationGroup(plan.stops().get(call.entry() % plan.stops().size()));
@@ -673,7 +669,7 @@ public final class LineDispatch {
     /**
      * "Depart now" on the operation panel: the train standing at a station leaves as soon as it can. Its schedule's wait conditions
      * count as met, and the dwell, the spacing and priority holds, the section departure gate and the departure melody are skipped.
-     * A hold on the train or the line, a busy single line, signals and the door closing still apply. False when it does not stand.
+     * A hold on the train or the line, a booked departure time, a busy single line, signals and the door closing still apply. False when it does not stand.
      */
     public static boolean forceDeparture(Train train) {
         var at = train.getCurrentStation();
@@ -717,9 +713,10 @@ public final class LineDispatch {
         if (train.getCurrentStation() == null || Math.abs(train.speed) > 1e-4 || runtime.getSchedule() == null || runtime.paused) {
             return -1;
         }
+        long scheduledWait = Math.max(0, ScheduledDriving.departure(train) - now);
         int sequence = TrainBrakeRelease.sequenceLeft(train);
         if (sequence >= 0) {
-            return (sequence + TICKS - 1) / TICKS;
+            return (int) ((Math.max(scheduledWait, sequence) + TICKS - 1) / TICKS);
         }
         long wait = 0;
         if (runtime.state == ScheduleRuntime.State.POST_TRANSIT && runtime.currentEntry >= 0
@@ -753,7 +750,7 @@ public final class LineDispatch {
             // The dispatcher's times include the doors closing and the brake release, which the sequence below counts.
             wait = Math.max(wait, ready - now - TrainBrakeRelease.dispatchDelay(train, dwell * TICKS));
         }
-        return (int) ((wait + TrainBrakeRelease.sequenceTicks(train) + TICKS - 1) / TICKS);
+        return (int) ((Math.max(scheduledWait, wait + TrainBrakeRelease.sequenceTicks(train)) + TICKS - 1) / TICKS);
     }
 
     /**
@@ -807,7 +804,7 @@ public final class LineDispatch {
         return saved.spacing.getOrDefault(train.id, 0d);
     }
 
-    /** Navigator supplies arrivals. The managed departure also includes this mod's dwell and the current departure hold. */
+    /** The timetable supplies arrivals. The managed departure also includes this mod's dwell and the current departure hold. */
     public static long boardDeparture(Train train, int entry, long arrival, long published, boolean realtime, long boardNow) {
         if (arrival < 0 || train == null) {
             return published;
@@ -835,8 +832,8 @@ public final class LineDispatch {
             if (visit.priorityRelease != UNKNOWN) {
                 remaining = Math.max(remaining, visit.priorityRelease - control.gameTick());
             }
-            // Navigator may already have rolled the raw departure to the next cycle while this mod still holds this stop.
-            return boardNow + remaining;
+            // The timetable may already have rolled the raw departure to the next cycle while this mod still holds this stop.
+            return Math.max(boardNow + remaining, ScheduledDriving.departure(train));
         }
         if (realtime && visit != null && visit.matches(control, train)) {
             dwell = recoveredDwell(dwell, call.delay(), visit.spacingDelay);
@@ -848,33 +845,33 @@ public final class LineDispatch {
         return arrival < 0 || dwell == 0 ? published : Math.max(published, arrival + dwell * (long) TICKS);
     }
 
-    static boolean belongs(DispatchData.Line line, TrainSnapshot train) {
+    static boolean belongs(DispatchData.Line line, Timetable.TrainView train) {
         return (line.admin || line.owner.equals(train.ownerId())) && inDimension(line.dimension, train);
     }
 
-    private static boolean inDimension(String dimension, TrainSnapshot train) {
+    private static boolean inDimension(String dimension, Timetable.TrainView train) {
         return train.position().dimensions().size() <= 1 && train.position().dimension() != null
             && dimension.equals(train.position().dimension().toString());
     }
 
     static String status(DispatchData.Line line, Member member, DispatchPanel.Protection protection) {
         var train = member.train();
-        if (!belongs(line, train) || member.calls().isEmpty() || !train.liveState().isOperating()) {
+        if (!belongs(line, train) || member.calls().isEmpty() || !train.isOperating()) {
             return "outside";
         }
         var visit = visits.get(train.trainId());
         if (train.position().position() == null) {
             return "unknown";
         }
-        LiveTrainState state = train.liveState();
+        Timetable.Status state = train.status();
         if (line.enabled && line.holds(train.trainId())) {
             if (visit != null && visit.holding == HoldState.STOPPED) {
                 return "held";
             }
-            if (state == LiveTrainState.WAITING_FOR_SIGNAL || protection.signalWait()) {
+            if (state == Timetable.Status.WAITING_FOR_SIGNAL || protection.signalWait()) {
                 return "signal";
             }
-            return state == LiveTrainState.STALLED ? "stalled" : "stopping";
+            return state == Timetable.Status.STALLED ? "stalled" : "stopping";
         }
         if (protection.signalWait()) {
             return "signal";
@@ -1131,6 +1128,9 @@ public final class LineDispatch {
             return true;
         }
         if (level instanceof ServerLevel && RailServices.awaitingSchedulePublication(train)) {
+            return true;
+        }
+        if (level instanceof ServerLevel && ScheduledDriving.beforeBooking(train, level.getGameTime())) {
             return true;
         }
         var control = level instanceof ServerLevel ? eligible(train) : null;

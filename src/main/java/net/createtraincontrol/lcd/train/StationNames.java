@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * Kanji, hiragana and English spellings of Create station names, entered in the station block's screen. They belong to
- * the name, as Create schedules and Railways Navigator address stations by name: platforms sharing a name share them.
+ * the name, as Create schedules and the timetable address stations by name: platforms sharing a name share them.
  */
 public final class StationNames extends SavedData {
     /** Longest spelling, in code points. */

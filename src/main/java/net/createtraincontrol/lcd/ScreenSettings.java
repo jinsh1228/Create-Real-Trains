@@ -13,9 +13,9 @@ import java.util.Set;
 
 /**
  * Settings ordinary players may change on the bundled information screens: the station of a departure board, and on
- * the JR East style boards the signage Railways Navigator cannot supply (the platform's line name, English name, symbol
+ * the JR East style boards the signage the timetable cannot supply (the platform's line name, English name, symbol
  * and colour, the direction, English names and numbers of stations, English names of train types). The departures
- * themselves always come from Navigator; other data needs operator permission. The signed boards also take fonts from
+ * themselves always come from the timetable; other data needs operator permission. The signed boards also take fonts from
  * resource packs and a platform number, and the split boards can show only their header or only their LED rows.
  */
 public final class ScreenSettings {

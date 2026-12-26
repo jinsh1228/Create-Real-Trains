@@ -8,6 +8,8 @@ Create: Real Trains（CRT）の操作、製法、設定値を機能別にまと�
 
 最初に読むなら、[動力がある列車とない列車](train-traction.md#動力がある列車とない列車)と[シリコンと電子部品](materials.md)です。
 
+**Journey planner**　Use `/crtroute "West Yard" Central 30` to find the earliest arrival with at least 30 seconds for each transfer. Any player can search by station or station group. See [timetable setup](timetable.md) for operator commands.
+
 ## 設定ファイル
 
 CRTの設定は、ゲームを起動したまま書き換えて保存すると、その場で読み込み直します（0.1.64）。シングルプレイでもマルチプレイでも同じです。
@@ -35,6 +37,7 @@ CRTの設定は、ゲームを起動したまま書き換えて保存すると�
 | 運転HUD・マスコン・ドア・TASC・ZUIKI | [運転操作](mascon.md) |
 | サーバーラック・マイクロコンピュータ・情報接続ツール・冷却 | [共通制御コンピュータ](control-computer.md) |
 | 据置の液晶・情報表示・画像と動画の再生 | [液晶ディスプレイボード](lcd-display-board.md) |
+| 駅グループ・番線・時刻表・乗換検索 | [旅客案内と時刻表](timetable.md) · `/crtroute 新宿 品川` |
 | 路線運行の監視・間隔調整・遠隔停止 | [運行管理コンピュータ](railway-line-control.md) |
 | Steam 'n' Railsのモノレール | [運行管理と線路給電](railway-monorail.md) |
 | 種別・区間別の本数・単線・待避・折返し・直通・行先予約 | [物理路線・種別・区間別運行](railway-service-operation.md) |

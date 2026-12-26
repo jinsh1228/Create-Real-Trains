@@ -7,7 +7,8 @@ import com.simibubi.create.content.trains.schedule.destination.DestinationInstru
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import net.createtraincontrol.lcd.compat.RailwaysNavigator;
+import net.createtraincontrol.lcd.train.PassengerData;
+import net.createtraincontrol.timetable.Timetable;
 import net.createtraincontrol.lcd.train.StationDoors;
 import net.createtraincontrol.lcd.train.StationNames;
 import net.createtraincontrol.train.dispatch.DispatchPlans;
@@ -121,21 +122,22 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
 
     static PassengerInfo of(Train train, MinecraftServer server, DestinationNames.Route route, boolean backwards, String nextKey,
                             TrainVisionCycle cycle) {
-        var navigator=RailwaysNavigator.train(train.id);
-        var line=navigator.get("line") instanceof JsonObject value ? value : null;
+        var serviceInfo=PassengerData.train(train.id);
+        var line=serviceInfo.get("line") instanceof JsonObject value ? value : null;
         String title=text(line,"name"), rgb=text(line,"color");
-        var category=navigator.get("service") instanceof JsonObject value ? value : null;
+        var category=serviceInfo.get("service") instanceof JsonObject value ? value : null;
         var settings=train.carriages.getFirst().leadingBogey().bogeyData;
         if (title.isBlank()) {
             title=limit(train.name.getString());
             // The default vehicle name identifies the model, not the player's railway.
             if (title.equals("E235-12 山手線")) title="";
         }
-        var clock=RailwaysNavigator.clock();
-        int minutes=clock==null ? (int)((server.overworld().getDayTime()+6000)%24000*1440/24000) : clock.hour()*60+clock.minute();
+        var clock=net.createtraincontrol.screen.ClockSnapshot.world(server.overworld().getDayTime());
+        int minutes=clock.hour()*60+clock.minute();
         var known=StationNames.get(server);
         var doors=StationDoors.get(server);
         var current=DispatchPlans.atTechnicalStop(train)?null:train.getCurrentStation();
+        if (current!=null && Timetable.station(current.name).hidden()) current=null;
         var dest=DispatchPlans.technicalStop(train,train.runtime.currentEntry)?null:train.navigation.destination;
         boolean standing=current!=null && Math.abs(train.speed)<.002;
         var focus=standing ? current : dest;
@@ -144,11 +146,14 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         String kana=limit(known.of(focus==null ? nextKey : focus.name).kana());
         var stops=new ArrayList<Stop>();
         if (standing) stops.add(new Stop(route.current(),0,code(current.name)));
-        if (!route.next().ja().isBlank() && (!standing || !route.current().equals(route.next())))
+        if (!route.next().ja().isBlank() && !Timetable.station(nextKey).hidden() && (!standing || !route.current().equals(route.next())))
             stops.add(new Stop(route.next(),-1,code(nextKey)));
         var schedule=train.runtime.getSchedule();
         boolean loop=settings.getBoolean(LOOP) && schedule!=null && schedule.cyclic && !train.runtime.completed;
         if (schedule!=null && !train.runtime.completed) {
+            var journey = Timetable.journey(train.id).orElse(null);
+            var estimates = new java.util.HashMap<Integer, Timetable.Stop>();
+            if (journey != null) for (var visit : journey.stops()) estimates.put(visit.entryIndex(), visit);
             int size=schedule.entries.size();
             if (size>256) loop=false;
             DestinationNames.Name previous=null;
@@ -168,16 +173,23 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
                 if (!(schedule.entries.get(index).instruction instanceof DestinationInstruction instruction)
                         || DispatchPlans.technicalStop(train,index)) continue;
                 boolean terminus=DispatchPlans.arrivalOnly(train,index) || DispatchPlans.turnback(train,index);
-                String key=instruction.getFilter();
+                var call=estimates.get(index);
+                String key=call != null && call.station().isKnown() ? call.station().name() : instruction.getFilter();
                 if (key.contains("*") || key.contains("?")) {
                     var station=doors.uniqueStation(train.graph,instruction);
                     if (station==null) { loop=false; continue; }
                     key=station.name;
                 }
+                if (call != null ? call.station().hidden() : Timetable.station(key).hidden()) continue;
                 var station=DestinationNames.station(known,key);
                 if (station.ja().isBlank() || standing && k==0 && route.current().equals(station)) continue;
-                if (stops.isEmpty() || !stops.getLast().name.equals(station))
-                    stops.add(new Stop(station,-1,code(key)));
+                int eta=call == null || call.state() == Timetable.State.PASSED || train.runtime.paused
+                    || call.realtime().arrival() < 0 ? -1 : (int)Math.ceil(Math.max(0,call.realtime().arrival()-Timetable.now())/1200.0);
+                if (stops.isEmpty() || !stops.getLast().name.equals(station)) {
+                    stops.add(new Stop(station,eta,code(key)));
+                } else if (stops.getLast().eta() < 0 && eta >= 0) {
+                    stops.set(stops.size()-1,new Stop(station,eta,stops.getLast().code()));
+                }
                 if (terminus) { loop=false; break; }
             }
             loop=journey(stops,loop,previous);
@@ -190,18 +202,6 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
                     break;
                 }
             }
-            if (!train.runtime.paused && !schedule.entries.isEmpty() && train.throttle>0) {
-                int from=standing ? 1 : 0;
-                for (var prediction:train.runtime.submitPredictions()) {
-                    if (from>=stops.size()) break;
-                    if (prediction.ticks<0) continue;
-                    var station=DestinationNames.station(known,prediction.destination);
-                    if (station.equals(stops.get(from).name)) {
-                        stops.set(from,new Stop(station,(int)Math.ceil(prediction.ticks/1200.0),stops.get(from).code));
-                        from++;
-                    }
-                }
-            }
         }
         var ring=Ring.parse(loop ? settings.getString(ROUTE) : "");
         boolean custom=!ring.line.ja().isBlank();
@@ -209,24 +209,27 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         // Detect scheduled services first. Display-only overrides are applied after audio selection.
         var automatic=new ArrayList<StationTransfers.Entry>();
         var changes=new LinkedHashSet<DestinationNames.Name>();
-        if (focus!=null) for (var other:Create.RAILWAYS.trains.values()) {
-            if (other==train || other.graph!=train.graph || other.runtime.getSchedule()==null || other.runtime.completed) continue;
-            var entries=other.runtime.getSchedule().entries;
-            boolean calls=false;
-            for (int i=0;i<entries.size();i++) {
-                if (entries.get(i).instruction instanceof DestinationInstruction d && d.getFilter().equals(focus.name)
-                        && !DispatchPlans.technicalStop(other,i)) {calls=true;break;}
-            }
-            if (!calls) continue;
-            var info=RailwaysNavigator.train(other.id);
-            var otherLine=info.get("line") instanceof JsonObject node ? node : null;
-            String transfer=text(otherLine,"name");
-            if (transfer.isBlank()) transfer=limit(other.name.getString());
-            if (!transfer.isBlank() && !transfer.equals("E235-12 山手線") && !title.equals(transfer)) {
+        // Query the shared stop index. A transfer to a different platform of this station also counts.
+        if (focus!=null) {
+            var here=Timetable.station(focus.name);
+            var platforms=here.hasTag() ? Timetable.tag(here.tagId())
+                .map(tag -> tag.platforms().keySet()).orElse(java.util.Set.of(focus.name)) : java.util.Set.of(focus.name);
+            lookup: for (var platform:platforms) for (var visit:Timetable.visits(platform)) {
+                var other=Create.RAILWAYS.trains.get(visit.train().trainId());
+                if (other==null || other==train || other.graph!=train.graph || other.runtime.completed
+                        || !platform.equals(visit.stop().station().name())
+                        || !visit.train().isOperating() || visit.stop().station().hidden()
+                        || !net.createtraincontrol.train.dispatch.RailServices.passenger(other.id, visit.stop().entryIndex())
+                        || DispatchPlans.technicalStop(other,visit.stop().entryIndex())
+                        || DispatchPlans.arrivalOnly(other,visit.stop().entryIndex())) continue;
+                var outgoing=visit.stop().line();
+                String transfer=limit(outgoing.isKnown() ? outgoing.name() : other.name.getString());
+                if (transfer.isBlank() || transfer.equals("E235-12 山手線") || title.equals(transfer)) continue;
                 var name=DestinationNames.line(known,transfer);
-                if (changes.add(name)) automatic.add(new StationTransfers.Entry(name,"",rgb(text(otherLine,"color"),-1)));
+                if (changes.add(name)) automatic.add(new StationTransfers.Entry(name,"",
+                    outgoing.color() >>> 24 == 0 ? -1 : outgoing.color() & 0xffffff));
+                if (changes.size()==StationTransfers.LIMIT) break lookup;
             }
-            if (changes.size()==StationTransfers.LIMIT) break;
         }
         int finish=net.createrealtrain.E235Variant.finish(train);
         // A timetable can run a shuttle or be absent on either series.
@@ -249,7 +252,7 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         cycle.update(tick,focus==null ? null : focus.id,standing,train.navigation.distanceToDestination,Math.abs(train.speed));
         var information=e235 ? ServiceInformation.tick(train,tick,status,
             !emergency && supply!=E235Auxiliary.Supply.DARK,
-            NavigatorDelays.forTrain(server,train,lineName,changes),known) : ServiceInformation.OFF;
+            ServiceDelays.forTrain(server,train,lineName,changes),known) : ServiceInformation.OFF;
         return new PassengerInfo(lineName,color,text(category,"name"),rgb(text(category,"color"),color),minutes,
             backwards,cycle.approaching(),cycle.since(),
             emergency,loop,information,side,kana,List.copyOf(stops),List.copyOf(changes),connections,ring.heading,

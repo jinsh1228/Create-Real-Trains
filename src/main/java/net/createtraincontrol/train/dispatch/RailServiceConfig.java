@@ -61,7 +61,7 @@ record RailServiceConfig(Map<String, Route> routes, Map<String, Section> section
             var mapped = new LinkedHashMap<UUID, String>();
             categories.forEach((id, service) -> mapped.put(UUID.fromString(id), service));
             return new Route(key, uuid("route", key), name(obj, "name", key), color(obj), dimension(obj),
-                list(obj, "navigatorLines", 32, value -> UUID.fromString(value.getAsString())), Map.copyOf(mapped));
+                list(obj, obj.has("lines") ? "lines" : "navigatorLines", 32, value -> UUID.fromString(value.getAsString())), Map.copyOf(mapped));
         });
         var sections = keyed(root, "sections", 128, (key, obj) -> {
             var anchors = list(obj, "anchors", 24, value -> {

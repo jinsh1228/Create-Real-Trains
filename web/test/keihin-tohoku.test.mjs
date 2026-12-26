@@ -136,17 +136,17 @@ test('leg progress follows the remaining distance and resets on the next departu
   assert.equal(legProgress({ ...rapidTrain, status: 'at_station', currentStation: station('浜松町') }, buildRoute({ status: 'at_station' }), leg), null);
 });
 
-test('Navigator categories decide the train type before the screen config and passed stations', () => {
+test('CRT categories decide the train type before the screen config and passed stations', () => {
   const local = buildRoute(rapidTrain);
-  const navigator = { service: { source: 'createrailwaysnavigator', id: 'x', name: '特急', color: '#123456ff' } };
-  assert.deepEqual(serviceOf(navigator, { type: '快速' }, local), { ja: '特急', en: 'Limited Express', color: '#123456ff' });
+  const scheduled = { service: { source: 'create_real_trains', id: 'x', name: '特急', color: '#123456ff' } };
+  assert.deepEqual(serviceOf(scheduled, { type: '快速' }, local), { ja: '特急', en: 'Limited Express', color: '#123456ff' });
   assert.deepEqual(serviceOf({ service: { name: '臨時', color: null } }, {}, local), { ja: '臨時', en: '臨時', color: '#ff2000' });
   assert.deepEqual(serviceOf(null, { type: '普通' }, local), { ja: '普通', en: 'Local', color: '#00c8ff' });
   assert.deepEqual(serviceOf(null, {}, local), { ja: '各駅停車', en: 'Local', color: '#00c8ff' });
   assert.equal(serviceOf(null, {}, { ...local, rapid: true }).ja, '快速');
 });
 
-test('Navigator supplies the line colour and the terminus before the screen config', () => {
+test('CRT supplies the line colour and the terminus before the screen config', () => {
   const data = { destination: '浜松町', line: { color: '#112233' } };
   assert.equal(buildRoute(rapidTrain, data).line.color, '#112233');
   assert.equal(buildRoute(rapidTrain, data).destination.ja, '浜松町');

@@ -7,26 +7,21 @@ import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
-import de.mrjulsen.crn.api.core.CallDirection;
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.crn.api.core.query.BoardQuery;
-import de.mrjulsen.crn.api.core.ref.LineRef;
-import de.mrjulsen.crn.api.core.ref.StationRef;
-import de.mrjulsen.crn.api.core.snapshot.BoardEntry;
-import de.mrjulsen.crn.api.core.snapshot.JourneySnapshot;
-import de.mrjulsen.crn.api.core.snapshot.StopSnapshot;
-import de.mrjulsen.mcdragonlib.util.DLColor;
-import de.mrjulsen.mcdragonlib.util.time.DLTime;
-import de.mrjulsen.mcdragonlib.util.time.DLTimeOfDay;
-import de.mrjulsen.mcdragonlib.util.time.VanillaTimeSystem;
+import net.createtraincontrol.timetable.Timetable;
+import net.createtraincontrol.timetable.Timetable.Journey;
+import net.createtraincontrol.timetable.Timetable.Line;
+import net.createtraincontrol.timetable.Timetable.Station;
+import net.createtraincontrol.timetable.Timetable.State;
+import net.createtraincontrol.timetable.Timetable.Stop;
+import net.createtraincontrol.timetable.Timetable.Visit;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.createtraincontrol.compat.Mods;
 import net.createtraincontrol.lcd.network.StationPayloads;
 import net.createtraincontrol.train.dispatch.DispatchPlans;
 import net.createtraincontrol.train.dispatch.LineDispatch;
+import net.createtraincontrol.train.dispatch.RailServices;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -89,24 +84,17 @@ public final class StationBoards {
         var options = new ArrayList<StationPayloads.Option>();
         String filter = request.filter().strip().toLowerCase(Locale.ROOT);
         try {
-            if (!Mods.NAVIGATOR) {
-                if (!request.byTag()) {
-                    for (String name : TimetableBoards.stations()) {
-                        if (name.toLowerCase(Locale.ROOT).contains(filter)) {
-                            options.add(new StationPayloads.Option(new StationTarget("name", name).key(), name));
-                        }
-                    }
-                }
-            } else if (request.byTag()) {
-                for (var tag : RailwayBackendApi.getAllStationTags()) {
-                    String label = text(tag.getTagName().get());
-                    if (label.toLowerCase(Locale.ROOT).contains(filter)) {
-                        options.add(new StationPayloads.Option(new StationTarget("tag", tag.getId().toString()).key(), label));
+            if (request.byTag()) {
+                for (var tag : Timetable.stationTags()) {
+                    String label = text(tag.name());
+                    if (!tag.hidden() && label.toLowerCase(Locale.ROOT).contains(filter)) {
+                        options.add(new StationPayloads.Option(new StationTarget("tag", tag.id().toString()).key(), label));
                     }
                 }
             } else {
-                for (String name : RailwayBackendApi.getKnownStations()) {
-                    if (!name.isBlank() && name.length() <= StationTarget.MAX_NAME && name.toLowerCase(Locale.ROOT).contains(filter)) {
+                for (String name : Timetable.active() ? Timetable.knownStations() : TimetableBoards.stations()) {
+                    if (!name.isBlank() && name.length() <= StationTarget.MAX_NAME && name.toLowerCase(Locale.ROOT).contains(filter)
+                        && !Timetable.station(name).hidden()) {
                         options.add(new StationPayloads.Option(new StationTarget("name", name).key(), name));
                     }
                 }
@@ -129,7 +117,7 @@ public final class StationBoards {
         var cached = CACHE.get(target.key());
         if (cached == null || tick - cached.tick() >= 20) {
             var names = StationNames.get(player.getServer());
-            var board = Mods.NAVIGATOR ? load(target, names)
+            var board = Timetable.active() ? load(target, names)
                 : TimetableBoards.load(target, names, player.getServer().overworld().getDayTime());
             cached = new Cached(tick, board.toString());
             if (CACHE.size() >= MAX_TARGETS) CACHE.remove(CACHE.keySet().iterator().next());
@@ -139,47 +127,57 @@ public final class StationBoards {
     }
 
     public static JsonObject load(StationTarget target, StationNames names) {
-        long now = 0;
+        long now = Timetable.now();
         String label = target.value();
         if (!target.configured()) return snapshot(target, label, now, "unconfigured", List.of(), names);
         try {
-            now = RailwayBackendApi.getCurrentTime();
-            if (!RailwayBackendApi.isActive()) return snapshot(target, label, now, "inactive", List.of(), names);
-            var query = BoardQuery.defaults().withDuplicates(true).withCancelled(true).withoutDivertedAway(true);
-            long at = now;
-            java.util.function.Predicate<BoardEntry> late = entry -> entry.visitState() != de.mrjulsen.crn.api.core.StopVisitState.PASSED
-                && entry.realtime().departure() >= 0 && entry.realtime().departure() < at;
-            List<BoardEntry> entries;
+            if (!Timetable.active()) return snapshot(target, label, now, "inactive", List.of(), names);
+            List<Visit> entries;
             if (target.kind().equals("tag")) {
-                var tag = RailwayBackendApi.getStationTag(UUID.fromString(target.value())).orElse(null);
-                if (tag == null) return snapshot(target, label, now, "missing", List.of(), names);
-                label = tag.getTagName().get();
-                java.util.function.Predicate<BoardEntry> here = entry -> target.matchesPlatform(entry.platform());
-                entries = withLate(RailwayBackendApi.getBoard(tag, query.from(now).matching(here)),
-                    RailwayBackendApi.getBoard(tag, query.matching(here.and(late))));
+                UUID id = UUID.fromString(target.value());
+                var tag = Timetable.tag(id).orElse(null);
+                if (tag == null || tag.hidden()) return snapshot(target, label, now, "missing", List.of(), names);
+                label = tag.name();
+                entries = new ArrayList<>();
+                for (var name : tag.platforms().keySet()) {
+                    // The index also exposes the booked platform. A diverted departure belongs at its real platform only.
+                    for (var visit : Timetable.visits(name)) {
+                        if (name.equals(visit.stop().station().name())) entries.add(visit);
+                    }
+                }
             } else {
-                if (!RailwayBackendApi.getKnownStations().contains(target.value())) return snapshot(target, label, now, "missing", List.of(), names);
-                java.util.function.Predicate<BoardEntry> here = entry -> entry.station().name().equals(target.value())
-                    && target.matchesPlatform(entry.platform());
-                entries = withLate(RailwayBackendApi.getBoard(target.value(), query.from(now).matching(here)),
-                    RailwayBackendApi.getBoard(target.value(), query.matching(here.and(late))));
+                if (!Timetable.knownStations().contains(target.value()) || Timetable.station(target.value()).hidden()) {
+                    return snapshot(target, label, now, "missing", List.of(), names);
+                }
+                entries = Timetable.visits(target.value());
             }
             return snapshot(target, label, now, "ok", entries, names);
-        } catch (RuntimeException | LinkageError error) {
+        } catch (RuntimeException error) {
             report(error);
             return snapshot(target, label, now, "error", List.of(), names);
         }
     }
 
-    public static List<BoardEntry> departures(List<BoardEntry> entries) {
-        return departures(entries, entry -> entry.realtime().departure());
+    static List<Visit> departures(List<Visit> entries) {
+        return departures(entries, v -> v.stop().realtime().departure());
     }
 
-    private static List<BoardEntry> departures(List<BoardEntry> entries, java.util.function.ToLongFunction<BoardEntry> departure) {
-        var seen = new HashSet<UUID>();
-        return entries.stream().filter(entry -> departure.applyAsLong(entry) >= 0)
-                .sorted(Comparator.comparingLong(departure).thenComparing(BoardEntry::trainId))
-                .filter(entry -> seen.add(entry.trainId())).limit(MAX_ROWS).toList();
+    // Calculate dispatch corrections once per visit, not on every sort comparison.
+    private record Departure(Visit visit, long tick) {}
+
+    private static List<Visit> departures(List<Visit> entries, java.util.function.ToLongFunction<Visit> departure) {
+        var earliest = new HashMap<UUID, Departure>();
+        for (var entry : entries) {
+            if (entry.stop().state() == State.PASSED) continue;
+            long tick = departure.applyAsLong(entry);
+            if (tick < 0) continue;
+            var id = entry.train().trainId();
+            var old = earliest.get(id);
+            if (old == null || tick < old.tick()) earliest.put(id, new Departure(entry, tick));
+        }
+        return earliest.values().stream().sorted(Comparator.comparingLong(Departure::tick)
+                .thenComparing(d -> d.visit().train().trainId()))
+            .limit(MAX_ROWS).map(Departure::visit).toList();
     }
 
     /**
@@ -188,7 +186,7 @@ public final class StationBoards {
      * {@code destination} is the schedule's own text where it sets one, and {@code direction} the stations the
      * schedule signs the train as heading towards, both as {@link ScheduleSigns} reads them at this stop.
      */
-    public static JsonObject snapshot(StationTarget target, String label, long now, String status, List<BoardEntry> entries,
+    public static JsonObject snapshot(StationTarget target, String label, long now, String status, List<Visit> entries,
             StationNames names) {
         var result = new JsonObject();
         var identity = new JsonObject();
@@ -203,71 +201,75 @@ public final class StationBoards {
         var spelled = new JsonObject();
         result.add("stationNames", spelled);
         // A tag has no station name of its own: its board takes the spellings of the tagged station the trains call at.
-        var shown = departures(entries.stream().filter(entry -> target.matchesPlatform(entry.platform())
-            && (!target.kind().equals("name") || target.value().equals(entry.station().name()))
-            && passengerDeparture(entry))
-            .toList(), entry -> departureTick(entry, now));
-        var here = target.kind().equals("name") ? target.value() : shown.isEmpty() ? null : name(shown.get(0).station());
+        var shown = departures(entries.stream().filter(entry -> {
+            var station = entry.stop().station();
+            return !station.hidden() && target.matchesPlatform(station.platform())
+                && (target.kind().equals("name") ? target.value().equals(station.name()) : station.hasTag() && target.value().equals(station.tagId().toString()))
+                && passengerDeparture(entry);
+        }).toList(), entry -> departureTick(entry, now));
+        var here = target.kind().equals("name") ? target.value() : shown.isEmpty() ? null : name(shown.getFirst().stop().station());
         if (!names.of(here).isEmpty()) spelled.add(text(label), names.of(here).json());
         for (var entry : shown) {
             var row = new JsonObject();
             var stations = new LinkedHashMap<String, String>();
-            var train = Create.RAILWAYS.trains.get(entry.trainId());
-            var journey = train == null || entry.isCancelled() ? null : journey(train.id);
-            int call = callIndex(journey, entry.entryIndex(), entry.station());
+            var view = entry.train();
+            var stop = entry.stop();
+            var train = Create.RAILWAYS.trains.get(view.trainId());
+            var journey = entry.journey();
+            int call = callIndex(journey, stop.entryIndex(), stop.station());
             var signs = signs(entry);
-            var configured = net.createtraincontrol.train.dispatch.RailServices.upcoming(entry.trainId(), entry.entryIndex(), entry.category().id(), entry.line().id());
+            var configured = RailServices.upcoming(view.trainId(), stop.entryIndex(), stop.category().id(), stop.line().id());
             boolean customDestination = configured != null && !configured.destination().isEmpty();
             String destination = destinationText(entry, signs, configured);
-            stations.put(destination, !customDestination && signs.destination() == null ? name(entry.destination()) : destination);
+            stations.put(destination, !customDestination && signs.destination() == null ? name(stop.destination()) : destination);
             signs.directionStations().forEach(station -> stations.putIfAbsent(text(station), station));
-            row.addProperty("trainId", entry.trainId().toString());
-            row.addProperty("name", text(entry.trainName()));
+            row.addProperty("trainId", view.trainId().toString());
+            row.addProperty("name", text(view.trainName()));
             row.addProperty("destination", destination);
             row.addProperty("direction", signs.direction());
-            var service = entry.category();
+            var service = stop.category();
             boolean customService = configured != null && configured.id() != null;
-            int color = customService ? 0xff000000 | configured.color() : service.toNbt().getInt("Color");
+            int color = customService ? 0xff000000 | configured.color() : service.color();
             row.addProperty("service", customService ? text(configured.name()) : service.isKnown() ? text(service.name()) : null);
-            row.addProperty("serviceColor", color >>> 24 == 0 ? null : String.format(Locale.ROOT, "#%08x", (color << 8) | (color >>> 24)));
+            row.addProperty("serviceColor", PassengerData.color(color));
             // a type set in the dispatch plans: boards show its colours as set instead of picking their own
             row.addProperty("serviceColorSet", customService);
             row.addProperty("serviceLedColor", customService && configured.ledColor() >= 0
                 ? String.format(Locale.ROOT, "#%06x", configured.ledColor()) : null);
-            row.addProperty("platform", text(entry.platform()));
-            row.add("line", line(entry.line()));
-            if (entry.carriageCount() > 0) row.addProperty("carriages", entry.carriageCount());
+            row.addProperty("platform", text(stop.station().platform()));
+            row.add("line", line(stop.line()));
+            if (view.carriageCount() > 0) row.addProperty("carriages", view.carriageCount());
             else row.add("carriages", null);
             var via = new JsonArray();
-            for (var stop : publicStopovers(entry, train, journey, call)) {
+            for (var viaStop : publicStopovers(train, journey, call)) {
                 if (via.size() >= VIA_STOPS) break;
-                if (stop != null && stop.isKnown()) {
-                    via.add(text(stop.displayName()));
-                    stations.put(text(stop.displayName()), name(stop));
+                if (viaStop.isKnown()) {
+                    via.add(text(viaStop.displayName()));
+                    stations.put(text(viaStop.displayName()), name(viaStop));
                 }
             }
             row.add("via", via);
             var approachNames = new HashMap<String, String>();
-            var approach = approach(train, journey, call, approachNames);
+            var approach = train == null || view.cancelled() ? null : approach(train, journey, call, approachNames);
             row.add("approach", approach);
             if (approach != null) {
                 for (var station : approach.getAsJsonArray("stations")) stations.put(station.getAsString(), approachNames.get(station.getAsString()));
             }
-            long scheduled = LineDispatch.boardDeparture(train, entry.entryIndex(), entry.scheduled().arrival(), entry.scheduled().departure(), false, now);
+            long scheduled = LineDispatch.boardDeparture(train, stop.entryIndex(), stop.scheduled().arrival(), stop.scheduled().departure(), false, now);
             long estimated = departureTick(entry, now);
             row.addProperty("scheduledTime", time(scheduled));
             row.addProperty("departureTime", time(estimated));
             row.addProperty("departureTick", estimated);
             // where the train is for this call: standing at the platform, or on the last stretch in (from the station
             // before, or from the last train detector on the way, as the approach broadcast starts)
-            boolean standing = train != null && train.getCurrentStation() != null && !entry.isCancelled()
-                && (entry.visitState() == de.mrjulsen.crn.api.core.StopVisitState.CURRENT || train.getCurrentStation().name.equals(entry.station().name()));
+            boolean standing = train != null && train.getCurrentStation() != null && !view.cancelled()
+                && (stop.state() == State.CURRENT || train.getCurrentStation().name.equals(stop.station().name()));
             row.addProperty("standing", standing);
             row.addProperty("leaving", standing && net.createtraincontrol.announce.TrainBroadcasts.leavingSoon(train));
             row.addProperty("arriving", !standing && approach != null && approach.get("position").getAsDouble() == 0.5
-                && arriving(net.createtraincontrol.announce.TrainBroadcasts.lastStretch(train.id), entry.station()));
-            row.addProperty("cancelled", entry.isCancelled());
-            row.addProperty("delayed", scheduled >= 0 && estimated > scheduled && (entry.isDelayed(CallDirection.DEPARTURE) || estimated - scheduled >= 20));
+                && arriving(net.createtraincontrol.announce.TrainBroadcasts.lastStretch(train.id), stop.station()));
+            row.addProperty("cancelled", view.cancelled());
+            row.addProperty("delayed", scheduled >= 0 && estimated > scheduled && (view.delay() > 0 || estimated - scheduled >= 20));
             rows.add(row);
             var added = new ArrayList<String>();
             stations.forEach((shownAs, name) -> {
@@ -285,173 +287,130 @@ public final class StationBoards {
         return result;
     }
 
-    private static String destinationText(BoardEntry entry, ScheduleSigns.Signs signs, net.createtraincontrol.train.dispatch.RailServices.Sign configured) {
-        boolean custom = configured != null && !configured.destination().isEmpty();
-        return text(custom ? configured.destination() : signs.destination() == null ? entry.destinationText() : signs.destination());
+    private static String destinationText(Visit entry, ScheduleSigns.Signs signs, RailServices.Sign configured) {
+        if (configured != null && !configured.destination().isEmpty()) return text(configured.destination());
+        if (signs.destination() != null) return text(signs.destination());
+        var destination = entry.stop().destination();
+        return destination.isKnown() && !destination.hidden() ? text(destination.displayName()) : "";
     }
 
-    /** What the station board knows of a train's call at a station: whether it ends its section there, and where its next departure from there goes ("" if unknown). */
-    public record Call(boolean terminus, String departingDestination) { }
+    public record Call(boolean terminus, String departingDestination) {}
 
-    /** The call of {@code train} at the station named {@code station} that is current or next; null when Navigator is inactive, incompatible, or has none. */
+    /** Prefer the current visit over the closest estimated time. A loop can call at one platform twice. */
     public static Call call(Train train, String station) {
-        try {
-            if (!Mods.NAVIGATOR || train == null || !RailwayBackendApi.isActive()) return null;
-            long now = RailwayBackendApi.getCurrentTime();
-            // From a while back so a train already standing (arrival past) is still listed.
-            var query = BoardQuery.defaults().from(Math.max(0, now - 1200)).withDuplicates(true).withoutDivertedAway(true)
-                .matching(entry -> entry.trainId().equals(train.id) && entry.station().name().equals(station));
-            return call(RailwayBackendApi.getBoard(station, query), train.id, station, now);
-        } catch (RuntimeException | LinkageError error) {
-            return null;
-        }
+        if (train == null || !Timetable.active()) return null;
+        return call(Timetable.visits(station), train.id, station, Timetable.now());
     }
 
-    /** Picks the entry of {@code train} at {@code station} nearest to {@code now}; at a terminus the next originating entry there gives the departure. */
-    public static Call call(List<BoardEntry> entries, UUID train, String station, long now) {
-        var mine = entries.stream().filter(entry -> entry.trainId().equals(train) && entry.station().name().equals(station)).toList();
-        var current = mine.stream().min(Comparator.comparingLong(entry -> Math.abs(callTick(entry) - now))).orElse(null);
+    public static Call call(List<Visit> entries, UUID train, String station, long now) {
+        var mine = entries.stream().filter(entry -> entry.train().trainId().equals(train)
+            && entry.stop().state() != State.PASSED && !entry.stop().station().hidden()
+            && station.equals(entry.stop().station().name())).toList();
+        var current = mine.stream().min(Comparator.comparingInt((Visit e) -> e.stop().state() == State.CURRENT ? 0 : 1)
+            .thenComparingLong(e -> Math.abs(callTick(e) - now))).orElse(null);
         if (current == null) return null;
+        var stop = current.stop();
+        var body = Create.RAILWAYS.trains.get(train);
+        boolean terminal = DispatchPlans.turnback(body, stop.entryIndex()) || DispatchPlans.arrivalOnly(body, stop.entryIndex())
+            || sameStation(stop.station(), stop.destination())
+            || terminus(current.journey(), callIndex(current.journey(), stop.entryIndex(), stop.station()));
         var departing = current;
-        if (current.terminus() && !current.originating()) {
-            departing = mine.stream().filter(entry -> entry != current && entry.originating() && callTick(entry) >= callTick(current))
+        if (terminal && (sameStation(stop.station(), stop.destination()) || DispatchPlans.arrivalOnly(body, stop.entryIndex()))) {
+            departing = mine.stream().filter(e -> e != current && callTick(e) >= callTick(current) && passengerDeparture(e))
                 .min(Comparator.comparingLong(StationBoards::callTick)).orElse(null);
         }
-        return new Call(current.terminus(), departing == null ? "" : destinationText(departing, signs(departing),
-            net.createtraincontrol.train.dispatch.RailServices.upcoming(departing.trainId(), departing.entryIndex(), departing.category().id(), departing.line().id())));
+        if (departing == null) return new Call(true, "");
+        var next = departing.stop();
+        var configured = RailServices.upcoming(train, next.entryIndex(), next.category().id(), next.line().id());
+        return new Call(terminal, destinationText(departing, signs(departing), configured));
     }
 
-    private static long callTick(BoardEntry entry) {
-        long departure = entry.realtime().departure();
-        return departure >= 0 ? departure : entry.realtime().arrival();
+    private static long callTick(Visit entry) {
+        var times = entry.stop().realtime();
+        return times.departure() >= 0 ? times.departure() : times.arrival();
     }
 
-    private static boolean passengerDeparture(BoardEntry entry) {
-        var train = Create.RAILWAYS.trains.get(entry.trainId());
-        return !DispatchPlans.technicalStop(train, entry.entryIndex()) && !DispatchPlans.arrivalOnly(train, entry.entryIndex());
+    private static boolean passengerDeparture(Visit entry) {
+        var train = Create.RAILWAYS.trains.get(entry.train().trainId());
+        int index = entry.stop().entryIndex();
+        return !DispatchPlans.technicalStop(train, index) && !DispatchPlans.arrivalOnly(train, index)
+            && RailServices.passenger(entry.train().trainId(), index);
     }
 
-    private static long departureTick(BoardEntry entry, long now) {
-        long tick = LineDispatch.boardDeparture(Create.RAILWAYS.trains.get(entry.trainId()), entry.entryIndex(),
-            entry.realtime().arrival(), entry.realtime().departure(), true, now);
+    private static long departureTick(Visit entry, long now) {
+        var stop = entry.stop();
+        long tick = LineDispatch.boardDeparture(Create.RAILWAYS.trains.get(entry.train().trainId()), stop.entryIndex(),
+            stop.realtime().arrival(), stop.realtime().departure(), true, now);
         return notBefore(tick, entry, now);
     }
 
-    /** A call the train has not left yet does not leave before now, however late its prediction has become. */
-    static long notBefore(long tick, BoardEntry entry, long now) {
-        return tick >= 0 && tick < now && entry.visitState() != de.mrjulsen.crn.api.core.StopVisitState.PASSED ? now : tick;
-    }
-
-    /**
-     * The board's calls with the late ones put back. Asked for calls from now, Navigator rolls a call whose predicted
-     * departure has already gone by on to the train's next cycle; so a late train still standing at the station before
-     * (or on its way) dropped off the board, or showed a cycle later, until its prediction caught up. {@code late} are
-     * the calls not yet passed whose departure is past: they take the place of their rolled copies.
-     */
-    static List<BoardEntry> withLate(List<BoardEntry> upcoming, List<BoardEntry> late) {
-        if (late.isEmpty()) return upcoming;
-        var out = new ArrayList<BoardEntry>(late);
-        for (var entry : upcoming) {
-            if (late.stream().noneMatch(call -> call.trainId().equals(entry.trainId()) && call.entryIndex() == entry.entryIndex())) out.add(entry);
-        }
-        return out;
+    /** A visit still awaiting departure must stay visible even when its predicted time has passed. */
+    static long notBefore(long tick, Visit entry, long now) {
+        return tick >= 0 && tick < now && entry.stop().state() != State.PASSED ? now : tick;
     }
 
     /** What the train's schedule signs it as at the stop of this departure. */
-    private static ScheduleSigns.Signs signs(BoardEntry entry) {
-        var train = Create.RAILWAYS.trains.get(entry.trainId());
+    private static ScheduleSigns.Signs signs(Visit entry) {
+        var train = Create.RAILWAYS.trains.get(entry.train().trainId());
         var schedule = train == null ? null : train.runtime.getSchedule();
-        int stop = entry.entryIndex();
+        int stop = entry.stop().entryIndex();
         return schedule != null && stop >= 0 && stop < schedule.entries.size()
                 && schedule.entries.get(stop).instruction instanceof DestinationInstruction
                 ? ScheduleSigns.at(schedule, stop) : ScheduleSigns.Signs.NONE;
     }
 
-    private static JsonObject line(LineRef line) {
-        if (line == null || !line.isKnown() || !line.hasName()) return null;
+    private static JsonObject line(Line line) {
+        if (!line.isKnown() || line.name().isBlank()) return null;
         var result = new JsonObject();
         result.addProperty("name", text(line.name()));
-        result.addProperty("color", color(line.color()));
+        result.addProperty("color", PassengerData.color(line.color()));
         return result;
     }
 
-    private static String color(DLColor color) {
-        if (color == null || color.getAlpha() == 0) return null;
-        return String.format(Locale.ROOT, "#%02x%02x%02x%02x", color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
-    }
-
-    /** The Create station name behind a Navigator station, which a board may show under its tag name. */
     /** Whether the train is on the last stretch to {@code stop}'s station (see TrainBroadcasts#lastStretch). */
-    private static boolean arriving(com.simibubi.create.content.trains.station.GlobalStation stretch, StationRef stop) {
+    private static boolean arriving(com.simibubi.create.content.trains.station.GlobalStation stretch, Station stop) {
         return stretch != null && stretch.name.equals(name(stop));
     }
 
-    private static String name(StationRef station) {
+    private static String name(Station station) {
         return station == null || !station.isKnown() ? null : station.name();
     }
 
-    private static boolean same(StationRef a, StationRef b) {
+    private static boolean same(Station a, Station b) {
         return a != null && b != null && a.isKnown() && b.isKnown() && a.name().equals(b.name())
             && (!a.hasTag() || !b.hasTag() || a.tagId().equals(b.tagId()))
-            && java.util.Objects.equals(a.hasPlatform() ? a.platform() : null, b.hasPlatform() ? b.platform() : null);
+            && java.util.Objects.equals(a.platform(), b.platform());
     }
 
-    private static JourneySnapshot journey(UUID train) {
-        try {
-            return RailwayBackendApi.getJourney(train).map(StationBoards::shown).orElse(null);
-        } catch (RuntimeException | LinkageError error) {
-            report(error);
-            return null;
-        }
-    }
-
-    /**
-     * {@code journey} without its current stop when that is a station hidden from Navigator's boards (a signal box
-     * without passengers): Navigator keeps it in while the train heads for or stands at it, which put its name in the
-     * approach strip and, at the head of a section, hid where the section starts (its origin showed as a call).
-     */
-    public static JourneySnapshot shown(JourneySnapshot journey) {
-        int current = journey.currentStopIndex();
-        if (current < 0 || current >= journey.stops().size() || !hidden(journey.stops().get(current))) {
-            return journey;
-        }
-        int order = journey.stops().get(current).stopIndex();
-        java.util.function.UnaryOperator<List<StopSnapshot>> without = stops -> stops.stream().filter(stop -> stop.stopIndex() != order).toList();
-        var sections = journey.sections().stream().map(section -> new de.mrjulsen.crn.api.core.snapshot.SectionSnapshot(
-            section.index(), section.entryIndex(), section.line(), section.category(), section.origin(), section.destination(),
-            without.apply(section.stops()), -1, section.usable(), section.defaultSection(), section.includesNextSectionStart())).toList();
-        return new JourneySnapshot(journey.trainId(), journey.trainName(), journey.line(), journey.cyclic(), journey.totalDuration(),
-            without.apply(journey.stops()), sections, -1, journey.currentSectionIndex());
-    }
-
-    private static boolean hidden(StopSnapshot stop) {
-        var settings = de.mrjulsen.crn.data.settings.GlobalSettings.getInstance();
-        return java.util.stream.Stream.of(stop.stationFilter(), name(stop.scheduledStation()), name(stop.station()))
-            .anyMatch(name -> name != null && settings.isStationBlacklisted(name));
-    }
-
-    private static List<StationRef> publicStopovers(BoardEntry board, Train train, JourneySnapshot journey, int call) {
-        if (DispatchPlans.stopAt(train, board.entryIndex()) == null) {
-            return board.stopovers();
-        }
-        if (call < 0) {
-            return List.of();
-        }
+    private static boolean terminus(Journey journey, int index) {
         var stops = journey.stops();
-        var result = new ArrayList<StationRef>();
+        if (index < 0 || stops.size() < 2) return false;
+        if (!journey.cyclic() && index == stops.size() - 1) return true;
+        if ((!journey.cyclic() && index == 0) || stops.size() < 3) return false;
+        return sameStation(stops.get(Math.floorMod(index - 1, stops.size())).station(),
+            stops.get((index + 1) % stops.size()).station());
+    }
+
+    private static List<Station> publicStopovers(Train train, Journey journey, int call) {
+        if (call < 0) return List.of();
+        var stops = journey.stops();
+        var result = new ArrayList<Station>();
+        var departure = stops.get(call);
+        boolean managed = DispatchPlans.stopAt(train, departure.entryIndex()) != null;
         for (int distance = 1; distance < stops.size() && result.size() < VIA_STOPS; distance++) {
-            var stop = stops.get((call + distance) % stops.size());
-            if (!DispatchPlans.technicalStop(train, stop.entryIndex())) {
+            if (!journey.cyclic() && call + distance >= stops.size()) break;
+            int index = (call + distance) % stops.size();
+            var stop = stops.get(index);
+            if (stop.station().isKnown() && !stop.station().hidden() && !DispatchPlans.technicalStop(train, stop.entryIndex())) {
                 result.add(stop.station());
             }
-            if (DispatchPlans.turnback(train, stop.entryIndex())) {
-                break;
-            }
+            if (managed ? DispatchPlans.turnback(train, stop.entryIndex())
+                : terminus(journey, index) || sameStation(stop.station(), departure.destination())) break;
         }
         return result;
     }
 
-    private static int callIndex(JourneySnapshot journey, int entry, StationRef station) {
+    private static int callIndex(Journey journey, int entry, Station station) {
         if (journey != null) {
             for (int i = 0; i < journey.stops().size(); i++) {
                 var stop = journey.stops().get(i);
@@ -463,7 +422,7 @@ public final class StationBoards {
         return -1;
     }
 
-    private static JsonObject approach(Train train, JourneySnapshot journey, int target, Map<String, String> names) {
+    private static JsonObject approach(Train train, Journey journey, int target, Map<String, String> names) {
         if (target < 0 || train.runtime.paused || train.derailed) {
             return null;
         }
@@ -521,14 +480,14 @@ public final class StationBoards {
             if (live < 0 && journey.cyclic() && !stops.isEmpty()) live = 0;
         }
         boolean managed = DispatchPlans.stopAt(train, stops.get(target).entryIndex()) != null;
-        return routeApproach(stops.stream().map(StopSnapshot::station).toList(), target, journey.cyclic(), live, atStop,
-            i -> !managed && journey.isOrigin(stops.get(i)),
-            i -> managed ? DispatchPlans.turnback(train, stops.get(i).entryIndex()) : journey.isTerminus(stops.get(i)),
-            i -> !DispatchPlans.technicalStop(train, stops.get(i).entryIndex()), !managed, names);
+        return routeApproach(stops.stream().map(Stop::station).toList(), target, journey.cyclic(), live, atStop,
+            i -> !managed && !journey.cyclic() && i == 0,
+            i -> managed ? DispatchPlans.turnback(train, stops.get(i).entryIndex()) : terminus(journey, i),
+            i -> !stops.get(i).station().hidden() && !DispatchPlans.technicalStop(train, stops.get(i).entryIndex()), !managed, names);
     }
 
     /** Indices are visits in the schedule, so the same platform on the return leg is a different stop. */
-    static JsonObject routeApproach(List<StationRef> stops, int target, boolean cyclic, int live, boolean atStop,
+    static JsonObject routeApproach(List<Station> stops, int target, boolean cyclic, int live, boolean atStop,
             IntPredicate origin, IntPredicate terminal, IntPredicate passenger, boolean inferReversals, Map<String, String> names) {
         if (live < 0) {
             return null;
@@ -588,22 +547,13 @@ public final class StationBoards {
         return result;
     }
 
-    private static boolean sameStation(StationRef a, StationRef b) {
+    private static boolean sameStation(Station a, Station b) {
         return name(a) != null && name(b) != null && (a.name().equals(b.name())
             || a.hasTag() && b.hasTag() && a.tagId().equals(b.tagId()));
     }
 
     private static String time(long ticks) {
-        return ticks < 0 ? null : NavigatorTime.format(ticks);
-    }
-
-    /** On its own, as this class has to load without Navigator: the verifier looks DragonLib's time types up. */
-    private static final class NavigatorTime {
-        private static String format(long ticks) {
-            var system = DLTime.defaultTimeSystem();
-            var time = new DLTimeOfDay(DLTime.fromGameTicks(ticks, VanillaTimeSystem.INSTANCE), system);
-            return String.format(Locale.ROOT, "%02d:%02d", (int) time.getHourOfDay(system), (int) time.getMinuteOfHour(system));
-        }
+        return ticks < 0 ? null : Timetable.clock(ticks);
     }
 
     private static String text(String value) {
@@ -611,7 +561,7 @@ public final class StationBoards {
     }
 
     private static void report(Throwable error) {
-        if (!reportedError) LogUtils.getLogger().warn("CRT LCD could not read Navigator station boards", error);
+        if (!reportedError) LogUtils.getLogger().warn("CRT LCD could not read station boards", error);
         reportedError = true;
     }
 

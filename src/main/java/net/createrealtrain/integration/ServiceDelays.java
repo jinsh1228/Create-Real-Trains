@@ -2,8 +2,7 @@ package net.createrealtrain.integration;
 
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Train;
-import net.createtraincontrol.compat.Mods;
-import net.createtraincontrol.lcd.compat.PassengerNavigator;
+import net.createtraincontrol.timetable.Timetable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -15,24 +14,22 @@ import net.createrealtrain.integration.ServiceInformation.Cause;
 import net.createrealtrain.integration.ServiceInformation.Kind;
 import net.minecraft.server.MinecraftServer;
 
-/** Sample the Navigator disruption list once a second, never once per car or client. */
-final class NavigatorDelays {
+/** Sample service disruptions once a second, never once per car or client. */
+final class ServiceDelays {
     private record Report(UUID train, String line, int minutes, Cause cause) {}
     private record Frame(int tick, List<Report> reports) {}
     private static final Map<MinecraftServer,Frame> frames=new WeakHashMap<>();
-    private NavigatorDelays() {}
+    private ServiceDelays() {}
 
     static int minutes(long ticks) {
-        return Mods.NAVIGATOR ? PassengerNavigator.minutes(ticks) : (int) Math.clamp(Math.round(ticks * .06), 0, 1440);
+        return Timetable.minutes(ticks);
     }
 
     private static Frame read(int tick) {
-        try {
-            return new Frame(tick, PassengerNavigator.reports().stream()
-                .map(r -> new Report(r.train(), r.line(), r.minutes(), Cause.from(r.cause()))).toList());
-        } catch (LinkageError e) {
-            return new Frame(tick, List.of());
-        }
+        var reports = Timetable.trains().stream().filter(t -> !t.cancelled() && t.delay() > 0)
+            .map(t -> new Report(t.trainId(), t.hasLine() ? t.line().name() : "", minutes(t.delay()), Cause.from(t.cause())))
+            .filter(r -> r.minutes() > 0).toList();
+        return new Frame(tick, reports);
     }
 
     static int rank(boolean own, boolean sameGraph, String line, Name self, Collection<Name> transfers) {
@@ -44,9 +41,6 @@ final class NavigatorDelays {
     }
 
     static Bulletin forTrain(MinecraftServer server, Train train, Name self, Collection<Name> transfers) {
-        if (!Mods.NAVIGATOR) {
-            return ServiceInformation.NONE;
-        }
         Frame frame=frames.get(server);
         int tick=server.getTickCount();
         if (frame==null || tick-frame.tick>=20 || tick<frame.tick) {

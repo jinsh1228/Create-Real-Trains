@@ -35,7 +35,7 @@ public record DispatchPanel(String line, int color, String status, String time, 
     /**
      * One call of the shown stopping pattern.
      *
-     * @param name the station name as Railways Navigator shows it
+     * @param name the station name as shown in the timetable
      * @param station the Create station name, the same for both directions of a station
      * @param gap the last measured arrival interval at this call in seconds, or -1
      * @param dwell this stop's own target stop time in seconds, or -1 when it follows the line's
@@ -109,19 +109,50 @@ public record DispatchPanel(String line, int color, String status, String time, 
         }
     }
 
+    /** Optional detail on the selected train only. Absolute clock labels use the server's Minecraft day. */
+    public record Timing(String arrival, String departure, int delaySeconds, boolean coasting, boolean waiting) {
+        public static final Timing NONE = new Timing("", "", 0, false, false);
+
+        public boolean known() {
+            return !arrival.isEmpty() && !departure.isEmpty();
+        }
+
+        private CompoundTag save() {
+            var tag = new CompoundTag();
+            tag.putString("Arrival", arrival);
+            tag.putString("Departure", departure);
+            tag.putInt("DelaySeconds", delaySeconds);
+            tag.putBoolean("Coasting", coasting);
+            tag.putBoolean("Waiting", waiting);
+            return tag;
+        }
+
+        private static Timing load(CompoundTag tag) {
+            return new Timing(tag.getString("Arrival"), tag.getString("Departure"),
+                Math.max(0, tag.getInt("DelaySeconds")), tag.getBoolean("Coasting"), tag.getBoolean("Waiting"));
+        }
+    }
+
     /**
-     * A train as Railways Navigator tracks it. The board names a train by its destination and its number of cars; train
+     * A train on the dispatch monitor. The board names a train by its destination and its number of cars; train
      * details may include the registered service and section.
      *
      * @param position index along {@link #stops()}; fractions lie between two stops, {@link #OFF_MAP} is not drawn
      * @param stop the current station at a platform, otherwise the next stop; empty when unknown
-     * @param eta seconds until the next stop by Navigator's prediction; at a station, seconds until it leaves; -1 when unknown
-     * @param delay seconds behind the schedule by Navigator's prediction for that stop, or 0
-     * @param cars number of cars as Railways Navigator counts them, or 0 when unknown
+     * @param eta seconds until the next stop by the timetable prediction; at a station, seconds until it leaves; -1 when unknown
+     * @param delay seconds behind the schedule by the timetable prediction for that stop, or 0
+     * @param cars number of cars in the consist, or 0 when unknown
      */
     public record Train(String destination, float position, String state, String coordinates,
                         int kmh, String stop, boolean atStation, int eta, int delay, boolean held, boolean controllable,
-                        boolean selected, Protection protection, int cars, Run run, String name) {
+                        boolean selected, Protection protection, int cars, Run run, String name, Timing timing) {
+        public Train(String destination, float position, String state, String coordinates, int kmh, String stop,
+                     boolean atStation, int eta, int delay, boolean held, boolean controllable, boolean selected,
+                     Protection protection, int cars, Run run, String name) {
+            this(destination, position, state, coordinates, kmh, stop, atStation, eta, delay, held, controllable,
+                selected, protection, cars, run, name, Timing.NONE);
+        }
+
         public Train(String destination, float position, String state, String coordinates, int kmh, String stop,
                      boolean atStation, int eta, int delay, boolean held, boolean controllable, boolean selected,
                      Protection protection, int cars, Run run) {
@@ -214,6 +245,9 @@ public record DispatchPanel(String line, int color, String status, String time, 
             if (!train.name().isEmpty()) {
                 entry.putString("Name", train.name());
             }
+            if (train.timing().known()) {
+                entry.put("Timing", train.timing().save());
+            }
             trainsTag.add(entry);
         }
         tag.put("Trains", trainsTag);
@@ -239,7 +273,8 @@ public record DispatchPanel(String line, int color, String status, String time, 
                 train.getString("Stop"), train.getBoolean("AtStation"), train.getInt("Eta"), train.getInt("Delay"),
                 train.getBoolean("Held"), train.getBoolean("Controllable"), train.getBoolean("Selected"),
                 train.contains("Protection", Tag.TAG_COMPOUND) ? Protection.load(train.getCompound("Protection")) : Protection.NONE,
-                Math.clamp(train.getInt("Cars"), 0, 99), Run.load(train.getCompound("Run")), train.getString("Name")));
+                Math.clamp(train.getInt("Cars"), 0, 99), Run.load(train.getCompound("Run")), train.getString("Name"),
+                train.contains("Timing") ? Timing.load(train.getCompound("Timing")) : Timing.NONE));
         }
         return new DispatchPanel(tag.getString("Line"), tag.getInt("Color"), tag.getString("Status"), tag.getString("Time"), tag.getBoolean("LineChoice"),
             tag.getInt("Interval"), tag.getBoolean("Enabled"), tag.getBoolean("Stopped"), tag.getBoolean("Confirm"),

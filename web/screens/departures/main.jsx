@@ -7,7 +7,7 @@ const MESSAGES = {
   loading: ['運行情報を読み込み中', 'Loading departures…'],
   empty: ['発車予定はありません', 'No upcoming departures.'],
   missing: ['駅が見つかりません', 'Check the selected station name or tag.'],
-  inactive: ['運行情報を利用できません', 'Check Create Railways Navigator.'],
+  inactive: ['運行情報を利用できません', 'Waiting for the CRT timetable.'],
   error: ['運行情報を取得できません', 'Please try again later.'],
 };
 const STATUS = { scheduled: '予定', delayed: '遅れ', cancelled: '運休' };
@@ -35,7 +35,7 @@ function Departures() {
           <div class="platform">{row.platform}</div><div class="status">{STATUS[row.state]}</div>
         </div>)}</div>}
     </main>
-    <footer><span>発車時刻は予測です / Estimated times</span><span>{clock?.source === 'minecraft' ? 'Create' : 'Create Railways Navigator'}</span></footer>
+    <footer><span>発車時刻は予測です / Estimated times</span><span>Create: Real Trains</span></footer>
   </>;
 }
 

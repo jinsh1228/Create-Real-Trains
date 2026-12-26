@@ -12,7 +12,7 @@ Create: Real Trains（CRT）は、Createを前提とする単一の統合MOD（m
 | 現行仕様 | `docs/README.md` から機能別の文書へ進む |
 | 履歴・引き継ぎ | [changelog.md](./changelog.md)、`docs/archive/`。当時の未実装・旧数値を現行仕様と混同しない。CFS時代の版番号はCFSの版 |
 | ID・版 | `gradle.properties` と `CreateTrainControl.MOD_ID`。mod ID `create_real_trains`、Java パッケージは `net.createtraincontrol` と `net.createrealtrain`（`CreateRealTrain.register(bus)` を `CreateTrainControl` から呼び出す） |
-| 前提MOD | 必須はCreateだけ。Create Railways Navigator（DragonLib）・Create Diesel Generators（CDG）・Steam 'n' Rails・Sable・FramedBlocks・Copycats+ は任意依存。CMS は完全撤去済み。任意MODが1つも無くても起動・動作すること |
+| 前提MOD | 必須はCreateだけ。Create Diesel Generators（CDG）・Steam 'n' Rails・Sable・FramedBlocks・Copycats+ は任意依存。CMS は完全撤去済み。任意MODが1つも無くても起動・動作すること |
 | 任意MODの扱い | 任意MODのクラスは `compat/` の下と、そのMODがあるときだけ読み込むMixinから使う。有無は `compat/Mods` で判定する。レシピは `neoforge:mod_loaded` の条件で切り替える |
 | 材料 | 追加する鉱石はシリコンだけ。部品はCreateの工程か作業台で作り、専用の製造装置を追加しない（`docs/materials.md`） |
 | 旧ID互換 | `LegacyIds.renamed` が全レジストリへ `create_train_controlling_systems:*` および `createrealtrain:*` の別名を付与し、名前で保存するものは `LegacyIds.current` と `TrainScreens.current` で読み替える。既存ワールド互換のため、別名・旧 `SavedData` 名（`create_frontier_science_train_assemblies`, `createrealtrain_atos`, `createrealtrain_station_voices`, `createrealtrain_lcd_transfers`, `createrealtrain_platform_sos` 等）・旧設定ファイル名・車両NBT `E235MediaSource` 無視処理を維持する |

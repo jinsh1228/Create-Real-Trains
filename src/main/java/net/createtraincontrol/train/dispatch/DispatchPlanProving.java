@@ -27,9 +27,6 @@ import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackShape;
 
-import de.mrjulsen.crn.data.settings.GlobalSettings;
-import de.mrjulsen.crn.data.settings.StationTag;
-import de.mrjulsen.crn.data.settings.TagName;
 import net.createtraincontrol.block.entity.UnderfloorBlockEntity;
 import net.createtraincontrol.train.dispatch.DispatchPlanPayload.Status;
 import net.createmod.catnip.data.Couple;
@@ -542,11 +539,10 @@ public final class DispatchPlanProving {
         var server = level.getServer();
         var owner = new UUID(0, 1);
         var player = FakePlayerFactory.get(level, new GameProfile(owner, "PlanProving"));
-        var navigator = GlobalSettings.getInstance();
-        var route = navigator.createOrGetTrainLine("Plan Proving Loop");
+        var route = DispatchFixtures.line("Plan Proving Loop");
         var data = DispatchData.get(server);
         line = new DispatchData.Line(UUID.randomUUID(), owner, level.dimension().location().toString(), BlockPos.ZERO);
-        line.route = route.getId();
+        line.route = route.id();
         line.admin = true;
         line.powered = true;
         line.enabled = true;
@@ -554,7 +550,7 @@ public final class DispatchPlanProving {
         data.lines.put(line.computer, line);
         if (scenario().equals("through")) {
             branch = new DispatchData.Line(UUID.randomUUID(), owner, level.dimension().location().toString(), BlockPos.ZERO);
-            branch.route = navigator.createOrGetTrainLine("Plan Proving Branch").getId();
+            branch.route = DispatchFixtures.line("Plan Proving Branch").id();
             branch.admin = true;
             branch.powered = true;
             branch.enabled = true;
@@ -564,17 +560,17 @@ public final class DispatchPlanProving {
         data.setDirty();
         var saved = DispatchPlans.get(server);
         // Station tags group the platforms of one station; the infos are the platform numbers.
-        TAGS.put("Alpha", navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Alpha"), player, Map.of("Alpha", new StationTag.StationInfo("1")))).getId());
-        navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Mid"), player, Map.of("Mid 1", new StationTag.StationInfo("1"),
-            "Mid 2", new StationTag.StationInfo("2"), "Mid 3", new StationTag.StationInfo("3"))));
-        TAGS.put("Beta", navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Beta"), player, Map.of("Beta", new StationTag.StationInfo("1")))).getId());
+        TAGS.put("Alpha", DispatchFixtures.group("Alpha", Map.of("Alpha", "1")).id());
+        DispatchFixtures.group("Mid", Map.of("Mid 1", "1",
+            "Mid 2", "2", "Mid 3", "3"));
+        TAGS.put("Beta", DispatchFixtures.group("Beta", Map.of("Beta", "1")).id());
         DispatchTracks.refresh(data, saved, level.getGameTime());
         var alpha = STATIONS.get("Alpha").getStation();
         var mid = List.of(STATIONS.get("Mid 1").getStation(), STATIONS.get("Mid 2").getStation(), STATIONS.get("Mid 3").getStation());
         mid.forEach(platform -> STATION_NAMES.put(platform.id, platform.name));
         var beta = STATIONS.get("Beta").getStation();
         if (branch != null) {
-            TAGS.put("Spur", navigator.registerStationTag(new StationTag(UUID.randomUUID(), new TagName("Spur"), player, Map.of("Spur", new StationTag.StationInfo("1")))).getId());
+            TAGS.put("Spur", DispatchFixtures.group("Spur", Map.of("Spur", "1")).id());
             DispatchTracks.refresh(data, saved, level.getGameTime());
         }
         for (int rank = 1; rank <= 3; rank++) {

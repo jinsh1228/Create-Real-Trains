@@ -57,10 +57,8 @@ public class RailwayPonderPlugin implements PonderPlugin {
         helper.forComponents(ids("underfloor_ats"))
                 .addStoryBoard("train_ats", TrainProtectionPonderScenes::ats)
                 .addStoryBoard("speed_limit_sign", TrainProtectionPonderScenes::signs);
-        if (net.createtraincontrol.compat.Mods.NAVIGATOR) {
-            helper.forComponents(ids("rail_dispatch_computer", "lcd_display_board"))
-                    .addStoryBoard("rail_dispatch_computer", RailDispatchPonderScenes::control);
-        }
+        helper.forComponents(ids("rail_dispatch_computer", "lcd_display_board"))
+                .addStoryBoard("rail_dispatch_computer", RailDispatchPonderScenes::control);
         helper.forComponents(ids("lcd_display_board", "lcd_power_board", "micro_lcd_power_board"))
                 .addStoryBoard("lcd_display_board", DisplayBoardPonderScenes::board);
         helper.forComponents(ids("lcd_power_board", "micro_lcd_power_board"))

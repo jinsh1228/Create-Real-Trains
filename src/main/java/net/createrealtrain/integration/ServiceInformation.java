@@ -15,13 +15,16 @@ public final class ServiceInformation {
         UNKNOWN("",""), SIGNAL("信号トラブル","Signal trouble"),
         TRACK("線路支障","Track obstruction"), CONGESTION("列車詰まり","Train congestion"),
         TURNBACK("折返し列車の遅れ","Late incoming train"),
-        DWELL("停車時間の延長","Extended station stop");
+        DWELL("停車時間の延長","Extended station stop"),
+        WAITING("信号待ち","Waiting for a signal"), STALLED("列車の停止","Stopped train");
         final String ja,en;
         Cause(String ja,String en) { this.ja=ja; this.en=en; }
         static Cause from(String key) {
             return switch(key) {
                 case "signal_malfunction" -> SIGNAL;
+                case "signal" -> WAITING;
                 case "broken_track" -> TRACK;
+                case "stalled" -> STALLED;
                 case "platform_occupied","train_ahead","priority_other_train" -> CONGESTION;
                 case "previous_journey" -> TURNBACK;
                 case "extended_stop" -> DWELL;

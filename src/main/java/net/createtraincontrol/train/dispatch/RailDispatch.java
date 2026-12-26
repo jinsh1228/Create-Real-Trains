@@ -4,7 +4,7 @@ import net.createtraincontrol.computer.ControlComputerEntity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 
-/** Registers rail dispatch on the control computers and boards. Loaded only with Railways Navigator, whose lines it works from. */
+/** Registers rail dispatch on the control computers and boards. */
 public final class RailDispatch {
     private RailDispatch() { }
 

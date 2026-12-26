@@ -49,7 +49,7 @@ export function kindOf(row) {
   return `${service}${name && name.endsWith('号') ? name : ''}`;
 }
 
-/** The platform number: the signage's own, else the first departure's platform from Navigator without 「番線」. */
+/** The platform number: the signage's own, else the first departure's platform from CRT without 「番線」. */
 export function platformOf(data, rows) {
   const own = text(data?.platform);
   if (own) return own;

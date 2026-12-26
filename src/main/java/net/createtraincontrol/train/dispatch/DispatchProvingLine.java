@@ -25,8 +25,7 @@ import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackShape;
 import com.mojang.logging.LogUtils;
 
-import de.mrjulsen.crn.data.schedule.instruction.TravelSectionInstruction;
-import de.mrjulsen.crn.data.settings.GlobalSettings;
+import net.createtraincontrol.timetable.TravelSectionInstruction;
 import net.createtraincontrol.block.entity.UnderfloorBlockEntity;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
@@ -48,7 +47,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 /**
  * Opt-in proving run for the automatic dispatch control ({@code -PdispatchProving}, dedicated server in a fresh flat
  * world). It builds a one-way loop of native Create track with block signals and four stations, assembles three
- * diesel trains bunched together on a Navigator line, and measures the arrival intervals at every station: first
+ * diesel trains bunched together on a scheduled line, and measures the arrival intervals at every station: first
  * with the control off, then with it on at two target intervals. Never runs in ordinary saves.
  */
 public final class DispatchProvingLine {
@@ -412,12 +411,11 @@ public final class DispatchProvingLine {
     }
 
     private static void schedule(ServerLevel level) {
-        var settings = GlobalSettings.getInstance();
-        var route = settings.createOrGetTrainLine("Proving Loop");
+        var route = DispatchFixtures.line("Proving Loop");
         for (Train train : TRAINS) {
             List<ScheduleEntry> entries = new ArrayList<>();
             var section = new TravelSectionInstruction();
-            section.getData().putUUID(TravelSectionInstruction.NBT_TRAIN_LINE, route.getId());
+            section.getData().putUUID(TravelSectionInstruction.NBT_TRAIN_LINE, route.id());
             section.getData().putBoolean(TravelSectionInstruction.NBT_USABLE, true);
             entries.add(new ScheduleEntry(section, List.of()));
             for (String stop : STOPS) {
@@ -432,12 +430,12 @@ public final class DispatchProvingLine {
         var data = DispatchData.get(level.getServer());
         line = new DispatchData.Line(UUID.randomUUID(), TRAINS.getFirst().owner == null ? new UUID(0, 0) : TRAINS.getFirst().owner,
             level.dimension().location().toString(), BlockPos.ZERO);
-        line.route = route.getId();
+        line.route = route.id();
         line.admin = true;
         line.powered = true;
         data.lines.put(line.computer, line);
         data.setDirty();
-        LogUtils.getLogger().info("DISPATCH PROVING scheduled {} trains on Navigator line {}", TRAINS.size(), route.getId());
+        LogUtils.getLogger().info("DISPATCH PROVING scheduled {} trains on line {}", TRAINS.size(), route.id());
     }
 
     // ---- building helpers (native Create track, after the long railway world builder) ----

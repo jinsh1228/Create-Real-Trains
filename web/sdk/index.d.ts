@@ -30,13 +30,13 @@ export interface TrainEvent {
 export interface Train {
   id: string;
   name: string;
-  service: { source: 'createrailwaysnavigator'; id: string; name: string; color: string | null } | null;
-  /** Railways Navigator's line of the running service; null without one. */
+  service: { source: 'create_real_trains'; id: string; name: string; color: string | null } | null;
+  /** The timetable's line of the running service; null without one. */
   line: { id: string; name: string; color: string | null } | null;
   /**
-   * Where the train is signed for. `name` is Railways Navigator's terminus of the running service. `label` is the text to
+   * Where the train is signed for. `name` is the timetable's terminus of the running service. `label` is the text to
    * show: the schedule's own destination (Create's Update Schedule Title instruction) when `custom` is true, else the
-   * terminus under its Navigator tag name. Null without a schedule.
+   * terminus under its station group name. Null without a schedule.
    */
   destination: { name: string; label: string; platform: string | null; custom: boolean } | null;
   /**
@@ -96,7 +96,7 @@ export interface Train {
 }
 
 export interface Clock {
-  source: 'createrailwaysnavigator' | 'minecraft' | 'pc';
+  source: 'minecraft' | 'pc';
   hour: number;
   minute: number;
   second: number;
@@ -108,7 +108,7 @@ export interface Clock {
 export interface Departure {
   trainId: string;
   name: string;
-  /** Dispatch assignment, the schedule's destination text at this stop, or Navigator's, in that order. */
+  /** Dispatch assignment, the schedule's destination text at this stop, or the timetable's, in that order. */
   destination: string | null;
   /** The schedule's direction at this stop, as `Train.direction`. */
   direction: string | null;

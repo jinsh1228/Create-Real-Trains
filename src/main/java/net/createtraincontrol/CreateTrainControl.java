@@ -18,7 +18,7 @@ import net.neoforged.neoforge.common.NeoForge;
 /**
  * Create: Real Trains. Train traction, underfloor equipment, cabs, train LCDs, rail dispatch and railway power,
  * taken over from Create: Frontier Science. It needs Create; what works with other mods is behind
- * the flags of {@link Mods}. Rail dispatch runs on this mod's control computers with Railways Navigator's lines.
+ * the flags of {@link Mods}. Rail dispatch and passenger information share the server timetable.
  */
 @Mod(CreateTrainControl.MOD_ID)
 public class CreateTrainControl {
@@ -48,6 +48,7 @@ public class CreateTrainControl {
             net.createtraincontrol.announce.audio.AudioPackets.registerPayloads(event.registrar("2")));
         modEventBus.addListener(net.createtraincontrol.announce.BroadcastRules::register);
         modEventBus.addListener(net.createtraincontrol.announce.PlatformSpeakerBlock::register);
+        net.createtraincontrol.timetable.Timetable.register();
         NeoForge.EVENT_BUS.addListener(net.createtraincontrol.announce.TrainSignals::onServerTick);
         NeoForge.EVENT_BUS.addListener(net.createtraincontrol.announce.TrainBroadcasts::onServerTick);
         NeoForge.EVENT_BUS.addListener(net.createtraincontrol.announce.TrainBroadcasts::started);
@@ -59,13 +60,11 @@ public class CreateTrainControl {
         modEventBus.addListener(net.createtraincontrol.computer.RackCoolingPorts::registerCapabilities);
         modEventBus.addListener(net.createtraincontrol.displayboard.MediaUrlPayload::register);
         net.createrealtrain.CreateRealTrain.register(modEventBus);
-        if (Mods.NAVIGATOR) {
-            NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.RailServiceCommands::register);
-            NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.LineDispatch::tick);
-            NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.LineDispatch::started);
-            NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.LineDispatch::stopped);
-            net.createtraincontrol.train.dispatch.RailDispatch.register(modEventBus);
-        }
+        NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.RailServiceCommands::register);
+        NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.LineDispatch::tick);
+        NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.LineDispatch::started);
+        NeoForge.EVENT_BUS.addListener(net.createtraincontrol.train.dispatch.LineDispatch::stopped);
+        net.createtraincontrol.train.dispatch.RailDispatch.register(modEventBus);
     }
 
     public static ResourceLocation location(String path) {

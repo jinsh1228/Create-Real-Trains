@@ -57,10 +57,10 @@ test('station updates are optional, preserve train state and unsubscribe without
   assert.equal(values.length, 3);
 });
 
-test('clock API follows Navigator events, preserves train, and falls back to local PC time', () => {
+test('clock API follows CRT events, preserves train, and falls back to local PC time', () => {
   globalThis.window = new EventTarget();
-  const clock = { source: 'createrailwaysnavigator', hour: 6, minute: 0, second: 0,
-    text: '06:00:00', navigatorTicks: 0, timeZone: null };
+  const clock = { source: 'minecraft', hour: 6, minute: 0, second: 0,
+    text: '06:00:00', navigatorTicks: null, timeZone: null };
   globalThis.trainlcd = { data: {}, train: null, clock };
   assert.equal(getClock(), clock);
   const values = [];

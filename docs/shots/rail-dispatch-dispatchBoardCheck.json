@@ -2,6 +2,14 @@
  "flag": "-PdispatchBoardCheck",
  "shots": [
   {
+   "name": "dispatch-coasting",
+   "output": "docs/images/dispatch-coasting.png"
+  },
+  {
+   "name": "dispatch-booked",
+   "output": "docs/images/dispatch-booked.png"
+  },
+  {
    "name": "dispatch-small",
    "output": "docs/images/rail-dispatch-board-small.png"
   },

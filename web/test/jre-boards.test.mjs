@@ -8,7 +8,7 @@ const entry = (id, fields) => ({ trainId: id, departureTick: 1, departureTime: '
   service: '各駅停車', platform: '1', ...fields });
 const data = { station: { kind: 'name', value: '蒲田', platform: '1' } };
 
-test('departure rows carry Navigator line, cars, later stops and a bounded approach', () => {
+test('departure rows carry CRT line, cars, later stops and a bounded approach', () => {
   const rows = boardFor(data, station([
     entry('a', { line: { name: '京浜東北線', color: '#00b2e5ff' }, carriages: 10, via: ['川崎', '', 3],
       approach: { stations: ['大森', '大井町'], position: 1.5 } }),
@@ -21,12 +21,12 @@ test('departure rows carry Navigator line, cars, later stops and a bounded appro
   assert.deepEqual([rows[2].line, rows[2].via, rows[2].approach], [null, [], null]);
 });
 
-test('Navigator colours fall on the three LED colours', () => {
+test('CRT colours fall on the three LED colours', () => {
   assert.deepEqual(['#e60012', '#f68b1e', '#ffd400', '#00b2e5', '#80c241', '#f15a22ff', '#888888', null].map(ledColor),
     [LED.red, LED.orange, LED.orange, LED.green, LED.green, LED.orange, LED.orange, LED.orange]);
 });
 
-test('the header uses the operator line, then the first Navigator line, and lists other lines served', () => {
+test('the header uses the operator line, then the first CRT line, and lists other lines served', () => {
   const rows = boardFor(data, station([entry('a', { line: { name: '湘南新宿ライン', color: '#f15a22ff' } }),
     entry('b', { line: { name: '上野東京ライン' } }), entry('c', { line: { name: '湘南新宿ライン' } })])).rows;
   const own = headerLine({ line: { name: '高崎線', en: 'Takasaki Line' } }, rows);

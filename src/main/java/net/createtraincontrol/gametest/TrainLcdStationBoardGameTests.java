@@ -4,19 +4,8 @@ import net.createtraincontrol.CreateTrainControl;
 
 import net.createtraincontrol.lcd.train.*;
 
-import de.mrjulsen.crn.api.core.StopVisitState;
-import de.mrjulsen.crn.api.core.ref.LineRef;
-import de.mrjulsen.crn.api.core.ref.StationRef;
-import de.mrjulsen.crn.api.core.ref.TrainCategoryRef;
-import de.mrjulsen.crn.api.core.snapshot.BoardEntry;
-import de.mrjulsen.crn.core.timing.StopTimes;
-import de.mrjulsen.crn.core.train.ServiceState;
-import de.mrjulsen.crn.data.settings.StationTag;
-import de.mrjulsen.mcdragonlib.util.DLColor;
-import de.mrjulsen.mcdragonlib.util.time.DLTime;
-import de.mrjulsen.mcdragonlib.util.time.TimeContext;
-import de.mrjulsen.mcdragonlib.util.time.VanillaTimeSystem;
-import de.mrjulsen.mcdragonlib.util.time.format.TimeFormat24Hours;
+import net.createtraincontrol.timetable.Timetable;
+import net.createtraincontrol.timetable.Timetable.*;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -32,11 +21,11 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public final class TrainLcdStationBoardGameTests {
     @GameTest(template = "test_empty")
-    public static void exposesNavigatorTimesPlatformsAndKnownCancellationWithoutInventingMissingData(GameTestHelper helper) {
-        var station = new StationRef("Central 1", "Central", UUID.randomUUID(), new StationTag.StationInfo("1"));
-        var category = new TrainCategoryRef(UUID.randomUUID(), "快速", DLColor.fromInt(0xff123456));
-        var entry = entry(station, category, "Train", "Harbour", ServiceState.DISRUPTED,
-                new StopTimes(0, 6000, 6000));
+    public static void exposesTimetableTimesPlatformsAndKnownCancellationWithoutInventingMissingData(GameTestHelper helper) {
+        var station = new Station("Central 1", "Central", UUID.randomUUID(), "1", false);
+        var category = new Category(UUID.randomUUID(), "快速", 0xff123456);
+        var entry = entry(station, category, "Train", "Harbour", true,
+                new Times(0, 6000));
         var target = new StationTarget("name", "Central 1", "1");
         var names = new StationNames();
         names.set("Central 1", new StationNames.Spellings("中央", "ちゅうおう", "Central"));
@@ -44,23 +33,20 @@ public final class TrainLcdStationBoardGameTests {
         var data = StationBoards.snapshot(target, "Central 1", 100, "ok", List.of(entry), names);
         helper.assertTrue(data.getAsJsonObject("stationNames").getAsJsonObject("Central 1").get("kana").getAsString().equals("ちゅうおう")
                         && data.getAsJsonObject("stationNames").size() == 1,
-                "The board's own station must carry its spellings; a destination Navigator cannot name gets none");
+                "The board's own station must carry its spellings; a destination the timetable cannot name gets none");
         var row = data.getAsJsonArray("entries").get(0).getAsJsonObject();
-        helper.assertTrue(data.get("now").getAsLong() == 100 && data.get("status").getAsString().equals("ok"), "Must retain the Navigator time base and board status");
+        helper.assertTrue(data.get("now").getAsLong() == 100 && data.get("status").getAsString().equals("ok"), "Must retain the timetable time base and board status");
         helper.assertTrue(row.get("platform").getAsString().equals("1") && row.get("destination").getAsString().equals("Harbour"), "Must expose the selected call's platform and destination");
         helper.assertTrue(row.get("service").getAsString().equals("快速") && row.get("serviceColor").getAsString().equals("#123456ff"), "Must use the call's departure category and CSS color");
         helper.assertTrue(row.get("cancelled").getAsBoolean() && row.get("delayed").getAsBoolean(), "Known cancellations and departure delays must reach the board");
-        String expected = DLTime.fromGameTicks(10000, VanillaTimeSystem.INSTANCE)
-                .format(TimeFormat24Hours.INSTANCE, TimeContext.INGAME, DLTime.defaultTimeSystem());
-        helper.assertTrue(row.get("departureTime").getAsString().equals(expected), "Departure time must use Navigator's formatter/time system");
-        helper.assertTrue(row.get("carriages").getAsInt() == 2, "Must expose Navigator's carriage count");
+        String expected = Timetable.clock(10000);
+        helper.assertTrue(row.get("departureTime").getAsString().equals(expected), "Departure time must use the timetable's formatter/time system");
+        helper.assertTrue(row.get("carriages").getAsInt() == 2, "Must expose the timetable's carriage count");
         helper.assertTrue(row.get("line").isJsonNull() && row.getAsJsonArray("via").isEmpty(), "Unknown lines and stopovers must stay empty");
-        helper.assertTrue(row.get("approach").isJsonNull(), "A train Navigator does not track must not get an invented position");
-        var line = new LineRef(UUID.randomUUID(), "京浜東北線", DLColor.fromInt(0xff00b2e5));
-        var lined = new BoardEntry(UUID.randomUUID(), UUID.randomUUID(), "Train", 10, line, category, line, category, station, station,
-                StationRef.NONE, "Harbour", StationRef.NONE, StopTimes.UNKNOWN, new StopTimes(9000, 10000, 10000), ServiceState.IN_SERVICE,
-                StopVisitState.UPCOMING, 1, 0, false, false, false,
-                List.of(StationRef.of("Foundry"), StationRef.NONE, StationRef.of("Harbour")), List.of());
+        helper.assertTrue(row.get("approach").isJsonNull(), "A train the timetable does not track must not get an invented position");
+        var line = new Line(UUID.randomUUID(), "京浜東北線", 0xff00b2e5, List.of());
+        var lined = visit(UUID.randomUUID(), station, category, "Train", "Harbour", false,
+            UNKNOWN, 1, 10000, line, List.of(Station.of("Foundry"), Station.NONE, Station.of("Harbour")));
         var linedBoard = StationBoards.snapshot(target, "Central 1", 100, "ok", List.of(lined), names);
         var linedRow = linedBoard.getAsJsonArray("entries").get(0).getAsJsonObject();
         var foundry = linedBoard.getAsJsonObject("stationNames").getAsJsonObject("Foundry");
@@ -69,32 +55,31 @@ public final class TrainLcdStationBoardGameTests {
                 "Later stops must carry the spellings entered for them, and only those");
         helper.assertTrue(linedRow.getAsJsonObject("line").get("name").getAsString().equals("京浜東北線")
                         && linedRow.getAsJsonObject("line").get("color").getAsString().equals("#00b2e5ff"),
-                "Must expose the departure's Navigator line name and CSS color");
+                "Must expose the departure's the timetable line name and CSS color");
         helper.assertTrue(linedRow.get("carriages").getAsInt() == 10 && linedRow.getAsJsonArray("via").size() == 2
                         && linedRow.getAsJsonArray("via").get(0).getAsString().equals("Foundry"),
                 "Must expose the carriage count and the known later stops in order");
         var unknown = StationBoards.snapshot(target, "Central 1", 100, "ok", List.of(
-                entry(station, TrainCategoryRef.NONE, "Train", "Harbour", ServiceState.IN_SERVICE, StopTimes.UNKNOWN)), names);
+                entry(station, Category.NONE, "Train", "Harbour", false, UNKNOWN)), names);
         var unknownRow = unknown.getAsJsonArray("entries").get(0).getAsJsonObject();
         helper.assertTrue(unknownRow.get("scheduledTime").isJsonNull() && unknownRow.get("service").isJsonNull(), "Unknown scheduled times and categories must remain unknown");
         var missing = StationBoards.load(new StationTarget("tag", UUID.randomUUID().toString(), "1"), names);
         helper.assertTrue(missing.get("status").getAsString().equals("missing") && missing.getAsJsonArray("entries").isEmpty(), "A deleted or unknown tag must not bind to another station");
-        var large = new ArrayList<BoardEntry>();
-        for (int i = 0; i < 20; i++) large.add(entry(station, category, "\0".repeat(256), "\0".repeat(256), ServiceState.IN_SERVICE, StopTimes.UNKNOWN));
+        var large = new ArrayList<Visit>();
+        for (int i = 0; i < 20; i++) large.add(entry(station, category, "\0".repeat(256), "\0".repeat(256), false, UNKNOWN));
         var bounded = StationBoards.snapshot(target, "Central 1", 100, "ok", large, names);
         helper.assertTrue(bounded.getAsJsonArray("entries").size() < 20
                         && bounded.toString().getBytes(StandardCharsets.UTF_8).length <= StationPayloads.MAX_JSON,
                 "Oversized replies must retain the first departures within their UTF-8 byte budget");
-        var spelledOut = new ArrayList<BoardEntry>();
+        var spelledOut = new ArrayList<Visit>();
         for (int train = 0; train < 8; train++) {
-            var via = new ArrayList<StationRef>();
+            var via = new ArrayList<Station>();
             for (int stop = 0; stop < 8; stop++) {
-                via.add(StationRef.of("Stop " + train + "-" + stop));
+                via.add(Station.of("Stop " + train + "-" + stop));
                 names.set("Stop " + train + "-" + stop, new StationNames.Spellings("駅".repeat(64), "え".repeat(64), "S".repeat(64)));
             }
-            spelledOut.add(new BoardEntry(UUID.randomUUID(), UUID.randomUUID(), "Train", 10, LineRef.NONE, category, LineRef.NONE, category,
-                    station, station, StationRef.NONE, "Harbour", StationRef.NONE, StopTimes.UNKNOWN, new StopTimes(9000, 10000 + train, 10000 + train),
-                    ServiceState.IN_SERVICE, StopVisitState.UPCOMING, 1, 0, false, false, false, via, List.of()));
+            spelledOut.add(visit(UUID.randomUUID(), station, category, "Train", "Harbour", false,
+                UNKNOWN, 1, 10000 + train, Line.NONE, via));
         }
         var trimmed = StationBoards.snapshot(target, "Central 1", 100, "ok", spelledOut, names);
         int rows = trimmed.getAsJsonArray("entries").size();
@@ -107,10 +92,10 @@ public final class TrainLcdStationBoardGameTests {
     @GameTest(template = "test_empty")
     public static void sameNamedPlatformsAreAlwaysIsolated(GameTestHelper helper) {
         UUID tag = UUID.randomUUID();
-        var first = new StationRef("Central", "Central", tag, new StationTag.StationInfo("1"));
-        var second = new StationRef("Central", "Central", tag, new StationTag.StationInfo("2A"));
-        var entries = List.of(entry(second, TrainCategoryRef.NONE, "Second route", "Forest", ServiceState.IN_SERVICE, StopTimes.UNKNOWN),
-            entry(first, TrainCategoryRef.NONE, "First route", "Harbour", ServiceState.IN_SERVICE, StopTimes.UNKNOWN));
+        var first = new Station("Central", "Central", tag, "1", false);
+        var second = new Station("Central", "Central", tag, "2A", false);
+        var entries = List.of(entry(second, Category.NONE, "Second route", "Forest", false, UNKNOWN),
+            entry(first, Category.NONE, "First route", "Harbour", false, UNKNOWN));
         var target = new StationTarget("name", "Central", "2A");
         var shown = StationBoards.snapshot(target, "Central", 100, "ok", entries, new StationNames()).getAsJsonArray("entries");
         helper.assertTrue(shown.size() == 1 && shown.get(0).getAsJsonObject().get("name").getAsString().equals("Second route"),
@@ -120,10 +105,10 @@ public final class TrainLcdStationBoardGameTests {
             "A station tag is also filtered by the required platform");
         var byName = StationBoards.snapshot(new StationTarget("name", "Central"), "Central", 100, "ok", entries, new StationNames());
         helper.assertTrue(byName.getAsJsonArray("entries").size() == 2, "An exact station name needs no platform to publish departures");
-        var untagged = List.of(entry(StationRef.of("Halt"), TrainCategoryRef.NONE, "Halt route", "Harbour", ServiceState.IN_SERVICE, StopTimes.UNKNOWN));
+        var untagged = List.of(entry(Station.of("Halt"), Category.NONE, "Halt route", "Harbour", false, UNKNOWN));
         helper.assertTrue(StationBoards.snapshot(new StationTarget("name", "Halt", "1"), "Halt", 100, "ok", untagged, new StationNames())
                 .getAsJsonArray("entries").size() == 1,
-            "A named station whose platform Navigator does not know still shows its own departures");
+            "A named station whose platform the timetable does not know still shows its own departures");
         helper.assertTrue(!new StationTarget("tag", tag.toString(), "1").matchesPlatform(null),
             "A station tag still needs the tagged platform");
         var several = new StationTarget("tag", tag.toString(), "1, 2・3");
@@ -137,30 +122,37 @@ public final class TrainLcdStationBoardGameTests {
 
     @GameTest(template = "test_empty")
     public static void callTellsTerminusAndNextDepartureDestination(GameTestHelper helper) {
-        var a = StationRef.of("A");
-        var category = TrainCategoryRef.NONE;
+        var a = Station.of("A");
+        var category = Category.NONE;
         var train = UUID.randomUUID();
-        var arrival = call(train, a, category, "A", true, false, 1);
-        var turnBack = call(train, a, category, "B", false, true, 2);
+        var arrival = visit(train, a, category, "Train", "A", false, UNKNOWN, 1, 10000, Line.NONE, List.of());
+        var turnBack = visit(train, a, category, "Train", "B", false, UNKNOWN, 2, 10100, Line.NONE, List.of());
         var result = StationBoards.call(List.of(arrival, turnBack), train, "A", 9500);
         helper.assertTrue(result != null && result.terminus() && result.departingDestination().equals("B"), "Terminus must announce the next section destination: " + result);
-        var through = StationBoards.call(List.of(call(train, a, category, "C", false, false, 1)), train, "A", 9500);
+        var through = StationBoards.call(List.of(visit(train, a, category, "Train", "C", false, UNKNOWN, 1, 10000, Line.NONE, List.of())), train, "A", 9500);
         helper.assertTrue(through != null && !through.terminus() && through.departingDestination().equals("C"), "A through stop keeps its own destination");
         helper.succeed();
     }
 
-    private static BoardEntry call(UUID train, StationRef station, TrainCategoryRef category, String destination, boolean terminus, boolean originating, int index) {
-        return new BoardEntry(train, UUID.randomUUID(), "Train", 2,
-                LineRef.NONE, category, LineRef.NONE, category, station, station, StationRef.NONE,
-                destination, StationRef.NONE, StopTimes.UNKNOWN, new StopTimes(9000, 10000, 10000), ServiceState.IN_SERVICE,
-                StopVisitState.UPCOMING, index, 0, terminus, originating, false, List.of(), List.of());
+    static final Times UNKNOWN = Times.UNKNOWN;
+
+    private static Visit entry(Station station, Category category, String name, String destination,
+                               boolean cancelled, Times scheduled) {
+        return visit(UUID.randomUUID(), station, category, name, destination, cancelled, scheduled, 1, 10000, Line.NONE, List.of());
     }
 
-    private static BoardEntry entry(StationRef station, TrainCategoryRef category, String name, String destination,
-                                    ServiceState state, StopTimes scheduled) {
-        return new BoardEntry(UUID.randomUUID(), UUID.randomUUID(), name, 2,
-                LineRef.NONE, category, LineRef.NONE, category, station, station, StationRef.NONE,
-                destination, StationRef.NONE, scheduled, new StopTimes(9000, 10000, 10000), state,
-                StopVisitState.UPCOMING, 1, 0, false, false, false, List.of(), List.of());
+    static Visit visit(UUID id, Station station, Category category, String name, String destination, boolean cancelled,
+                       Times scheduled, int index, int departure, Line line, List<Station> via) {
+        var terminal = Station.of(destination);
+        var call = new Stop(index, station.name(), station, station, new Times(9000, departure), scheduled,
+            0, State.UPCOMING, line, category, terminal);
+        var stops = new ArrayList<Stop>();
+        stops.add(call);
+        for (var next : via) {
+            stops.add(new Stop(index + stops.size(), next.name(), next, next, UNKNOWN, UNKNOWN, 0, State.UPCOMING, line, category, terminal));
+        }
+        var train = new TrainView(id, name, via.isEmpty() ? 2 : 10, line, category, terminal, Station.NONE, false,
+            null, 0, cancelled, "", null, Status.EN_ROUTE);
+        return new Visit(train, new Journey(false, List.copyOf(stops)), call);
     }
 }

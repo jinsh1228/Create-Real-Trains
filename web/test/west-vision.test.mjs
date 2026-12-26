@@ -35,7 +35,7 @@ test('a rapid train on a declared line shows stopping stations only, with the pa
   assert.equal(serviceOf(null, data, route).ja, '快速');
 });
 
-test('Navigator decides the train type, with JR West English names and colours as fallbacks', () => {
+test('CRT decides the train type, with JR West English names and colours as fallbacks', () => {
   const route = { rapid: false };
   assert.deepEqual(serviceOf(null, {}, route), { ja: '普通', en: 'Local', color: '#ffffff', local: true });
   assert.equal(serviceOf({ service: { name: '新快速' } }, {}, route).en, 'Special Rapid Service');

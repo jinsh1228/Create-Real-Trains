@@ -2,6 +2,7 @@ package net.createtraincontrol.mixin;
 
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
+import net.createtraincontrol.timetable.TrainSeparationCondition;
 import net.createtraincontrol.train.dispatch.LineDispatch;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +19,7 @@ public class TrainDispatchScheduleMixin {
         "Lcom/simibubi/create/content/trains/schedule/ScheduleRuntime;startCurrentInstruction(Lnet/minecraft/world/level/Level;)Lcom/simibubi/create/content/trains/graph/DiscoveredPath;"),
         cancellable = true)
     private void crt$holdBeforeBooking(Level level, CallbackInfo callback) {
-        if (LineDispatch.hold(train, level)) {
+        if (LineDispatch.hold(train, level) || TrainSeparationCondition.hold(train, level)) {
             callback.cancel();
         }
     }

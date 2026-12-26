@@ -70,7 +70,7 @@ public final class ControlComputerPonderScenes {
         scene.world().modifyBlockEntity(util.grid().at(6, 2, 4), DisplayBoardBlockEntity.class,
             board -> board.previewComputerForPonder(4, 2));
         scene.overlay().showText(140)
-            .text("With Create Railways Navigator, bind a rail dispatch computer to the rack block with the terminals. The rail monitor and the operation console then appear on the desktop.")
+            .text("Bind a rail dispatch computer to the rack block with the terminals. The rail monitor and the operation console then appear on the desktop.")
             .pointAt(util.vector().centerOf(1, 1, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(150);
         scene.markAsFinished();

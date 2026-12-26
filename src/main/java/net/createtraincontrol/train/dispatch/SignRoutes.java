@@ -1,11 +1,10 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import com.google.gson.JsonObject;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.simibubi.create.content.trains.station.GlobalStation;
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.crn.data.settings.GlobalSettings;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -14,7 +13,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import net.createtraincontrol.compat.Mods;
 import net.createtraincontrol.lcd.train.StationNames;
 import net.minecraft.server.MinecraftServer;
 
@@ -36,19 +34,15 @@ public final class SignRoutes {
     private SignRoutes(MinecraftServer server) {
         names = StationNames.get(server);
         stations = RailServices.stationIndex();
-        if (!Mods.NAVIGATOR) {
-            timetables();
-            return;
-        }
         var saved = DispatchData.get(server);
         var plans = DispatchPlans.get(server);
         var config = RailServices.signConfiguration();
         var routes = new LinkedHashMap<UUID, LineDispatch.Route>();
         // LineDispatch only refreshes its UI list while a dispatch computer exists.
-        if (RailwayBackendApi.isActive()) {
-            for (var line : RailwayBackendApi.getAllLines()) {
-                if (line.line().isKnown()) {
-                    int color = line.line().color() == null ? 0x36dcae : line.line().color().getAsARGB();
+        if (Timetable.active()) {
+            for (var line : Timetable.lines()) {
+                if (line.isKnown()) {
+                    int color = line.color();
                     routes.put(line.id(), new LineDispatch.Route(line.id(), line.name(), color & 0xffffff));
                 }
             }
@@ -86,12 +80,12 @@ public final class SignRoutes {
                 }
                 put("physical:" + route.id() + ":" + pattern.key(), route, pattern.name(), stops, whole && pattern.cyclic());
             }
-            if (lines.size() == before && RailwayBackendApi.isActive() && !RailServices.physical(route.id())) {
-                RailwayBackendApi.getLine(route.id()).ifPresent(definition -> {
+            if (lines.size() == before && Timetable.active() && !RailServices.physical(route.id())) {
+                Timetable.line(route.id()).ifPresent(definition -> {
                     for (var trainId : definition.trainIds().stream().sorted().limit(128).toList()) {
-                        var journey = RailwayBackendApi.getJourney(trainId).orElse(null);
+                        var journey = Timetable.journey(trainId).orElse(null);
                         if (journey == null || journey.stops().size() > 512
-                                || journey.sections().stream().anyMatch(section -> !route.id().equals(section.line().id()))) {
+                                || journey.stops().stream().anyMatch(stop -> !route.id().equals(stop.line().id()))) {
                             continue;
                         }
                         var stops = new ArrayList<Stop>();
@@ -103,14 +97,15 @@ public final class SignRoutes {
                                 add(stops, ref.name(), ref.displayName());
                             }
                         }
-                        put("navigator:" + route.id() + ":" + trainId, route, "", stops, journey.cyclic());
+                        put("timetable:" + route.id() + ":" + trainId, route, "", stops, journey.cyclic());
                     }
                 });
             }
         }
+        if (lines.isEmpty()) timetables();
     }
 
-    /** Without Navigator there are no lines: the stops of the trains' Create timetables, for a line name to be typed in. */
+    /** A raw Create timetable can be used before the first line or route has been registered. */
     private void timetables() {
         for (var train : Create.RAILWAYS.trains.values()) {
             var schedule = train.runtime.getSchedule();
@@ -136,7 +131,7 @@ public final class SignRoutes {
     }
 
     private static boolean hidden(String raw) {
-        return raw != null && Mods.NAVIGATOR && RailwayBackendApi.isActive() && GlobalSettings.getInstance().isStationBlacklisted(raw);
+        return raw != null && Timetable.station(raw).hidden();
     }
 
     private void add(List<Stop> stops, UUID id) {

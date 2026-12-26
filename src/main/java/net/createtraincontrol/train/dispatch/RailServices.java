@@ -1,5 +1,6 @@
 package net.createtraincontrol.train.dispatch;
 
+import net.createtraincontrol.timetable.Timetable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -18,9 +19,7 @@ import com.simibubi.create.content.trains.schedule.Schedule;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.simibubi.create.content.trains.station.GlobalStation;
-import de.mrjulsen.crn.api.core.RailwayBackendApi;
-import de.mrjulsen.crn.api.core.snapshot.TrainSnapshot;
-import de.mrjulsen.crn.data.schedule.instruction.PrioritizedDestinationInstruction;
+import net.createtraincontrol.timetable.PrioritizedDestinationInstruction;
 import net.createtraincontrol.train.TrainMascon;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -183,7 +182,7 @@ public final class RailServices {
         if (changed) {
             configuration = RailServiceConfig.read(saved.configuration);
         }
-        if (!RailwayBackendApi.isActive()) {
+        if (!Timetable.active()) {
             return;
         }
         if (configuration.routes().isEmpty()) {
@@ -224,7 +223,7 @@ public final class RailServices {
             UUID id = item.getKey();
             Trip trip = item.getValue();
             var observed = samples.get(id);
-            var live = RailwayBackendApi.getTrain(id).orElse(null);
+            var live = Timetable.train(id).orElse(null);
             if (observed == null || observed.trip() != trip || tick - observed.ends().tick() > 20) {
                 UUID priorRoute = controllers.get(id);
                 var train = Create.RAILWAYS.trains.get(id);
@@ -307,7 +306,7 @@ public final class RailServices {
         candidates.addAll(saved.requests.keySet());
         for (var route : configuration.routes().values()) {
             for (var group : route.groups()) {
-                RailwayBackendApi.getLine(group).ifPresent(line -> candidates.addAll(line.trainIds().stream().sorted().limit(256).toList()));
+                Timetable.line(group).ifPresent(line -> candidates.addAll(line.trainIds().stream().sorted().limit(256).toList()));
             }
         }
         Create.RAILWAYS.trains.values().stream().filter(train -> marked(train.runtime.schedule) != null
@@ -358,7 +357,7 @@ public final class RailServices {
                 }
             }
             if (matched == null) {
-                var snapshot = RailwayBackendApi.getTrain(id).orElse(null);
+                var snapshot = Timetable.train(id).orElse(null);
                 UUID group = snapshot == null ? null : snapshot.line().id();
                 if (group != null) {
                     var matches = configuration.patterns().values().stream().filter(pattern -> pattern.calls().stream().anyMatch(call ->
@@ -440,7 +439,7 @@ public final class RailServices {
         return entries.size() == pattern.calls().size() ? List.copyOf(entries) : null;
     }
 
-    private static boolean allows(DestinationInstruction input, String station) {
+    static boolean allows(DestinationInstruction input, String station) {
         if (input instanceof PrioritizedDestinationInstruction prioritized) {
             return prioritized.getFilters().stream().anyMatch(filter ->
                 station.matches(net.createmod.catnip.data.Glob.toRegexPattern(filter, "")));
@@ -541,17 +540,17 @@ public final class RailServices {
 
     static List<LineDispatch.Member> members(UUID route) {
         return state.trips().keySet().stream().filter(train -> belongs(train, route)).sorted().limit(LineDispatch.MAX_TRAINS)
-            .map(RailwayBackendApi::getTrain).flatMap(java.util.Optional::stream).map(RailServices::member).toList();
+            .map(Timetable::train).flatMap(java.util.Optional::stream).map(RailServices::member).toList();
     }
 
-    private static LineDispatch.Member member(TrainSnapshot train) {
+    private static LineDispatch.Member member(Timetable.TrainView train) {
         State snapshot = state;
         Trip trip = snapshot.trips().get(train.trainId());
         if (trip == null) {
             return new LineDispatch.Member(train, List.of(), null, null, "");
         }
         var calls = new ArrayList<LineDispatch.Call>();
-        var journey = RailwayBackendApi.getJourney(train.trainId()).orElse(null);
+        var journey = Timetable.journey(train.trainId()).orElse(null);
         for (int i = 0; i < trip.indices().size(); i++) {
             var spec = trip.pattern().calls().get(i);
             int entry = trip.indices().get(i);
@@ -717,6 +716,22 @@ public final class RailServices {
     static int dwell(UUID train, int fallback) {
         var service = service(train);
         return service == null ? fallback : Math.max(fallback, service.dwell());
+    }
+
+    /** Unassigned Create trains remain visible to passenger routing. */
+    public static boolean passenger(UUID train) {
+        var active = train == null ? null : service(train);
+        return active == null || active.passenger();
+    }
+
+    /** The service on this outgoing leg may differ from the one the train is running now. */
+    public static boolean passenger(UUID train, int entry) {
+        var snapshot = state;
+        var trip = train == null ? null : snapshot.trips().get(train);
+        int index = trip == null ? -1 : trip.at(entry);
+        if (index < 0) return passenger(train);
+        var kind = snapshot.config().services().get(trip.pattern().calls().get(index).service());
+        return kind == null || kind.passenger();
     }
 
     private static RailServiceConfig.Service service(UUID train) {

@@ -1,7 +1,7 @@
 import { lineFor } from '../keihin-tohoku/route.js';
 import { hereName } from '../departures/board.js';
 
-// Shared by the JR East style departure boards. Departures come from Railways Navigator (see departures/board.js);
+// Shared by the JR East style departure boards. Departures come from the CRT timetable (see departures/board.js);
 // the platform's own line name, its English name and the direction text are signage an operator may set in the
 // board's JSON: {"line": {"name", "en", "color", "letter"}, "direction", "directionEn", "stations": [...]}.
 
@@ -54,8 +54,8 @@ export function directionOf(data = {}, rows = [], count = 4, english = () => nul
 }
 
 /**
- * The platform's line shown in the board header. The operator's `line` wins; otherwise the first departure's Navigator
- * line, or the station name when Navigator knows no line.
+ * The platform's line shown in the board header. The operator's `line` wins; otherwise the first departure's CRT
+ * line, or the station name when CRT knows no line.
  */
 export function headerLine(data = {}, rows = [], station = null) {
   const own = data.line ?? {};
@@ -63,7 +63,7 @@ export function headerLine(data = {}, rows = [], station = null) {
   return {
     name: text(own.name) ?? first?.name ?? hereName(data, station) ?? '発車案内',
     en: text(own.en),
-    // A line the operator named keeps its own colour rather than that of the trains' Navigator line.
+    // A line the operator named keeps its own colour rather than that of the trains' CRT line.
     color: text(own.color) ?? (text(own.name) ? null : first?.color ?? null),
     letter: text(own.letter),
   };
@@ -111,7 +111,7 @@ export function serviceEnglish(data, name) {
 
 /**
  * The train-position strip: the stations before this one along the first departure that has them, farthest first,
- * and every departure whose train Navigator places among them. `slot` counts from the left; this station is the last.
+ * and every departure whose train CRT places among them. `slot` counts from the left; this station is the last.
  */
 export function stripOf(rows) {
   const lead = rows.find(row => row.approach);

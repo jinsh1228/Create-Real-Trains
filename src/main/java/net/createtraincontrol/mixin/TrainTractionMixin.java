@@ -8,6 +8,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.level.Level;
 import net.createtraincontrol.train.TrainTraction;
 import net.createtraincontrol.train.dispatch.LineDispatch;
+import net.createtraincontrol.train.dispatch.ScheduledDriving;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -74,7 +75,7 @@ public class TrainTractionMixin {
         double protectedTarget = net.createtraincontrol.train.TrainProtection.target(train, train.targetSpeed);
         train.targetSpeed = LineDispatch.pace(train, train.targetSpeed, protectedTarget);
         double target = train.targetSpeed;
-        operation.call(TrainTraction.accelerationFactor(train, original));
+        operation.call(ScheduledDriving.coast(train, target) ? 0f : TrainTraction.accelerationFactor(train, original));
         TrainTraction.afterControl(train, before, target);
     }
 

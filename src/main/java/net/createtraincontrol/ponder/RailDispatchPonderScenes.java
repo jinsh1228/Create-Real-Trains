@@ -22,7 +22,7 @@ public final class RailDispatchPonderScenes {
         var operation = util.grid().at(12, 2, 6);
         var substation = util.grid().at(7, 1, 9);
         scene.overlay().showText(125)
-            .text("Create the line and group the platforms into station tags in Railways Navigator. Use the arrows on each monitor or control panel to choose its line.")
+            .text("Create the line and group the platforms into station tags in CRT. Use the arrows on each monitor or control panel to choose its line.")
             .pointAt(util.vector().centerOf(computer)).placeNearTarget().attachKeyFrame();
         scene.idle(135);
         scene.rotateCameraY(180);
@@ -74,7 +74,7 @@ public final class RailDispatchPonderScenes {
             .pointAt(util.vector().centerOf(operation)).attachKeyFrame();
         scene.idle(170);
         scene.overlay().showText(165)
-            .text("To use a reversing platform, give its Create station its own platform in the same Navigator tag. In the short turn, select that platform. It needs a route in and a route back out, signals, and a cab at each end.")
+            .text("To use a reversing platform, give its Create station its own platform in the same CRT tag. In the short turn, select that platform. It needs a route in and a route back out, signals, and a cab at each end.")
             .pointAt(util.vector().centerOf(monitor)).attachKeyFrame();
         scene.idle(175);
         scene.overlay().showText(200)
@@ -86,7 +86,7 @@ public final class RailDispatchPonderScenes {
             .pointAt(util.vector().centerOf(monitor)).attachKeyFrame();
         scene.idle(175);
         scene.overlay().showText(185)
-            .text("Group platforms at each end in one Navigator station tag. In Track sections, use Add start or Add end for each connected platform. At a terminus, give the tracks separate signal blocks so trains can wait and depart in priority order.")
+            .text("Group platforms at each end in one CRT station tag. In Track sections, use Add start or Add end for each connected platform. At a terminus, give the tracks separate signal blocks so trains can wait and depart in priority order.")
             .pointAt(util.vector().centerOf(operation)).attachKeyFrame();
         scene.idle(195);
         scene.overlay().showText(170)
@@ -102,7 +102,7 @@ public final class RailDispatchPonderScenes {
             .pointAt(util.vector().centerOf(monitor)).attachKeyFrame();
         scene.idle(160);
         scene.overlay().showText(165)
-            .text("For a single-track meet, group the two platforms in Railways Navigator and give them separate Create signal blocks. In Track sections, choose the alternate platform at the intermediate station. Use the corresponding platforms in each train's stop order.")
+            .text("For a single-track meet, group the two platforms in CRT and give them separate Create signal blocks. In Track sections, choose the alternate platform at the intermediate station. Use the corresponding platforms in each train's stop order.")
             .pointAt(util.vector().centerOf(operation)).attachKeyFrame();
         scene.idle(175);
         scene.world().modifyBlockEntity(monitor, DisplayBoardBlockEntity.class, entity -> RailDesktopApps.preview(entity, 6, 2, DispatchLayout.View.MONITOR, DispatchPanel.diagramExample(false, false, true)));

@@ -45,21 +45,6 @@ versionRange = "[1.21.1-1.3.15,)"
 ordering = "AFTER"
 side = "BOTH"
 
-# Lines, categories, station tags and departures come from Create Railways Navigator; without it, from Create's timetables.
-[[dependencies."${mod_id}"]]
-modId = "createrailwaysnavigator"
-type = "optional"
-versionRange = "[1.21.1-beta-0.10.0-C6,)"
-ordering = "AFTER"
-side = "BOTH"
-
-[[dependencies."${mod_id}"]]
-modId = "dragonlib"
-type = "optional"
-versionRange = "[0,)"
-ordering = "AFTER"
-side = "BOTH"
-
 # Steam 'n' Rails monorails get a feed block; without it the block is not registered.
 [[dependencies."${mod_id}"]]
 modId = "railways"

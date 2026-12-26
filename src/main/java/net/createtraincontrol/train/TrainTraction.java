@@ -106,6 +106,9 @@ public final class TrainTraction {
         public boolean[] dieselUnloaded;
         public boolean usingBattery;
         public long controlSequence;
+        /** Only a control step which actually cut traction may coast without a new power request. */
+        public long coastSequence = -1;
+        public long coastArrival = -1;
         public double creepTarget;
         public boolean stationCreep;
         public long lastBatteryAccountedTick = -1;
@@ -339,7 +342,10 @@ public final class TrainTraction {
             }
             return;
         }
-        state.demandUntil = tick + 3;
+        // A downhill coast can gain speed without drawing current.
+        if (previousControl == state.controlSequence || state.coastSequence != state.controlSequence) {
+            state.demandUntil = tick + 3;
+        }
         if (previousControl == state.controlSequence) {
             state.stationCreep = true;
             state.creepTarget = train.speed;

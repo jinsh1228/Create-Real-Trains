@@ -29,31 +29,31 @@ mount(Display);
 
 同じHTML・設定JSON・車両・取付側・画面の大きさのLCDは描画結果を共有します。左右で表示内容を切り替えられるよう、異なる側のLCDは別の描画状態を使います。左右の値は5ゲームtickごとに更新します。
 
-## Create Railways Navigatorの種別
+## CRTの運行区間と種別
 
 ```js
 trainlcd.train?.service
-// { source: 'createrailwaysnavigator', id: 'カテゴリのUUID', name: '快速', color: '#ee8800ff' }
+// { source: 'create_real_trains', id: '種別のUUID', name: '快速', color: '#ee8800ff' }
 ```
 
-`service` はNavigatorが現在の運行区間に割り当てている**列車カテゴリ**です。普通・快速・急行・特急などの名前をそのまま返します。独自のカテゴリ名も利用でき、速度や列車名から種別を推測しません。
+`service` は[運行設定](../railway-line-control.md#運行設定と時刻表)の種別を優先し、未指定なら[時刻表](../timetable.md)の現在区間の種別を返します。普通・快速・急行・特急のほか、独自に登録した名前も使えます。速度や列車名からの推測は行いません。
 
 | フィールド | 内容 |
 | --- | --- |
-| `service.source` | `createrailwaysnavigator` |
+| `service.source` | `create_real_trains` |
 | `service.id` | カテゴリのUUID。表示名を変更しても同じカテゴリを識別できます |
-| `service.name` | Navigatorで設定したカテゴリ名 |
+| `service.name` | 運行設定または時刻表に登録した種別名 |
 | `service.color` | CSSで使える `#RRGGBBAA`。色が未設定の場合は `null` |
 
-Navigatorのグローバル設定でカテゴリを作成し、列車スケジュールの「New Schedule Section」で割り当ててください。運行区間が変わると、その区間のカテゴリへ更新されます。路線の色による上書きは行わず、カテゴリ自身の色を返します。[Navigator公式のカテゴリ設定](https://wiki.mrjulsen.net/createrailwaysnavigator/features/train_category/)
+管理者は `/crttime category "快速" EE8800` で種別と色を登録し、Createの時刻表で「運行区間の変更」を選んで種別を割り当てます。区間が変わると名前と色も切り替わります。路線色は `line.color`、種別色は `service.color` です。
 
 未追跡の列車やカテゴリ未設定では `service: null` です。未設定を「普通」に置き換えることはありません。
 
-連携先は [Minecraft 1.21.1 / NeoForge用Navigator 0.10.0-C6](https://modrinth.com/mod/create-railways-navigator/version/rlsRwxq3) の公開Java API `RailwayBackendApi` です。HTTP APIの有効化やポート設定は不要です。NavigatorとDragonLibは任意で、使うときはサーバーとクライアントの両方へ導入します。CRTのJARには同梱しません。カテゴリのない列車は `service: null`、路線のない列車は `line: null`、スケジュールのない列車は `destination: null` です。
+路線のない列車は `line: null`、行先が分からない列車は `destination: null` です。サーバーから画面に届く値は[Web API](web-api.md)を参照してください。外部のHTTP APIやポートの設定は不要です。
 
 ## 開発環境と検証
 
-開発環境の `runClient`・`runGameTestServer`・`test` はNavigator 0.10.0-C6とDragonLibを読み込みます。
+`TrainLcdTimetableGameTests` で、ワールドの時刻、区間別の種別、改名、行先と方面の切り替えを確認できます。
 
 ```powershell
 npm run dev

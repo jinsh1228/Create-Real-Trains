@@ -213,6 +213,7 @@ public final class VvvfAudio {
         final boolean shinkansen;
         volatile double cabin;
         private double lastRange = Double.NaN;
+        private final net.createrealtrain.audio.e5.E5PassBy encounter;
         final net.createrealtrain.audio.e235.E235DriveSynth e235Synth;
         volatile double e235Mix;
         volatile double motorVolume;
@@ -243,6 +244,7 @@ public final class VvvfAudio {
             pitch = 1;
             var e235Train = CreateClient.RAILWAYS.trains.get(train);
             shinkansen = net.createrealtrain.E5.is(e235Train);
+            encounter = shinkansen ? new net.createrealtrain.audio.e5.E5PassBy() : null;
             if (net.createrealtrain.E235Formation.isE235(e235Train)
                     && e235Train.carriages.stream().anyMatch(net.createrealtrain.E235Formation::isE235Motor)) {
                 e235Id = train;
@@ -260,6 +262,7 @@ public final class VvvfAudio {
                 double radial = Double.isNaN(lastRange) ? 0 : Math.clamp((range - lastRange) * 20, -90, 90);
                 double targetPitch = cabin > 0 ? 1 : 343 / (343 + radial);
                 pitch += (float) ((targetPitch - pitch) * .38);
+                encounter.track(range, candidate.speed(), cabin > 0);
                 lastRange = range;
             }
             motorVolume = TrainSoundConfig.MOTOR_VOLUME.get() * ExteriorRunningSound.driveGain(candidate.id());
@@ -312,7 +315,7 @@ public final class VvvfAudio {
         public CompletableFuture<AudioStream> getStream(SoundBufferLibrary buffers, Sound sound, boolean looping) {
             if (shinkansen) {
                 return CompletableFuture.completedFuture(new net.createrealtrain.audio.e5.E5DriveStream(
-                    () -> control, () -> motorVolume / .35, () -> cabin));
+                    () -> control, () -> motorVolume / .35, () -> cabin, encounter));
             }
             if (e235Synth != null) {
                 return CompletableFuture.completedFuture(new net.createrealtrain.audio.e235.E235DriveStream(e235Synth,

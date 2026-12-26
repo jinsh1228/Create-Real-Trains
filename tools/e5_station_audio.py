@@ -1,7 +1,8 @@
-"""U14/Z4 Morioka field recording. See docs/e5.md. No speech, announcements or music used."""
+"""Run with the Morioka U14/Z4 field recording and folder of local CC BY excerpts. See docs/e5.md."""
 from pathlib import Path
 import numpy as np
-import struct, subprocess, sys
+import subprocess, sys
+from e5_field_audio import extract, equalize
 
 rate=44100
 base=Path(__file__).resolve().parents[1]/'src/main/resources'
@@ -48,26 +49,13 @@ def band(x,f0,spread):
     f=np.fft.rfftfreq(len(x),1/rate)
     return np.fft.irfft(np.fft.rfft(x)*np.exp(-.5*((f-f0)/spread)**2),n=len(x))
 
-# Short warning during the approach to the E514. Retain the measured 370 Hz and its overtones.
-x=read(152.69,.96)
-horn=norm(sum(band(x,k*369.5,9+k*3) for k in range(1,8)))
-horn=shape(horn,(0,0),(.06,1),(.76,.92),(1,0))
-raw=base/'net/createrealtrain/audio/e5/horn.bin'
-raw.parent.mkdir(parents=True,exist_ok=True)
-with raw.open('wb') as fh:
-    for normal in (True,False):
-        y=norm(horn if normal else horn+.75*band(horn,740,26))
-        a,b,c=map(int,[.265*rate,.632*rate,.080*rate])
-        ramp=np.linspace(0,1,c)
-        loop=y[a:b].copy()
-        loop[-c:]=loop[-c:]*(1-ramp)+y[a-c:a]*ramp
-        for part in (y[:a],loop,y[b:]):
-            fh.write(struct.pack('>i',len(part)))
-            fh.write((part*(23900 if normal else 30400)).astype('>i2').tobytes())
-
 # Morioka: platform warning, sliding panel, seal, vent and the mechanical coupling transient.
+folder = Path(sys.argv[2])
 noise=read(209,1.05)
-bell=norm(band(read(197.5,1.22),770,19))
+# Two independent Morioka recordings. Isolate the matching fundamental and third partial.
+u12=extract(folder/'MNhCdD2jgIk-cc-17.25.wav',.12,1.34,rate)
+bell=norm(.62*norm(band(read(197.5,1.22),770,19))
+          +.38*norm(band(u12,774,13)+.42*band(u12,2322,22)))
 bell=shape(bell,(0,0),(.06,1),(.88,.85),(1,0))
 # At 10 fps the panel first moves at 198.3 s and the jamb disappears around 200.1 s.
 door=norm(clean(read(198.30,1.80),noise))
@@ -77,8 +65,18 @@ def eq(y,freq,amp):
 hiss=norm(eq(clean(read(218.26,1.35),noise,.34),
     [0,850,1450,2800,4900,8500,14500],[0,.015,.13,.7,1,.8,0]))
 vent=shape(hiss,(0,0),(.031,1),(.17,.74),(.45,.27),(.87,.11),(1,0))
-ogg('release',vent)
+# Low equipment swell just before motion, not an isolated valve recording.
+air=folder/'air82-Y9fYX54ks9Y.m4a'
+hum=norm(equalize(extract(air,2.83,4.18,rate),[(0,0),(100,0),(180,1),(430,.8),(610,.4),(750,0)],rate))
+release=vent.copy()
+n=min(len(release),len(hum))
+release[:n]+=.12*shape(hum[:n],(0,0),(.11,.90),(.5,.56),(1,0))
+ogg('release',release)
 ogg('couple',shape(clean(read(170.66,.62),read(170,.44)),(0,0),(.06,1),(.5,.92),(1,0)))
+# U45 latch at 31.2 s. Drop the platform buzzer and the speech bands, keep just the short upper click.
+latch=norm(equalize(extract(folder/'raw-_Ao-njR79ho.mp4',31.17,31.34,rate),
+    [(0,0),(4700,0),(6200,.6),(7800,1),(11600,.5),(14000,0)],rate))
+latch=shape(latch,(0,0),(.18,.56),(.4,1),(.72,.5),(1,0))
 for opening in [False,True]:
     sound=np.zeros(int(rate*3.48))
     sound[:len(bell)]+=.60*bell
@@ -88,4 +86,6 @@ for opening in [False,True]:
     at=int(rate*(.17 if opening else 2.49))
     sound[at:at+len(seal)]+=.84*shape(seal,(0,0),(.09,1),(.28,.54),(1,0))
     sound[:len(vent)]+=.17*vent
+    if not opening:
+        sound[at:at+len(latch)]+=.42*latch
     ogg('open' if opening else 'close',sound)

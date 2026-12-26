@@ -1,28 +1,78 @@
 Create: Real Trains — E5 vehicle sound credits
 
-The following non-musical field recording excerpts have been adapted under
-Creative Commons Attribution 3.0 Unported (CC BY 3.0).
-https://creativecommons.org/licenses/by/3.0/
+These are adaptations of non-musical field recordings. The unedited films
+and soundtracks are not included. No affiliation or endorsement is implied.
+Credits, source links, source times (seconds) and edits follow.
+CC BY 3.0 Unported: https://creativecommons.org/licenses/by/3.0/
+CC BY 4.0 International: https://creativecommons.org/licenses/by/4.0/
+YouTube CC BY: https://support.google.com/youtube/answer/2797468
+For YouTube's unversioned Creative Commons Attribution label, the original
+uploader's license applies. We give the channel name and the original URL.
 
 1. "Shinkansen E2, E3, E4, E5, E6 and H5"
-   仙台撮り鉄 / Tohoku Railway Movies
+   仙台撮り鉄 / Tohoku Railway Movies — CC BY 3.0
    https://www.youtube.com/watch?v=Yfx3D32IUzI
    https://commons.wikimedia.org/wiki/File:Shinkansen_E2,_E3,_E4,_E5,_E6_and_H5.webm
-   E5 pass-by excerpts at 153.32–155.44 and 217.12–219.08 seconds.
-   Mono downmix, equalization, 24 kHz conversion, loop crossfade, gain and
-   playback-rate changes. Adaptations in net/createrealtrain/audio/e5/*.pcm.
+   153.32–155.44 and 217.12–219.08, E5 pass-by. Mono, EQ, resampled
+   to 24 kHz, loop splices, gain and playback-rate changes (platform, open).
 
 2. "女性車掌誘導 連結作業 東北新幹線 上り はやぶさ16号（10両編成） E5系 U14編成 秋田新幹線 こまち16号（7両編成） E6系 Z4編成 盛岡 JR東日本 2019.8.5 00681"
-   鉄撮ゲリラ映団 鉄道チャンネル
+   鉄撮ゲリラ映団 鉄道チャンネル — CC BY 3.0
    https://www.youtube.com/watch?v=1H25R1MLQ1M
    https://commons.wikimedia.org/wiki/File:女性車掌誘導_連結作業_東北新幹線_上り_はやぶさ16号（10両編成）_E5系_U14編成_秋田新幹線_こまち16号（7両編成）_E6系_Z4編成_盛岡_JR東日本_2019.8.5_00681.webm
-   E5/E6 coupling near Morioka platform. Non-musical excerpts at 152.69–153.65,
-   170.66–171.28, 197.50–198.72, 198.30–200.38 and 218.26–219.61 seconds.
-   Mono downmix, spectral noise subtraction, bandpass filtering, reshaping,
-   layering, partial reversal for opening, loop crossfade, and gain changes.
-   Adaptations in net/createrealtrain/audio/e5/horn.bin and
-   assets/create_real_trains/sounds/e5/{open,close,release,couple}.ogg.
+   170.66–171.28, 197.50–198.72, 198.30–200.38, 218.26–219.61.
+   Coupling, warning, panel, air. Spectral subtraction, EQ, fades,
+   partial reversal for opening, layered with 4 and 10–11 below.
 
-Adaptations of these recordings are offered under CC BY 3.0. No endorsement
-by the original authors or any railway operator is implied.
-Source footage and complete recordings are not included.
+3. "🛤️ Japanese train horns 電車警笛集"
+   © Stanley Fok / SF's Rail Depot — YouTube CC BY, attribution requested
+   https://www.youtube.com/watch?v=mf1pYJgXQHA
+   18.67–21.57, E5 segment. Mono 44.1 kHz, spectral cleanup, fades,
+   correlation-aligned crossfade, two gain levels, attack/hold/tail (horn.bin).
+
+4. "はやぶさ　盛岡駅出発"
+   交通動画 — YouTube CC BY
+   https://www.youtube.com/watch?v=Y9fYX54ks9Y
+   84.83–86.18 equipment undertone in release, 86.42–92.62 departure.
+
+5. "東北新幹線 下り はやぶさ17号（10両編成）E5系 U12編成 JR東日本 新幹線総合車両センター 盛岡 発車 00687"
+   鉄撮ゲリラ映団 鉄道チャンネル — YouTube CC BY
+   https://www.youtube.com/watch?v=1xVZ8H7ejsU
+   11.50–12.00 harmonic analysis and resynthesis (excitation).
+
+6. "E5系U31編成 回送列車 仙台駅"
+   RenShiki2015 — YouTube CC BY
+   https://www.youtube.com/watch?v=xzxJbLqusRw
+   7.10–12.10 low band of rolling.
+
+7. "JR東日本E5系U49編成 大宮(埼玉県) 到着 2026/04/02"
+   © 桜音鉄道 / Sakurane Railway, 桜音テル — CC BY 4.0
+   https://www.youtube.com/watch?v=0gqoPxpRdXg
+   83.72–88.72 mid and upper bands of rolling.
+
+8. "JR東日本E5系U5編成 到着シーン 大宮(埼玉県) 2026/02/28"
+   © 桜音鉄道 / Sakurane Railway, 桜音テル — CC BY 4.0
+   https://www.youtube.com/watch?v=q3qsu7qRLJQ
+   85.24–92.36 low-speed braking, reduced 6.15 kHz squeal.
+
+9. "JR東日本E5系はやぶさが福島駅を猛スピードで通過していきます　2026/08/11撮影"
+   trainspace yoshy — YouTube CC BY
+   https://www.youtube.com/watch?v=04BXI0ewZZI
+   13.32–14.86 leading-end rush at Fukushima (nose, no announcement).
+
+10. "東北新幹線 上り はやぶさ18号（10両編成） E5系 U12編成 こまち18号（7両編成） E6系 Z編成 盛岡 出発 00684"
+    鉄撮ゲリラ映団 鉄道チャンネル — YouTube CC BY
+    https://www.youtube.com/watch?v=MNhCdD2jgIk
+    17.37–18.59 warning during E5 door closure; narrow-band extraction
+    around 774 and 2322 Hz, layered with 2 (open and close).
+
+11. "【フリー素材】E5系U45編成"
+    よしきゅーの素材部屋 — YouTube CC BY
+    https://www.youtube.com/watch?v=_Ao-njR79ho
+    31.17–31.34 high-frequency contact transient at closure (close).
+
+Edits to 4–11 include mono downmix, filtering, trimming, mixing and level
+changes. Continuous beds are crossfaded. Pitch, load, enclosure and distance
+are modelled during playback. Audio assets under net/createrealtrain/audio/e5/
+and assets/create_real_trains/sounds/e5/ retain their source attributions.
+Our additional edits to these excerpts are available under CC BY 4.0.

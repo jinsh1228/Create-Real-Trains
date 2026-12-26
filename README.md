@@ -13,10 +13,14 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 
 必須の前提はCreateだけです。材料は、CRTが追加するシリコン鉱石とCreateの工程で作れます。
 
-- [配布案内](dist/README.md)：最新JAR（0.2.11）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
+- [配布案内](dist/README.md)：最新JAR（0.2.12）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
 - [文書案内](docs/README.md)：機能別の操作・製法・設定値
 - [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
 - [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)
+
+## 0.2.12のE5系の音
+
+[実車の録音](docs/e5.md#音源と編集)を使い、警笛、扉、発車、車輪、低速制動、ブレーキ緩解、高速通過の音を更新しました。警笛は離鍵した時点から余韻が残ります。線路脇では高速で近づく先頭部の音が一度だけ重なります。
 
 ## 0.2.11のE5系
 

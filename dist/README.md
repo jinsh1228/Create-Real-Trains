@@ -1,8 +1,12 @@
-# Create: Real Trains 0.2.11
+# Create: Real Trains 0.2.12
 
-**[最新の配布JAR（0.2.11）をダウンロード](create-real-trains-0.2.11.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.12）をダウンロード](create-real-trains-0.2.12.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
+
+## 0.2.12のE5系の音
+
+[録音の出典と加工内容](../docs/e5.md#音源と編集)を公開しました。警笛、ドア、走行音を更新し、ブレーキ緩解音の聞こえる位置を見直しました。再生にインターネット接続は不要です。
 
 ## 0.2.11のE5系
 

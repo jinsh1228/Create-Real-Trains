@@ -74,12 +74,17 @@ public final class E235Auxiliary {
     }
 
     private static void play(Train train,float pressure) {
-        // At 26 blocks per carriage two 16-block sound radii overlap in the cab and gangway.
-        // Keep the nearest underfloor source for each listener, including those on the platform.
+        // A single 16-block radius leaves holes at the gangways on the E5's 32-block pitch.
+        // Listen to the closest bogie, sending only one vent event per listener.
+        boolean e5 = E5.is(train);
         var closest = new java.util.HashMap<ServerPlayer,Vec3>();
         for (var carriage : train.carriages) carriage.forEachPresentEntity(car -> {
-            var at = car.toGlobalVector(E235Layout.point(car.getContraption(),0,.85,0),1);
+            var center = E235Layout.point(car.getContraption(),0,.85,0);
+            double half = e5 ? E5.BOGEY_SPACING * .5 : 0;
+            var front = car.toGlobalVector(center.add(0,0,-half),1);
+            var rear = e5 ? car.toGlobalVector(center.add(0,0,half),1) : front;
             for (var player : car.level().players()) {
+                var at = e5 && player.distanceToSqr(rear) < player.distanceToSqr(front) ? rear : front;
                 if (!(player instanceof ServerPlayer server) || server.distanceToSqr(at) >= 16 * 16) continue;
                 var previous = closest.get(server);
                 if (previous == null || server.distanceToSqr(at) < server.distanceToSqr(previous))
@@ -87,7 +92,7 @@ public final class E235Auxiliary {
             }
         });
         closest.forEach((server,at) -> server.connection.send(new ClientboundSoundPacket(
-            E5.is(train) ? E235Sounds.E5_RELEASE : E235Sounds.E235_BRAKE_RELEASE,SoundSource.NEUTRAL,at.x,at.y,at.z,
+            e5 ? E235Sounds.E5_RELEASE : E235Sounds.E235_BRAKE_RELEASE,SoundSource.NEUTRAL,at.x,at.y,at.z,
             .30f+.46f*pressure,1.06f-.06f*pressure,server.getRandom().nextLong())));
     }
 }

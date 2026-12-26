@@ -11,6 +11,25 @@ import net.minecraft.core.Direction;
 public final class RailDispatchPonderScenes {
     private RailDispatchPonderScenes() {}
 
+    public static void guide(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("journey_guide", "Finding a train");
+        scene.configureBasePlate(0, 0, 13);
+        scene.scaleSceneView(.55f);
+        scene.showBasePlate();
+        scene.world().showSection(util.select().fromTo(0, 1, 0, 12, 4, 12), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(110)
+            .text("Right-click the guide or enter /crtroute. Open chat and select your departure station, then your destination.")
+            .pointAt(util.vector().centerOf(6, 2, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+        scene.rotateCameraY(160);
+        scene.idle(20);
+        scene.overlay().showText(110)
+            .text("Check your platform, departure and transfers. Refresh before boarding or choose the return journey.")
+            .pointAt(util.vector().centerOf(12, 2, 6)).placeNearTarget().attachKeyFrame();
+        scene.idle(120);
+    }
+
     public static void control(SceneBuilder scene, SceneBuildingUtil util) {
         scene.title("rail_dispatch_computer", "Managing a railway line from a board");
         scene.configureBasePlate(0, 0, 13);

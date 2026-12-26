@@ -73,6 +73,11 @@ public class OptionalModsGameTests {
             h.assertTrue(h.getLevel().getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.parse(id)) != null,
                 "Our advancements hang on " + id);
         }
+        var oldGuide = net.createtraincontrol.timetable.LegacyTimetable.HANDSET;
+        if (!net.neoforged.fml.ModList.get().isLoaded(oldGuide.getNamespace())) {
+            h.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(oldGuide)
+                == net.createtraincontrol.registry.CTItems.JOURNEY_GUIDE.get(), "Old handheld maps to the CRT route guide");
+        }
         for (String id : List.of("vvvf", "ats", "dispatch", "train_lcd")) {
             h.assertTrue(h.getLevel().getServer().getAdvancements().tree().get(CreateTrainControl.location(id)) != null, id + " is in the tree");
         }

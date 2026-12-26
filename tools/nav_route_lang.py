@@ -1,6 +1,14 @@
 """Journey search command and platform labels."""
 
 TEXT = {
+    "item.create_real_trains.journey_guide": ("Journey Guide", "乗換案内端末"),
+    "create_real_trains.ponder.journey_guide.header": ("Finding a train", "乗る列車を調べる"),
+    "create_real_trains.ponder.journey_guide.text_1": (
+        "Right-click the guide or enter /crtroute. Open chat and select your departure station, then your destination.",
+        "端末を右クリックするか /crtroute を実行します。チャットを開き、出発駅、到着駅の順に選びます。"),
+    "create_real_trains.ponder.journey_guide.text_2": (
+        "Check your platform, departure and transfers. Refresh before boarding or choose the return journey.",
+        "番線と発車時刻、乗換駅を確認します。乗る直前に再検索したり、帰りの経路も調べたりできます。"),
     "create_real_trains.route.choose_from": ("Choose origin", "出発駅を選ぶ"),
     "create_real_trains.route.choose_to": ("From %s · Choose destination", "%sからの到着駅を選ぶ"),
     "create_real_trains.route.no_stations": ("No public stations yet.", "公開されている駅はまだありません。"),

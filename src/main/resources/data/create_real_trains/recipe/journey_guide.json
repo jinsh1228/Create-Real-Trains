@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GLG",
+    " B "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:iron_nugget"
+    },
+    "L": {
+      "item": "create_real_trains:lcd_module"
+    },
+    "B": {
+      "item": "create_real_trains:electronic_control_board"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:journey_guide",
+    "count": 1
+  }
+}

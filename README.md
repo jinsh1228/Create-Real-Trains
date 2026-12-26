@@ -18,6 +18,12 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 - [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
 - [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)
 
+## 0.2.7の運行管理と乗換案内
+
+`/crtroute` で出発駅と到着駅を選び、乗換駅と番線を確認できます。運行管理コンピュータ、発車標、車内LCDと放送が同じ時刻表を使います。管理者は `/crttime list` から編成を選び、駅ごとの所定時刻を設定できます。
+
+[路線の設定と移行手順](docs/timetable.md) · [山手線6編成の比較結果](docs/research/yamanote-timetable.md)
+
 ## 0.2.6でE5系新幹線を走らせる
 
 E5系U4編成をモデルにした10両編成を、マスコンやCreateの時刻表で運転できます。ゲーム内の最高速度は320 km/hです。

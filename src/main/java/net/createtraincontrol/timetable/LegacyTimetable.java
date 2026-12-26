@@ -27,6 +27,8 @@ import net.minecraft.world.level.storage.LevelResource;
 /** Read-only bridge used once by a new CRT timetable. No old mod classes or registration under foreign IDs. */
 public final class LegacyTimetable {
     private static final String SOURCE = "createrailwaysnavigator";
+    public static final net.minecraft.resources.ResourceLocation HANDSET =
+        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SOURCE, "navigator");
     private static final String SETTINGS = SOURCE + "_global_settings";
 
     private LegacyTimetable() { }

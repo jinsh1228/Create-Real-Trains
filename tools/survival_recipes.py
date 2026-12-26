@@ -35,7 +35,7 @@ GROUPS = {
     "車両と客室": "e235_0 e235_motor e235_saha_4611 e235_1000_kit e235_passenger_door e235_seat e235_seat_handrail e235_seat_pole seibu_2071_cab seibu_2071_motor e5_cab e5_motor e5_green e5_granclass",
     "制御装置と床下機器": "train_monitor underfloor_motor underfloor_ats underfloor_accumulator underfloor_compressor underfloor_fuel_tank underfloor_diesel_engine_from_steam_engine underfloor_resistance_controller underfloor_gto_vvvf underfloor_igbt_vvvf underfloor_sic_vvvf",
     "電子部品とコンピューター": "electronic_control_board microcontroller ram_module simple_gpu gpu_card cpu_cluster server_rack microcomputer optical_fiber info_link_tool rail_dispatch_computer",
-    "液晶と案内表示": "lcd_display_board lcd_power_board micro_lcd_power_board train_lcd_base train_lcd_screen train_lcd station_sign",
+    "液晶と案内表示": "lcd_display_board lcd_power_board micro_lcd_power_board train_lcd_base train_lcd_screen train_lcd station_sign journey_guide",
     "追加Mod導入時": "underfloor_diesel_engine monorail_feed",
 }
 

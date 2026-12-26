@@ -327,8 +327,12 @@ public final class PassengerRoutes {
             .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command)));
     }
 
-    private static int menu(CommandSourceStack source, int page, String from) throws CommandSyntaxException {
-        source.getPlayerOrException();
+    public static void open(ServerPlayer passenger) {
+        menu(passenger.createCommandSourceStack(), 1, "");
+    }
+
+    private static int menu(CommandSourceStack source, int page, String from) {
+        if (!(source.getEntity() instanceof ServerPlayer)) return error(source, "usage");
         var choices = stations();
         if (choices.isEmpty()) return error(source, "no_stations");
         if (!from.isEmpty() && Collections.binarySearch(choices, from, String.CASE_INSENSITIVE_ORDER) < 0)

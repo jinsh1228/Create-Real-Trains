@@ -23,6 +23,8 @@ public final class CTItems {
         ITEMS.registerItem("high_capacity_wire_spool", net.createtraincontrol.item.HighCapacitySpoolItem::new);
     public static final DeferredItem<net.createtraincontrol.item.HighCapacitySpoolItem> SHINKANSEN_SPOOL =
         ITEMS.registerItem("shinkansen_catenary", net.createtraincontrol.item.HighCapacitySpoolItem::new);
+    public static final DeferredItem<net.createtraincontrol.item.JourneyGuideItem> JOURNEY_GUIDE =
+        ITEMS.registerItem("journey_guide", net.createtraincontrol.item.JourneyGuideItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> TRAIN_LCD_SCREEN = item("train_lcd_screen");
 
     // Silicon and what is made of it, with Create's processes and the crafting table only.
@@ -79,6 +81,10 @@ public final class CTItems {
     }
 
     public static void register(IEventBus bus) {
+        var old = net.createtraincontrol.timetable.LegacyTimetable.HANDSET;
+        if (!net.neoforged.fml.ModList.get().isLoaded(old.getNamespace())) {
+            ITEMS.addAlias(old, JOURNEY_GUIDE.getId());
+        }
         ITEMS.register(bus);
     }
 }

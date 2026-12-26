@@ -28,6 +28,17 @@ class TimetableTest {
         assertTrue(slow>fast && fast>2652);
         assertTrue(RunningTimes.estimate(500,120/72d,heavy)<slow);
     }
+    @Test void e5InitialTimesUseTheShinkansenCurve(){
+        var e5=net.createtraincontrol.train.TrainPerformance.assemble(453_500,9_600_000,10);
+        double speed=320/72d;
+        int expected=RunningTimes.estimate(30_000,speed,e5);
+        // Even ignoring resistance and the time to brake, the start-rate cap
+        // makes a 30 km trip take longer than 30 km/320 km/h plus half a ramp.
+        assertTrue(expected>30_000/speed+speed/(2*net.createrealtrain.E5.START));
+        assertTrue(expected>RunningTimes.estimate(30_000,speed));
+        assertTrue(expected<20*900);
+        assertTrue(RunningTimes.estimate(1_000,speed,e5)>20*60);
+    }
     @Test void coldRunIncludesAccelerationAndBrakingAndDoesNotBeatCruise(){
         assertTrue(RunningTimes.estimate(4420,120/72d)>2652);
         assertTrue(RunningTimes.estimate(100,120/72d)<RunningTimes.estimate(200,120/72d));

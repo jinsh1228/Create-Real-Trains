@@ -73,7 +73,7 @@ public class OptionalModsGameTests {
             h.assertTrue(h.getLevel().getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.parse(id)) != null,
                 "Our advancements hang on " + id);
         }
-        for (String id : List.of("vvvf", "ats", "train_lcd")) {
+        for (String id : List.of("vvvf", "ats", "dispatch", "train_lcd")) {
             h.assertTrue(h.getLevel().getServer().getAdvancements().tree().get(CreateTrainControl.location(id)) != null, id + " is in the tree");
         }
         h.succeed();

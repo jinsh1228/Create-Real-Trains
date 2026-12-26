@@ -52,6 +52,7 @@ public final class OnboardClient {
         OnboardSystems.State state;
         String video = "";
         long lastState;
+        double baggageAcceleration;
 
         Car(CarriageContraptionEntity entity) {
             this.entity = entity;
@@ -87,6 +88,11 @@ public final class OnboardClient {
         return car == null || car.state == null ? -1 : car.state.speed();
     }
 
+    public static double baggageAcceleration(CarriageContraptionEntity entity) {
+        var car = car(entity);
+        return car == null || entity.level().getGameTime() - car.lastState > 8 ? 0 : car.baggageAcceleration;
+    }
+
     public static float collectorHeight(CarriageContraptionEntity entity) {
         var car = car(entity);
         return car == null || car.state == null ? 6.98f : car.state.collectorHeight();
@@ -112,7 +118,12 @@ public final class OnboardClient {
     private static void update(OnboardSystems.State state) {
         var car = receive(state.vehicle());
         if (car == null) return;
-        car.lastState = car.entity.level().getGameTime();
+        long now = car.entity.level().getGameTime();
+        if (car.state != null && net.createrealtrain.E5.number(car.entity.getCarriage()) != 0) {
+            car.baggageAcceleration = net.createrealtrain.client.BaggageMotion.acceleration(
+                    car.state.velocity(), state.velocity(), now - car.lastState);
+        }
+        car.lastState = now;
         car.state = state;
     }
 

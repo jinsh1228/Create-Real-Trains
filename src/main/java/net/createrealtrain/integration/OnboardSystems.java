@@ -61,14 +61,18 @@ public final class OnboardSystems {
         NeoForge.EVENT_BUS.addListener(OnboardSystems::stopped);
     }
 
-    record State(int vehicle, float speed, DestinationNames.Route route,
+    record State(int vehicle, float velocity, DestinationNames.Route route,
                  float collectorHeight, List<PosterAds.Card> posters,
                  int flowerMonth, long flowerSince, CabLights cabLights, PassengerInfo info, CabReading cab, int snow)
             implements CustomPacketPayload {
+        // The E5 also uses the sign bit of the existing speed reading for load inertia.
+        // Sound, cab instruments and running effects still read the magnitude.
+        public float speed() { return Math.abs(velocity); }
+
         static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("create_real_trains", "onboard"));
 
         static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, s) -> {
-            buf.writeVarInt(s.vehicle); buf.writeFloat(s.speed);
+            buf.writeVarInt(s.vehicle); buf.writeFloat(s.velocity);
             s.route.write(buf);
             buf.writeFloat(s.collectorHeight);
             for (var poster : s.posters) { buf.writeUtf(poster.text(),PosterAds.TEXT_LIMIT); buf.writeVarInt(poster.map()+1); }
@@ -218,7 +222,8 @@ public final class OnboardSystems {
                         reading.flowerSince = level.getGameTime();
                         reading.flowerMonth = flowers;
                     }
-                    var packet = new State(car.getId(), (float) speed, route,
+                    float velocity = (float) (net.createrealtrain.E5.number(carriage) != 0 && train.speed < 0 ? -speed : speed);
+                    var packet = new State(car.getId(), velocity, route,
                         net.createrealtrain.E235Power.collectorHeight(car),posters,flowers,reading.flowerSince,cabLights,unitInfo,
                         seibu || E235Layout.isCoach(car.getContraption()) ? null : CabReading.sample(train,car,cabLights),
                         reading.snow.update(level, car, speed));
@@ -240,6 +245,3 @@ public final class OnboardSystems {
         ACTIVE.keySet().removeIf(id -> !seen.contains(id));
     }
 }
-
-
-

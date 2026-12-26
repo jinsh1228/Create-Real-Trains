@@ -307,7 +307,7 @@ public final class CarRenderer {
             }
             pose.popPose();
         }
-        if (e5 != 0) E5BaggageRenderer.draw(entity, e5, eye, pose, buffers, light, supply);
+        if (e5 != 0) E5BaggageRenderer.draw(entity, e5, eye, pose, buffers, light, supply, partialTick);
         if (model.windshield()!=null) {
             float phase=doors.wipers.phase(entity,partialTick,snow&63);
             model.windshield().blades(phase,pose,buffers,light,model,eye,cabLights,supply);

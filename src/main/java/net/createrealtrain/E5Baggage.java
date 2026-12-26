@@ -17,6 +17,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -31,31 +32,42 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 /** One shared server inventory per E5 rack. The carriage survives chunk unload and train splits. */
 public final class E5Baggage {
     private static final String KEY = "CRTE5Baggage";
-    private static final int SIZE = 9;
+    // Both decks are vanilla double chests. Keep the original nine indices on the lower deck.
+    public static final int PAGE = 54;
+    public static final int SIZE = PAGE * 2;
     private static final WeakHashMap<Carriage, Rack> OPEN = new WeakHashMap<>();
     private static final WeakHashMap<CarriageContraptionEntity, List<ItemStack>> DISPLAY = new WeakHashMap<>();
 
     private E5Baggage() {}
 
-    private record Contents(int entity, List<ItemStack> items) implements CustomPacketPayload {
+    private record Contents(int entity, int first, List<ItemStack> items) implements CustomPacketPayload {
         static final Type<Contents> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("create_real_trains", "e5_luggage"));
         static final StreamCodec<RegistryFriendlyByteBuf, Contents> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Contents::entity, ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(SIZE)),
+                ByteBufCodecs.VAR_INT, Contents::entity, ByteBufCodecs.VAR_INT, Contents::first,
+                ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(SIZE)),
                 Contents::items, Contents::new);
         @Override public Type<Contents> type() { return TYPE; }
     }
 
     static void packets(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(Contents.TYPE, Contents.CODEC, (msg, ctx) -> {
+        event.registrar("2").playToClient(Contents.TYPE, Contents.CODEC, (msg, ctx) -> {
             if (ctx.player().level().getEntity(msg.entity()) instanceof CarriageContraptionEntity car) {
-                if (msg.items().size() == SIZE) DISPLAY.put(car, List.copyOf(msg.items()));
-                else DISPLAY.remove(car);
+                if (msg.first() < 0 || msg.first() > SIZE - msg.items().size()) return;
+                if (msg.items().isEmpty()) {
+                    DISPLAY.remove(car);
+                    return;
+                }
+                var models = new java.util.ArrayList<>(DISPLAY.getOrDefault(car, java.util.Collections.nCopies(SIZE, ItemStack.EMPTY)));
+                for (int i = 0; i < msg.items().size(); i++)
+                    models.set(i + msg.first(), msg.items().get(i));
+                DISPLAY.put(car, List.copyOf(models));
             }
         });
     }
 
     public static List<ItemStack> visible(CarriageContraptionEntity car) {
-        return DISPLAY.getOrDefault(car, List.of());
+        var models = DISPLAY.get(car);
+        return models == null ? List.of() : models;
     }
 
     public static SimpleContainer inventory(CarriageContraptionEntity car) {
@@ -69,15 +81,39 @@ public final class E5Baggage {
         var member = car.getCarriage();
         int number = E5.number(member);
         if (number >= 1 && number <= 9 && !car.isRemoved() && member.leadingBogey().bogeyData.contains(KEY))
-            PacketDistributor.sendToPlayer(player, ((Rack) inventory(car)).snapshot(car));
+            PacketDistributor.sendToPlayer(player, ((Rack) inventory(car)).snapshot(car, 0, SIZE));
     }
 
-    public static void open(CarriageContraptionEntity car, ServerPlayer player) {
+    public static void open(CarriageContraptionEntity car, ServerPlayer player, int page) {
+        if (page != 0 && page != 1) return;
         var rack = inventory(car);
         if (!rack.stillValid(player)) return;
+        var deck = new Deck(rack, page * PAGE);
+        String key = page == 0 ? "container.create_real_trains.e5_baggage_lower"
+                               : "container.create_real_trains.e5_baggage_upper";
         player.openMenu(new SimpleMenuProvider((id, inv, p) ->
-                new ChestMenu(MenuType.GENERIC_9x1, id, inv, rack, 1),
-                Component.translatable("container.create_real_trains.e5_baggage", E5.number(car.getCarriage()))));
+                new ChestMenu(MenuType.GENERIC_9x6, id, inv, deck, 6),
+                Component.translatable(key, E5.number(car.getCarriage()))));
+    }
+
+    // A live view, not a copy. Different passengers may open either deck at once.
+    private record Deck(SimpleContainer rack, int first) implements Container {
+        private int slot(int index) { return first + java.util.Objects.checkIndex(index, PAGE); }
+        @Override public int getContainerSize() { return PAGE; }
+        @Override public ItemStack getItem(int i) { return rack.getItem(slot(i)); }
+        @Override public boolean isEmpty() {
+            for (int i = 0; i < PAGE; i++) if (!getItem(i).isEmpty()) return false;
+            return true;
+        }
+        @Override public void setItem(int i, ItemStack item) { rack.setItem(slot(i), item); }
+        @Override public ItemStack removeItem(int i, int count) { return rack.removeItem(slot(i), count); }
+        @Override public ItemStack removeItemNoUpdate(int i) { return rack.removeItemNoUpdate(slot(i)); }
+        @Override public boolean stillValid(Player player) { return rack.stillValid(player); }
+        @Override public void setChanged() { rack.setChanged(); }
+        @Override public void clearContent() {
+            for (int i = 0; i < PAGE; i++) removeItemNoUpdate(i);
+            setChanged();
+        }
     }
 
     private static void save(CompoundTag bogey, NonNullList<ItemStack> items, HolderLookup.Provider registries) {
@@ -104,12 +140,14 @@ public final class E5Baggage {
 
     private static final class Rack extends SimpleContainer {
         private final WeakReference<Carriage> reference;
+        private final NonNullList<ItemStack> shown = NonNullList.withSize(SIZE, ItemStack.EMPTY);
 
         Rack(CarriageContraptionEntity car) {
             super(SIZE);
             reference = new WeakReference<>(car.getCarriage());
             var data = car.getCarriage().leadingBogey().bogeyData;
             ContainerHelper.loadAllItems(data.getCompound(KEY), getItems(), car.registryAccess());
+            for (int i = 0; i < SIZE; i++) shown.set(i, model(getItem(i)));
         }
 
         @Override public boolean stillValid(Player player) {
@@ -125,15 +163,19 @@ public final class E5Baggage {
             return player.getEyePosition().distanceToSqr(car.toGlobalVector(rack, 1)) <= 36;
         }
 
-        Contents snapshot(CarriageContraptionEntity car) {
-            // Do not forward the contents of nested containers to every observer.
-            return new Contents(car.getId(), isEmpty() ? List.of() : getItems().stream().map(stack -> {
-                if (stack.isEmpty()) return ItemStack.EMPTY;
-                var model = stack.copyWithCount(1);
-                model.remove(DataComponents.CONTAINER);
-                model.remove(DataComponents.BUNDLE_CONTENTS);
-                return model;
-            }).toList());
+        private static ItemStack model(ItemStack stack) {
+            if (stack.isEmpty()) return ItemStack.EMPTY;
+            var model = stack.copyWithCount(1);
+            model.remove(DataComponents.CONTAINER);
+            model.remove(DataComponents.BUNDLE_CONTENTS);
+            model.remove(DataComponents.WRITTEN_BOOK_CONTENT);
+            model.remove(DataComponents.WRITABLE_BOOK_CONTENT);
+            model.remove(DataComponents.CONTAINER_LOOT);
+            return model;
+        }
+
+        private Contents snapshot(CarriageContraptionEntity car, int first, int end) {
+            return new Contents(car.getId(), first, List.copyOf(shown.subList(first, end)));
         }
 
         @Override public void setChanged() {
@@ -144,8 +186,24 @@ public final class E5Baggage {
             if (live == null || live.isRemoved()) return;
             save(member.leadingBogey().bogeyData, getItems(), live.registryAccess());
             Create.RAILWAYS.markTracksDirty();
+            // Send only the changed span to observers. Counts and nested inventories
+            // are handled by the menu, not the public 3D display.
+            int first = SIZE, end = 0;
+            for (int i = 0; i < SIZE; i++) {
+                var item = getItem(i);
+                var before = shown.get(i);
+                if (ItemStack.isSameItemSameComponents(before, item)) continue;
+                var current = model(item);
+                if (ItemStack.matches(before, current)) continue;
+                shown.set(i, current);
+                first = Math.min(first, i);
+                end = i + 1;
+            }
+            if (end <= first) return;
+            int from = isEmpty() ? 0 : first;
+            int to = isEmpty() ? 0 : end;
             member.forEachPresentEntity(car -> {
-                if (!car.isRemoved()) PacketDistributor.sendToPlayersTrackingEntity(car, snapshot(car));
+                if (!car.isRemoved()) PacketDistributor.sendToPlayersTrackingEntity(car, snapshot(car, from, to));
             });
         }
     }

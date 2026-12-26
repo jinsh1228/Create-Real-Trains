@@ -50,7 +50,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -177,8 +181,8 @@ public final class E5GameTests {
             level.setBlockAndUpdate(rail.below(), Blocks.SMOOTH_STONE.defaultBlockState());
             level.setBlockAndUpdate(rail, SlabTrack.BLOCK.get().defaultBlockState().setValue(TrackBlock.SHAPE, TrackShape.ZO));
         }
-        h.runAtTickTime(30, yard::placeCab);
-        h.runAtTickTime(45, () -> yard.append(2));
+        h.runAtTickTime(30, yard::placeCreativeCab);
+        h.runAtTickTime(45, yard::placeLegacyBaggage);
         h.runAtTickTime(60, yard::packBaggage);
         h.runAtTickTime(72, yard::replaceBaggage);
         h.runAtTickTime(88, yard::readBaggage);
@@ -267,49 +271,144 @@ public final class E5GameTests {
             return parcel;
         }
 
-        void packBaggage() {
-            var car = entity(2);
-            var front = E5Baggage.inventory(entity(1));
-            var rack = E5Baggage.inventory(car);
-            h.assertTrue(front.getContainerSize() == 9 && rack.getContainerSize() == 9
-                    && front.isEmpty() && rack.isEmpty(), "Each passenger car begins with nine empty slots");
-            front.setItem(8, new ItemStack(Items.APPLE, 3));
-            rack.setItem(0, new ItemStack(Items.BREAD, 2));
+        static final int DECK = 54;
+        static final int CAPACITY = 2 * DECK;
+
+        private static ItemStack baggageAt(int slot) {
+            return switch (slot) {
+                case 0 -> new ItemStack(Items.BREAD, 2);
+                case 8 -> luggage();
+                case 53 -> new ItemStack(Items.GOLD_INGOT, 13);
+                case 54 -> new ItemStack(Items.EMERALD, 11);
+                case 107 -> new ItemStack(Items.AMETHYST_SHARD, 17);
+                default -> new ItemStack(slot < DECK ? Items.PAPER : Items.FEATHER, 1 + slot % DECK);
+            };
+        }
+
+        void placeCreativeCab() {
+            var original = NonNullList.withSize(9, ItemStack.EMPTY);
+            original.set(8, new ItemStack(Items.APPLE, 3));
+            var kit = new ItemStack(E5.item(1));
+            kit.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(original));
+            driver.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+            driver.setPos(Vec3.atCenterOf(first.east(4)));
+            driver.setYRot(180);
+            driver.setItemInHand(InteractionHand.MAIN_HAND, kit);
+            h.assertTrue(driver.getAbilities().instabuild && level.getBlockState(first).is(SlabTrack.BLOCK.get()),
+                    "Creative cab placement uses the live slab track");
+            // Creative useItemOn restores the old ItemStack count. Inspect the actual hand after it returns.
+            var result = driver.gameMode.useItemOn(driver, level, driver.getMainHandItem(), InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(first), Direction.UP, first, false));
+            h.assertTrue(result.consumesAction() && driver.getMainHandItem().isEmpty()
+                    && driver.getInventory().countItem(E5.item(1)) == 0,
+                    "Creative placement cannot leave a duplicate baggage-loaded E523 in the player's hand");
+            train = Create.RAILWAYS.trains.values().stream()
+                    .filter(t -> driver.getUUID().equals(t.owner) && E5.is(t)).findFirst().orElseThrow();
+            var saved = ContainerHelper.saveAllItems(new CompoundTag(), original, false, level.registryAccess());
+            h.assertTrue(train.carriages.size() == 1 && saved.equals(train.carriages.getFirst().leadingBogey()
+                    .bogeyData.getCompound("CRTE5Baggage")), "The E523 retains its 0.2.9 baggage NBT and original slot");
+            driver.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        }
+
+        void placeLegacyBaggage() {
+            var original = NonNullList.withSize(9, ItemStack.EMPTY);
+            var kit = new ItemStack(E5.item(2));
+            original.set(0, baggageAt(0));
+            original.set(8, baggageAt(8));
+            kit.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(original));
+            E235Formation.couple(entity(1), driver, kit);
+            h.assertTrue(kit.isEmpty() && train.carriages.size() == 2, "Attach a coach carrying a 0.2.9 shelf");
+        }
+
+        private ChestMenu openShelf(CarriageContraptionEntity car, double height) {
             var body = car.getContraption();
             var z = E5InteriorLayout.baggageZ(2);
             driver.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             driver.setPos(car.toGlobalVector(E235Layout.point(body, .45, 2.015, z), 1));
-            var label = car.toGlobalVector(E235Layout.point(body, 1.03, 3.114, z), 1);
-            var look = label.subtract(driver.getEyePosition());
+            var target = car.toGlobalVector(E235Layout.point(body, 1.03, height, z), 1);
+            var look = target.subtract(driver.getEyePosition());
             driver.setYRot((float) Math.toDegrees(Math.atan2(-look.x, look.z)));
             driver.setXRot((float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance())));
-            // Let Create dispatch the first visible cell to its registered E235Interaction.
             var hit = E235RailGameTests.firstSurface(car, driver);
             h.assertTrue(hit != null && car.handlePlayerInteraction(driver, hit.getBlockPos(),
                     hit.getDirection(), InteractionHand.MAIN_HAND),
-                    "The aisle ray must reach the car 2 shelf through Create's interaction handler: " + hit);
-            var menu = driver.containerMenu;
-            h.assertTrue(menu != driver.inventoryMenu && menu.stillValid(driver)
-                    && menu.getSlot(0).getItem().is(Items.BREAD), "Open the second car's shelf from its aisle");
-            menu.getSlot(8).set(luggage());
-            h.assertTrue(ItemStack.matches(E5Baggage.inventory(car).getItem(8), luggage())
-                    && front.getItem(8).is(Items.APPLE) && front.getItem(0).isEmpty(),
-                    "The shelf menu edits its own carriage only");
+                    "Aisle ray to shelf height " + height + " missed the interaction surface: " + hit);
+            h.assertTrue(driver.containerMenu instanceof ChestMenu chest && chest.getRowCount() == 6
+                    && chest.slots.size() == DECK + 36 && chest.stillValid(driver),
+                    "Each shelf opens a double chest with 54 slots and the player's inventory");
+            return (ChestMenu) driver.containerMenu;
+        }
+
+        private void shiftBothWays(ChestMenu menu, int index, int slot) {
+            var expected = baggageAt(slot);
+            var rack = E5Baggage.inventory(entity(2));
+            menu.clicked(index, 0, ClickType.QUICK_MOVE, driver);
+            h.assertTrue(rack.getItem(slot).isEmpty() && driver.getInventory().countItem(expected.getItem()) == expected.getCount(),
+                    "Shift-click moves the stack from shelf slot " + slot + " into the player inventory once");
+            int playerSlot = DECK;
+            while (playerSlot < menu.slots.size() && !ItemStack.matches(menu.getSlot(playerSlot).getItem(), expected))
+                ++playerSlot;
+            h.assertTrue(playerSlot < menu.slots.size(), "The transferred item is in the player's menu slots");
+            menu.clicked(playerSlot, 0, ClickType.QUICK_MOVE, driver);
+            h.assertTrue(ItemStack.matches(rack.getItem(slot), expected)
+                    && driver.getInventory().countItem(expected.getItem()) == 0,
+                    "Shift-click returns the stack to the active shelf only, slot " + slot);
+        }
+
+        private void checkSlots(List<ItemStack> slots, boolean front, boolean full) {
+            h.assertTrue(slots.size() == CAPACITY, "Two independent 54-slot shelves per car");
+            for (int i = 0; i < CAPACITY; ++i) {
+                var expected = ItemStack.EMPTY;
+                if (front) {
+                    if (i == 8) expected = new ItemStack(Items.APPLE, 3);
+                } else if (full || (i != 8 && i != 107)) {
+                    expected = baggageAt(i);
+                }
+                h.assertTrue(ItemStack.matches(slots.get(i), expected),
+                        "Incorrect contents in car " + (front ? 1 : 2) + " slot " + i);
+            }
+        }
+
+        void packBaggage() {
+            var car = entity(2);
+            var front = E5Baggage.inventory(entity(1));
+            var rack = E5Baggage.inventory(car);
+            checkSlots(front.getItems(), true, false);
+            h.assertTrue(rack.getContainerSize() == CAPACITY && ItemStack.matches(rack.getItem(0), baggageAt(0))
+                    && ItemStack.matches(rack.getItem(8), luggage())
+                    && rack.getItems().subList(1, 8).stream().allMatch(ItemStack::isEmpty)
+                    && rack.getItems().stream().skip(9).allMatch(ItemStack::isEmpty),
+                    "Legacy item contents retain their original indices and the extra slots begin empty");
+            // The name plate is just below the separating bar, so it must still reach the original ninth slot.
+            var lower = openShelf(car, 3.114);
+            h.assertTrue(ItemStack.matches(lower.getSlot(8).getItem(), luggage()), "The label opens the lower bank");
+            for (int i = 1; i < DECK; ++i) if (i != 8) lower.getSlot(i).set(baggageAt(i));
+            h.assertTrue(ItemStack.matches(rack.getItem(53), baggageAt(53)) && rack.getItem(54).isEmpty(),
+                    "The lower shelf ends at slot 53");
+            shiftBothWays(lower, 53, 53);
+            driver.closeContainer();
+            var upper = openShelf(car, 3.86);
+            h.assertTrue(upper.getSlot(0).getItem().isEmpty() && upper.getSlot(8).getItem().isEmpty(),
+                    "The upper shelf begins on a separate page");
+            for (int i = 0; i < DECK; ++i) upper.getSlot(i).set(baggageAt(DECK + i));
+            shiftBothWays(upper, 0, 54);
+            shiftBothWays(upper, 53, 107);
+            checkSlots(rack.getItems(), false, true);
+            checkSlots(front.getItems(), true, false);
             checkSavedBaggage(true);
             h.assertTrue(E235Recovery.pack(car, driver.blockPosition(), driver) && train.carriages.size() == 1
-                    && !menu.stillValid(driver), "Recovering an open shelf invalidates its menu immediately");
+                    && !upper.stillValid(driver) && !lower.stillValid(driver),
+                    "Both page bindings become invalid immediately when the coach is removed");
             driver.closeContainer();
             var kit = driver.getInventory().items.stream().filter(s -> s.is(E5.item(2))).findFirst().orElseThrow();
             var stored = kit.get(DataComponents.CONTAINER);
             h.assertTrue(stored != null, "The recovered coach carries vanilla container data");
-            var slots = NonNullList.withSize(9, ItemStack.EMPTY);
+            var slots = NonNullList.withSize(CAPACITY, ItemStack.EMPTY);
             stored.copyInto(slots);
-            h.assertTrue(ItemStack.matches(slots.getFirst(), new ItemStack(Items.BREAD, 2))
-                    && ItemStack.matches(slots.getLast(), luggage()) && slots.subList(1, 8).stream().allMatch(ItemStack::isEmpty),
-                    "Packing preserves sparse slots, counts, and the custom name");
+            checkSlots(slots, false, true);
         }
 
-        void checkSavedBaggage(boolean parcelPresent) {
+        void checkSavedBaggage(boolean full) {
             // Use the storage codec, including the dimension palette. The live train stays in the
             // railway manager while a detached copy is read against the same track networks.
             var registry = level.registryAccess();
@@ -337,13 +436,9 @@ public final class E5GameTests {
                 E5Baggage.pack(car, item, registry);
                 var container = item.get(DataComponents.CONTAINER);
                 h.assertTrue(container != null, "Saved carriage " + (i + 1) + " still holds baggage");
-                var slots = NonNullList.withSize(9, ItemStack.EMPTY);
+                var slots = NonNullList.withSize(CAPACITY, ItemStack.EMPTY);
                 container.copyInto(slots);
-                var firstSlot = i == 0 ? ItemStack.EMPTY : new ItemStack(Items.BREAD, 2);
-                var lastSlot = i == 0 ? new ItemStack(Items.APPLE, 3) : parcelPresent ? luggage() : ItemStack.EMPTY;
-                h.assertTrue(ItemStack.matches(slots.getFirst(), firstSlot) && ItemStack.matches(slots.getLast(), lastSlot)
-                        && slots.subList(1, 8).stream().allMatch(ItemStack::isEmpty),
-                        "Restored car " + (i + 1) + " preserves its own slots, counts and names");
+                checkSlots(slots, i == 0, full);
             }
         }
 
@@ -361,13 +456,12 @@ public final class E5GameTests {
         void readBaggage() {
             var front = E5Baggage.inventory(entity(1));
             var rack = E5Baggage.inventory(entity(2));
-            h.assertTrue(ItemStack.matches(front.getItem(8), new ItemStack(Items.APPLE, 3)) && front.getItem(0).isEmpty()
-                    && ItemStack.matches(rack.getItem(0), new ItemStack(Items.BREAD, 2))
-                    && ItemStack.matches(rack.getItem(8), luggage()) && rack.countItem(Items.APPLE) == 0,
-                    "Reinstalling the motor car restores only its own baggage");
+            checkSlots(front.getItems(), true, false);
+            checkSlots(rack.getItems(), false, true);
             h.assertTrue(ItemStack.matches(rack.removeItem(8, 7), luggage())
-                    && E5Baggage.inventory(entity(2)).getItem(8).isEmpty(),
-                    "An item removed after restoration stays removed");
+                    && ItemStack.matches(rack.removeItem(107, 17), baggageAt(107)),
+                    "Items at the original ninth slot and upper last slot can both be removed");
+            checkSlots(E5Baggage.inventory(entity(2)).getItems(), false, false);
             checkSavedBaggage(false);
             Create.RAILWAYS.removeTrain(train.id);
             train.carriages.forEach(c -> c.forEachPresentEntity(CarriageContraptionEntity::discard));

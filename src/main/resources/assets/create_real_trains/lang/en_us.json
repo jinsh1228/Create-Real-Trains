@@ -1651,6 +1651,8 @@
   "create_real_trains.ponder.e5_formation.text_6": "For a second set, stop and open the nose on car 10. Attach another E523 cab.",
   "message.create_real_trains.e5_near": "Stand beside the E5 or board it.",
   "container.create_real_trains.e5_baggage": "Car %s · Luggage rack",
+  "container.create_real_trains.e5_baggage_lower": "Car %s · Lower luggage rack",
+  "container.create_real_trains.e5_baggage_upper": "Car %s · Upper luggage rack",
   "block.create_real_trains.shinkansen_slab_track": "Shinkansen Slab Track",
   "create_real_trains.ponder.shinkansen_slab_track.header": "Laying slab track on a Shinkansen viaduct",
   "create_real_trains.ponder.shinkansen_slab_track.text_1": "Put three Create tracks in each outer row. Two light gray concrete blocks flanking an andesite alloy make six slab tracks.",

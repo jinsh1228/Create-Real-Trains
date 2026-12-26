@@ -1,8 +1,12 @@
-# Create: Real Trains 0.2.10
+# Create: Real Trains 0.2.11
 
-**[最新の配布JAR（0.2.10）をダウンロード](create-real-trains-0.2.10.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.11）をダウンロード](create-real-trains-0.2.11.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
+
+## 0.2.11のE5系
+
+[荷物置場](../docs/e5-interior.md)を各車108枠に拡張しました。上下段をそれぞれ右クリックして使います。旧9枠は下段の先頭に残ります。108枠を使用したセーブは、全枠を扱えるバージョンで開いてください。
 
 ## 0.2.10の信号と電化
 

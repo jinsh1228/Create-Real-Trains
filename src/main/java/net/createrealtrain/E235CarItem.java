@@ -64,7 +64,15 @@ final class E235CarItem extends Item {
         if (axis == null) return fail(owner, "straight");
         Vec3 along = Vec3.atLowerCornerOf(axis.getNormal());
         Direction front = owner.getLookAngle().dot(along) < 0 ? axis.getOpposite() : axis;
-        return place(world, center, front, owner, context.getItemInHand(), null, 0);
+        ItemStack kit = context.getItemInHand();
+        boolean creativeBaggage = owner.getAbilities().instabuild && E5.stock(kit) && kit.has(DataComponents.CONTAINER)
+                && owner.getItemInHand(context.getHand()) == kit;
+        var result = place(world, center, front, owner, kit, null, 0);
+        // ServerPlayerGameMode restores the original stack count after creative useOn.
+        // Detach the consumed kit so its contents cannot be placed a second time.
+        if (creativeBaggage && result.consumesAction() && kit.isEmpty())
+            owner.setItemInHand(context.getHand(), ItemStack.EMPTY);
+        return result;
     }
 
     static InteractionResult place(ServerLevel world, BlockPos center, Direction front, Player owner, ItemStack item,
@@ -222,4 +230,3 @@ final class E235CarItem extends Item {
         return InteractionResult.FAIL;
     }
 }
-

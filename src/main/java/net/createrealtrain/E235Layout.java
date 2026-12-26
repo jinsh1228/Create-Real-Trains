@@ -636,8 +636,11 @@ public final class E235Layout {
         baggageTarget = rack.inflate(.001);
     }
 
-    boolean baggageAt(Vec3 point) {
-        return baggageTarget != null && baggageTarget.contains(point);
+    int baggagePage(Vec3 point) {
+        if (baggageTarget == null || !baggageTarget.contains(point)) return -1;
+        // Keep one solid rack, including the space between the bars. Split the
+        // hit at the shelf tubes in e5_cabin_trim.py, above the sign at 3.114.
+        return point.y >= origin.y + 3.189 * scaleY ? 1 : 0;
     }
 
     public static double passengerDoorZ(Contraption c, int id) {

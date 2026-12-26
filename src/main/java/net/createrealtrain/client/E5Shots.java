@@ -36,6 +36,8 @@ public final class E5Shots {
 
     private static double maxCamera, maxResidual, maxAngle;
     private static int cameraFrames;
+    private static final BaggageMotion baggageTest = new BaggageMotion();
+    private static double previousTick, minAcceleration, maxAcceleration, minLean, maxLean;
 
     public static void camera(double error, double residual, CarriageContraptionEntity car, float tick) {
         if (phase != Phase.DRIVE || snow) return;
@@ -46,6 +48,17 @@ public final class E5Shots {
         if (angle > Math.max(30, maxAngle) || error > Math.max(.01,maxCamera))
             LogUtils.getLogger().info("E5 driver discrepancy: before={}m after={}m forwardAngle={} cameraYaw={} carYaw={} partial={}",
                     Math.sqrt(error), Math.sqrt(residual), angle, view.getYRot(), car.getViewYRot(tick), tick);
+        // The rack itself is out of the cab's view. Sample its motion law from
+        // the actual signed five-tick onboard speed stream during this drive.
+        double time = car.tickCount + tick;
+        double acceleration = net.createrealtrain.integration.OnboardClient.baggageAcceleration(car);
+        double speed = net.createrealtrain.integration.OnboardClient.speed(car);
+        baggageTest.step((time - previousTick) * .05, Math.max(speed, 0), acceleration);
+        previousTick = time;
+        minAcceleration = Math.min(minAcceleration, acceleration);
+        maxAcceleration = Math.max(maxAcceleration, acceleration);
+        minLean = Math.min(minLean, baggageTest.lean());
+        maxLean = Math.max(maxLean, baggageTest.lean());
         cameraFrames++;
         maxCamera = Math.max(maxCamera, error);
         maxResidual = Math.max(maxResidual, residual);
@@ -109,15 +122,29 @@ public final class E5Shots {
                 return;
             }
             var player = server.getPlayerList().getPlayers().getFirst();
-            if ("fill".equals(action)) {
+            if ("fill".equals(action) || "full".equals(action)) {
                 var storage = E5Baggage.inventory(car);
-                var items = List.of(Items.BLUE_CONCRETE, Items.BOOK, Items.RED_SHULKER_BOX,
-                    Items.CYAN_CONCRETE, Items.BREAD, Items.YELLOW_CONCRETE,
-                    Items.CLOCK, Items.GREEN_SHULKER_BOX, Items.LEATHER_BOOTS);
-                for (int i = 0; i < items.size(); i++) storage.setItem(i, new ItemStack(items.get(i)));
-                LogUtils.getLogger().info("E5 baggage filled {} slots on car 2", items.size());
-            } else if ("open".equals(action)) {
-                E5Baggage.open(car, player);
+                var items = List.of(Items.BLUE_SHULKER_BOX, Items.BOOK, Items.RED_SHULKER_BOX,
+                        Items.CYAN_SHULKER_BOX, Items.BREAD, Items.YELLOW_SHULKER_BOX,
+                        Items.CLOCK, Items.GREEN_SHULKER_BOX, Items.LEATHER_BOOTS,
+                        Items.COMPASS, Items.BARREL, Items.RED_BED, Items.CAKE, Items.LEATHER_HELMET,
+                        Items.COOKIE, Items.SPYGLASS, Items.PUMPKIN, Items.APPLE, Items.CHERRY_SAPLING,
+                        Items.AMETHYST_BLOCK, Items.BAKED_POTATO, Items.GOLD_INGOT, Items.GLOW_BERRIES,
+                        Items.SEA_LANTERN, Items.EMERALD, Items.CARROT, Items.BOOKSHELF, Items.HONEY_BOTTLE,
+                        Items.SNOWBALL, Items.WHITE_SHULKER_BOX, Items.PAPER, Items.RED_TULIP, Items.MAP,
+                        Items.GOLDEN_APPLE, Items.FEATHER, Items.DIAMOND, Items.MELON_SLICE);
+                boolean full = "full".equals(action);
+                int occupied = 0;
+                for (int i = 0; i < E5Baggage.SIZE; i++) {
+                    if (!full && i % E5Baggage.PAGE >= (i < E5Baggage.PAGE ? 5 : 4)) continue;
+                    int n = full ? i : i % E5Baggage.PAGE * 2 + i / E5Baggage.PAGE;
+                    storage.getItems().set(i, new ItemStack(items.get(n % items.size())));
+                    occupied++;
+                }
+                storage.setChanged();
+                LogUtils.getLogger().info("E5 baggage filled {} slots on car 2", occupied);
+            } else if ("open".equals(action) || "openUpper".equals(action)) {
+                E5Baggage.open(car, player, "openUpper".equals(action) ? 1 : 0);
             }
         });
     }
@@ -175,6 +202,8 @@ public final class E5Shots {
                     joints, maxRawGap, maxDisplayedGap);
             if (!snow) LogUtils.getLogger().info("E5 driver camera: {} frames maxBefore={}m maxAfter={}m maxForwardAngle={}",
                     cameraFrames, Math.sqrt(maxCamera), Math.sqrt(maxResidual), maxAngle);
+            if (!snow) LogUtils.getLogger().info("E5 luggage telemetry: acceleration m/s² [{}, {}] lean degrees [{}, {}]",
+                    minAcceleration, maxAcceleration, Math.toDegrees(minLean), Math.toDegrees(maxLean));
             samples = 0;
         }
         if (snow && photo < TRIGGERS.length

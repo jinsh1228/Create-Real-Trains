@@ -619,6 +619,14 @@
     "Car %s · Luggage rack",
     "%s号車　荷物置場"
   ],
+  "container.create_real_trains.e5_baggage_lower": [
+    "Car %s · Lower luggage rack",
+    "%s号車　荷物置場・下段"
+  ],
+  "container.create_real_trains.e5_baggage_upper": [
+    "Car %s · Upper luggage rack",
+    "%s号車　荷物置場・上段"
+  ],
   "block.create_real_trains.shinkansen_slab_track": [
     "Shinkansen Slab Track",
     "新幹線用スラブ軌道"

@@ -8,7 +8,9 @@
   "shots": [
     {
       "name": "e5-slab-track",
-      "commands": ["gamemode spectator @a"],
+      "commands": [
+        "gamemode spectator @a"
+      ],
       "camera": [
         5.1,
         -59.7,
@@ -64,8 +66,34 @@
       "wait": 36
     },
     {
-      "name": "e5-baggage-menu",
-      "commands": ["gamemode creative @a"],
+      "name": "e5-cargo-full",
+      "camera": [
+        8.46,
+        -58.97,
+        20.76,
+        -90,
+        10
+      ],
+      "e5Baggage": "full",
+      "wait": 36
+    },
+    {
+      "name": "e5-cargo-angle",
+      "camera": [
+        8.37,
+        -58.96,
+        21.11,
+        -106,
+        9
+      ],
+      "e5Baggage": "view",
+      "wait": 36
+    },
+    {
+      "name": "e5-cargo-lower",
+      "commands": [
+        "gamemode creative @a"
+      ],
       "camera": [
         8.46,
         -58.97,
@@ -74,6 +102,22 @@
         10
       ],
       "e5Baggage": "open",
+      "openWait": 32,
+      "wait": 16
+    },
+    {
+      "name": "e5-cargo-upper",
+      "commands": [
+        "gamemode creative @a"
+      ],
+      "camera": [
+        8.46,
+        -58.97,
+        20.76,
+        -90,
+        10
+      ],
+      "e5Baggage": "openUpper",
       "openWait": 32,
       "wait": 16
     },

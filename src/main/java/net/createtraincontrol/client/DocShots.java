@@ -450,7 +450,7 @@ public final class DocShots {
                 }
                 LOG.info("DOC SHOTS: saved {} ({}/{}), screen {}", name, shot + 1, shots.size(),
                     mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
-                if (current.has("e5Baggage") && "open".equals(current.get("e5Baggage").getAsString())
+                if (current.has("e5Baggage") && current.get("e5Baggage").getAsString().startsWith("open")
                         && spec.has("e5Trial") && !spec.has("world")) {
                     if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen) {
                         mc.player.closeContainer();

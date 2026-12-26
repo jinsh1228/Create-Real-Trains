@@ -122,11 +122,14 @@ public final class E235Interaction extends MovingInteractionBehaviour {
                 player.displayClientMessage(Component.translatable("message.create_real_trains.recover"), true);
             return true;
         }
-        if (hand == InteractionHand.MAIN_HAND && shinkansen != 0 && plan.baggageAt(point)) {
-            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-                E5Baggage.open(car, serverPlayer);
+        if (hand == InteractionHand.MAIN_HAND && shinkansen != 0) {
+            int page = plan.baggagePage(point);
+            if (page >= 0) {
+                if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                    E5Baggage.open(car, serverPlayer, page);
+                }
+                return true;
             }
-            return true;
         }
         for (int index : new int[]{localCell.door,localCell.overlayDoor}) {
             if (index < 0) continue;
@@ -444,4 +447,3 @@ public final class E235Interaction extends MovingInteractionBehaviour {
         return changed;
     }
 }
-

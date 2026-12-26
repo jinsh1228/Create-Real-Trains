@@ -1651,6 +1651,8 @@
   "create_real_trains.ponder.e5_formation.text_6": "増結する場合は停車し、10号車の先頭カバーを開けて、次のE523形をつなぎます。",
   "message.create_real_trains.e5_near": "設定するE5系に乗るか、車体のそばに立ってください。",
   "container.create_real_trains.e5_baggage": "%s号車　荷物置場",
+  "container.create_real_trains.e5_baggage_lower": "%s号車　荷物置場・下段",
+  "container.create_real_trains.e5_baggage_upper": "%s号車　荷物置場・上段",
   "block.create_real_trains.shinkansen_slab_track": "新幹線用スラブ軌道",
   "create_real_trains.ponder.shinkansen_slab_track.header": "高架橋に新幹線用スラブ軌道を敷く",
   "create_real_trains.ponder.shinkansen_slab_track.text_1": "作業台の上段と下段にCreateの線路を3本ずつ並べます。中段で安山岩合金を薄灰色のコンクリートで挟むと、スラブ軌道が6本できます。",

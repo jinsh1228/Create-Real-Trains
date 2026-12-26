@@ -29,6 +29,8 @@ public class RailwayPonderPlugin implements PonderPlugin {
                 .addStoryBoard("traction_substation", RailwayEquipmentScenes::feed);
         helper.forComponents(ids("station_cable", "railway_substation", "relay_substation"))
                 .addStoryBoard("microcomputer", RailwayEquipmentScenes::cable);
+        helper.forComponents(ids("route_controller", "signal_3", "signal_4", "signal_5", "shunting_signal"))
+                .addStoryBoard("rail_gantry", RailwayEquipmentScenes::interlocking);
         helper.forComponents(ids("signal_bridge", "signal_mast", "signal_3", "signal_4", "signal_5", "shunting_signal", "signal_name", "ats_p_confirmation"))
                 .addStoryBoard("rail_gantry", RailwayEquipmentScenes::gantry);
         helper.forComponents(ids("route_indicator", "route_departure", "route_home", "route_matrix", "route_shunt", "signal_3", "signal_4", "signal_5", "shunting_signal"))

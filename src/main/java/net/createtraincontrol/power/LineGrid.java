@@ -12,11 +12,15 @@ final class LineGrid extends SavedData {
     static final class Contact {
         final BlockPos pos;
         final Set<BlockPos> links = new HashSet<>();
-        Vec3 point, wire;
+        Vec3 point, wire, twin;
+        BlockPos swapToward;
+        boolean neutral, tensionEnd, handover;
+        Section section = Section.AUTO;
         int lift;
         boolean dropper;
         int height;
-        boolean clear, support, boundary, broken, shinkansen;
+        boolean clear, protectedStop, support, boundary, broken, shinkansen;
+        boolean keepClear() { return clear || protectedStop; }
         Feed feed;
         double distance;
         long tripped;
@@ -28,6 +32,8 @@ final class LineGrid extends SavedData {
         }
     }
 
+    enum Section { AUTO, AIR, NEUTRAL }
+
     static final class Feed {
         final BlockPos pos;
         final int nominal;
@@ -35,7 +41,9 @@ final class LineGrid extends SavedData {
         double capacity, load, next, local;
         Feed parent;
         BlockPos manual;
-        boolean fixture;
+        // A converted distribution bus may have several real taps, all charged to this one plant.
+        List<BlockPos> bus = List.of();
+        boolean fixture, conflict;
         Contact tap;
         Feed(BlockPos pos, int nominal, boolean relay, double capacity) {
             this.pos = pos.immutable();
@@ -44,7 +52,7 @@ final class LineGrid extends SavedData {
             this.capacity = capacity;
         }
         boolean on() {
-            return parent != null && parent.capacity > 0;
+            return parent != null && !parent.conflict && parent.capacity > 0;
         }
     }
 
@@ -53,7 +61,10 @@ final class LineGrid extends SavedData {
     final Map<BlockPos, Feed> feeds = new LinkedHashMap<>();
     final Map<Long, List<Contact>> chunks = new HashMap<>();
     final ContactHazard hazard = new ContactHazard();
+    final LegacyElectrification legacy = new LegacyElectrification();
+    final StopZones stops = new StopZones();
     private boolean dirty;
+    private FeedBalance balance = FeedBalance.active;
     int version;
 
     boolean dirty() { return dirty; }
@@ -144,15 +155,20 @@ final class LineGrid extends SavedData {
             if (start != null) {
                 pending.add(new Visit(start, 0, source));
             }
+            for (var branch : source.bus) {
+                var tap = wires.get(branch);
+                if (tap != null && !tap.shinkansen) pending.add(new Visit(tap, 0, source));
+            }
         }
         while (!pending.isEmpty()) {
             Visit v = pending.remove();
             Contact node = v.node;
-            if (node.broken || node.distance <= v.distance) {
+            if (node.broken || node.section == Section.NEUTRAL || node.distance <= v.distance) {
                 continue;
             }
             node.feed = v.source;
             node.distance = v.distance;
+            if (includeRelays && node.section == Section.AIR) continue;
             for (BlockPos link : node.links) {
                 Contact next = wires.get(link);
                 if (next != null && next.shinkansen == node.shinkansen && !next.broken && next.distance > v.distance) {
@@ -179,14 +195,25 @@ final class LineGrid extends SavedData {
     }
 
     void rebuild() {
+        rebuild(FeedBalance.active);
+    }
+
+    void rebuild(FeedBalance profile) {
+        if (balance != profile) {
+            balance = profile;
+            dirty = true;
+            version++;
+        }
         if (!dirty) {
             return;
         }
         dirty = false;
         for (var f : feeds.values()) {
+            f.conflict = false;
             f.parent = f.relay ? null : f;
             boolean highSpeed = f.nominal == RailPower.SHINKANSEN_VOLTS;
-            f.tap = f.manual == null ? nearest(f.pos, 32, highSpeed) : wires.get(f.manual);
+            f.tap = f.manual == null ? nearest(f.pos, 32, highSpeed)
+                : f.pos.equals(f.manual) ? null : wires.get(f.manual); // dedicated station supply
             if (f.tap != null && f.tap.shinkansen != highSpeed) {
                 f.tap = null;
             }
@@ -202,14 +229,18 @@ final class LineGrid extends SavedData {
                 }
             }
         }
-        if (hasRelays) {
+        if (hasRelays || wires.values().stream().anyMatch(n -> n.section == Section.AIR)) {
             flood(true);
         }
         CatenaryShape.bake(wires);
-        hazard.rebuild(this);
+
         chunks.clear();
         for (var n : wires.values()) {
-            n.boundary = false;
+            n.boundary = n.section == Section.AIR;
+            n.neutral = n.section == Section.NEUTRAL;
+            n.twin = null;
+            n.swapToward = null;
+            n.tensionEnd = n.handover = false;
             chunks.computeIfAbsent(net.minecraft.world.level.ChunkPos.asLong(n.pos), key -> new ArrayList<>()).add(n);
         }
         for (var n : wires.values()) {
@@ -218,12 +249,20 @@ final class LineGrid extends SavedData {
             }
             for (var link : n.links) {
                 var next = wires.get(link);
-                if (next != null && next.shinkansen == n.shinkansen && next.feed != null && n.feed != next.feed && n.pos.compareTo(link) < 0) {
+                if (next != null && next.feed != null && n.feed != next.feed && n.pos.compareTo(link) < 0) {
+                    if (n.feed.nominal != next.feed.nominal) {
+                        if (balance.explicitNeutral()) {
+                            n.feed.parent.conflict = next.feed.parent.conflict = true;
+                        }
+                        n.neutral = next.neutral = true;
+                        continue;
+                    }
+                    if (n.section == Section.AIR || next.section == Section.AIR) continue;
                     // Move the actual supply boundary off a station/signal stopping point.
                     Contact end = n;
                     Feed from = n.feed;
                     List<Contact> shift = new ArrayList<>();
-                    while (end.clear && shift.size() < 32 && end.links.size() == 2) {
+                    while (end.keepClear() && shift.size() < 32 && end.links.size() == 2 && end.section == Section.AUTO) {
                         Contact step = null;
                         for (var adjacent : end.links) {
                             var candidate = wires.get(adjacent);
@@ -237,7 +276,7 @@ final class LineGrid extends SavedData {
                         shift.add(end);
                         end = step;
                     }
-                    if (!end.clear) {
+                    if (!end.keepClear()) {
                         Contact previous = next;
                         for (Contact moved : shift) {
                             moved.feed = next.feed;
@@ -245,30 +284,39 @@ final class LineGrid extends SavedData {
                             previous = moved;
                         }
                         end.boundary = true;
-                    } else if (!next.clear) {
+                    } else if (!next.keepClear()) {
                         next.boundary = true;
                     }
                 }
             }
         }
+        // Two transformers aimed at the exact same tap have no edge on which a gap
+        // could be placed. Open both supplies even in automatic mode.
+        for (var f : feeds.values()) {
+            if (f.parent == null || f.parent.capacity <= 0) continue;
+            checkTap(f, f.tap);
+            for (var branch : f.bus) {
+                var contact = wires.get(branch);
+                if (contact != null && !contact.shinkansen) checkTap(f, contact);
+            }
+        }
+        AirOverlap.bake(wires);
+        hazard.rebuild(this);
+    }
+
+    private static void checkTap(Feed source, Contact tap) {
+        if (tap != null && tap.feed != null && tap.feed.nominal != source.nominal) {
+            tap.neutral = true;
+            source.parent.conflict = tap.feed.parent.conflict = true;
+        }
     }
 
     double voltage(Contact n, long now) {
-        if (n == null || n.broken || n.feed == null || !n.feed.on() || n.tripped > now) {
+        if (n == null || n.neutral || n.broken || n.feed == null || !n.feed.on() || n.tripped > now) {
             return 0;
         }
         Feed f = n.feed;
-        // Gameplay distance scale, continuing the existing AC scaling of 3 blocks per volt.
-        double range = switch (f.nominal) {
-            case 20_000, RailPower.SHINKANSEN_VOLTS -> 3d * f.nominal;
-            case 600 -> 1_800;
-            default -> 5_000;
-        };
-        double demand = Math.max(0, f.load);
-        double drop = n.distance / range * (.06 + .13 * demand / 3000);
-        double parentLoad = Math.max(0, f.parent.load + f.parent.local);
-        double ratio = Math.min(1, f.parent.capacity / Math.max(1, parentLoad));
-        return f.nominal * Math.max(0, 1 - drop) * ratio;
+        return balance.voltage(f.nominal, n.distance, f.load, f.parent.load + f.parent.local, f.parent.capacity);
     }
 
     void settle() {
@@ -295,6 +343,7 @@ final class LineGrid extends SavedData {
             v.putDouble("Z", n.point.z);
             v.putInt("H", n.height);
             v.putInt("Flags", (n.clear ? 1 : 0) | (n.support ? 2 : 0) | (n.broken ? 4 : 0) | (n.shinkansen ? 8 : 0));
+            if (n.section != Section.AUTO) v.putString("Section", n.section.name());
             v.putLongArray("Edges", n.links.stream().mapToLong(BlockPos::asLong).toArray());
             spans.add(v);
         }
@@ -302,6 +351,7 @@ final class LineGrid extends SavedData {
             var v = new CompoundTag();
             v.putLong("P", f.pos.asLong());
             if (f.manual != null) v.putLong("Tap", f.manual.asLong());
+            if (!f.bus.isEmpty()) v.putLongArray("LegacyBus", f.bus.stream().mapToLong(BlockPos::asLong).toArray());
             if (f.fixture) v.putBoolean("Fixture", true);
             v.putInt("V", f.nominal);
             v.putBoolean("Relay", f.relay);
@@ -313,6 +363,7 @@ final class LineGrid extends SavedData {
         tag.put("Cables",leads);
         tag.put("Spans", spans);
         tag.put("Feeds", stations);
+        legacy.write(tag);
         return tag;
     }
 
@@ -323,6 +374,11 @@ final class LineGrid extends SavedData {
             int flags = v.getInt("Flags");
             var point = new Vec3(v.getDouble("X"), v.getDouble("Y"), v.getDouble("Z"));
             var node = grid.put(BlockPos.of(v.getLong("P")), point, v.getInt("H"), (flags & 1) != 0, (flags & 2) != 0);
+            node.section = switch (v.getString("Section")) {
+                case "AIR" -> Section.AIR;
+                case "NEUTRAL" -> Section.NEUTRAL;
+                default -> Section.AUTO;
+            };
             node.broken = (flags & 4) != 0;
             node.shinkansen = (flags & 8) != 0;
             for (long link : v.getLongArray("Edges")) {
@@ -335,11 +391,15 @@ final class LineGrid extends SavedData {
             grid.publish(pos, v.getInt("V"), v.getBoolean("Relay"), v.getDouble("KW"));
             grid.feeds.get(pos).fixture = v.getBoolean("Fixture");
             if (v.contains("Tap",Tag.TAG_LONG)) grid.feeds.get(pos).manual = BlockPos.of(v.getLong("Tap"));
+            if (v.contains("LegacyBus", Tag.TAG_LONG_ARRAY) && v.getInt("V") == 1500 && !v.getBoolean("Relay"))
+                grid.feeds.get(pos).bus = Arrays.stream(v.getLongArray("LegacyBus")).mapToObj(BlockPos::of)
+                    .filter(p -> p.distSqr(pos) <= 48 * 48).distinct().limit(32).toList();
         }
         for (Tag t : tag.getList("Cables", Tag.TAG_LONG_ARRAY)) {
             long[] ends = ((LongArrayTag)t).getAsLongArray();
             if (ends.length == 2) grid.cables.put(BlockPos.of(ends[0]),BlockPos.of(ends[1]));
         }
+        grid.legacy.read(tag);
         grid.setDirty(false);
         return grid;
     }

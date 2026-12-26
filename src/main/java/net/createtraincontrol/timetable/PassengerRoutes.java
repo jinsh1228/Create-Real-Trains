@@ -226,6 +226,10 @@ public final class PassengerRoutes {
         names = List.of();
         // Brigadier's unquoted "string" parser rejects Japanese. Tokenise a greedy argument
         // so /crtroute 新宿 品川 and /crtroute "West Yard" Midtown both work.
+        event.getDispatcher().register(Commands.literal("crthistory")
+            .executes(ctx -> history(ctx.getSource().getPlayerOrException(), 1))
+            .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                .executes(ctx -> history(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "page")))));
         event.getDispatcher().register(Commands.literal("crtstations")
             .executes(ctx -> menu(ctx.getSource(), 1, ""))
             .then(Commands.argument("page", IntegerArgumentType.integer(1))
@@ -331,6 +335,32 @@ public final class PassengerRoutes {
         menu(passenger.createCommandSourceStack(), 1, "");
     }
 
+    private static int history(ServerPlayer passenger, int page) {
+        var choices = stations();
+        var publicRoutes = LegacyJourneys.history(passenger).stream()
+            .filter(q -> Collections.binarySearch(choices, q.from(), String.CASE_INSENSITIVE_ORDER) >= 0
+                && Collections.binarySearch(choices, q.to(), String.CASE_INSENSITIVE_ORDER) >= 0).toList();
+        if (publicRoutes.isEmpty()) {
+            passenger.sendSystemMessage(Component.translatable(KEY + "no_history"));
+            return 0;
+        }
+        int pages = Math.ceilDiv(publicRoutes.size(), PAGE_SIZE);
+        page = Math.min(page, pages);
+        passenger.sendSystemMessage(Component.translatable(KEY + "history").withStyle(ChatFormatting.GOLD)
+            .append("  " + page + "/" + pages));
+        int first = (page - 1) * PAGE_SIZE;
+        for (var query : publicRoutes.subList(first, Math.min(first + PAGE_SIZE, publicRoutes.size()))) {
+            var label = Component.literal((query.pinned() ? "★ " : "") + query.from() + " → " + query.to());
+            passenger.sendSystemMessage(button(label, routeCommand(query.from(), query.to(), DEFAULT_SECONDS)));
+        }
+        var nav = Component.empty();
+        if (page > 1) nav.append(button(Component.literal("◀"), "/crthistory " + (page - 1))).append("   ");
+        nav.append(button(Component.translatable(KEY + "choose_from"), "/crtroute"));
+        if (page < pages) nav.append("   ").append(button(Component.literal("▶"), "/crthistory " + (page + 1)));
+        passenger.sendSystemMessage(nav);
+        return 1;
+    }
+
     private static int menu(CommandSourceStack source, int page, String from) {
         if (!(source.getEntity() instanceof ServerPlayer)) return error(source, "usage");
         var choices = stations();
@@ -355,6 +385,9 @@ public final class PassengerRoutes {
             } else row.append("  ");
         }
         var navigation = Component.empty();
+        if (page == 1 && from.isEmpty() && source.getEntity() instanceof ServerPlayer player && !LegacyJourneys.history(player).isEmpty()) {
+            navigation.append(button(Component.translatable(KEY + "history"), "/crthistory")).append("   ");
+        }
         if (page > 1) navigation.append(button(Component.literal("◀"), pageCommand(page - 1, from))).append("   ");
         if (!from.isEmpty()) navigation.append(button(Component.translatable(KEY + "choose_from"), "/crtroute")).append("   ");
         if (page < pages) navigation.append(button(Component.literal("▶"), pageCommand(page + 1, from)));

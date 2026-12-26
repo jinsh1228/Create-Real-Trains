@@ -186,6 +186,9 @@ dependencies {
 
 tasks.named("test", Test) {
     useJUnitPlatform()
+    // NeoForge's test worker does not expose mod classes as classloader resources.
+    inputs.files(configurations.createDistribution).withPropertyName("createNavigationFixture")
+    systemProperty "crt.test.createJar", configurations.createDistribution.singleFile.absolutePath
     // The bundled screen tests start the native renderer.
     maxHeapSize = "2g"
 }

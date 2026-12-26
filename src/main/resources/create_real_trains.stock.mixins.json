@@ -19,6 +19,7 @@
   ],
   "client": [
     "CarriageRendererMixin",
+    "E5DriverCameraMixin",
     "E235WeatherRendererMixin",
     "E235RollingMixin",
     "DragonImpactMixin"

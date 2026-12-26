@@ -30,11 +30,18 @@ public final class RailPower {
         return GRIDS.computeIfAbsent(level, l -> l.getDataStorage().computeIfAbsent(FACTORY, "crt_catenary"));
     }
 
+    public static void trackEdited() {
+        StopZones.edited();
+    }
+
     static void tick(ServerTickEvent.Post event) {
+        RailBlocks.updateBalance();
         ACCOUNTED.clear();
         for (var level : event.getServer().getAllLevels()) {
             TrackWiring.tick(level);
             LineGrid g = grid(level);
+            g.legacy.tick(level, g);
+            g.stops.update(level, g);
             g.rebuild();
             g.settle();
             WireView.sync(level, g);
@@ -68,6 +75,7 @@ public final class RailPower {
         if (node == null || node.broken) return false;
         plant.publish(level);
         g.feeds.get(source).manual = rail.immutable();
+        g.feeds.get(source).bus = List.of();
         g.invalidate();
         return true;
     }
@@ -79,6 +87,7 @@ public final class RailPower {
         var f = g.feeds.get(source);
         if (f.manual == null) return false;
         f.manual = null;
+        f.bus = List.of();
         g.invalidate();
         return true;
     }
@@ -145,12 +154,17 @@ public final class RailPower {
     }
 
     record Pickup(ServerLevel level, LineGrid grid, LineGrid.Contact node, int car,
-                  BlockPos customPos, Vec3 stripPoint, double height) {
+                  BlockPos customPos, Vec3 stripPoint, double height, boolean openCircuit) {
+        Pickup(ServerLevel level, LineGrid grid, LineGrid.Contact node, int car,
+               BlockPos customPos, Vec3 stripPoint, double height) {
+            this(level, grid, node, car, customPos, stripPoint, height, false);
+        }
+
         Pickup(ServerLevel level, LineGrid grid, LineGrid.Contact node, int car) {
             this(level, grid, node, car, null, null, node.height);
         }
 
-        double voltage() { return grid.voltage(node, level.getGameTime()); }
+        double voltage() { return openCircuit ? 0 : grid.voltage(node, level.getGameTime()); }
 
         // Place a discharge on the contact wire between samples, directly above the shoe.
         Vec3 contactPoint(Train train) {
@@ -165,13 +179,19 @@ public final class RailPower {
             for (BlockPos adjacent : node.links) {
                 var next = grid.wires.get(adjacent);
                 if (next == null || next.broken) continue;
-                Vec3 span = next.wire.subtract(node.wire);
-                if (span.horizontalDistanceSqr() < 1e-8) continue;
-                Vec3 delta = shoe.subtract(node.wire);
-                double along = (delta.x*span.x + delta.z*span.z) / span.horizontalDistanceSqr();
-                Vec3 onWire = node.wire.add(span.scale(Math.clamp(along, 0, 1)));
-                if (onWire.subtract(shoe).horizontalDistanceSqr() < best.subtract(shoe).horizontalDistanceSqr())
-                    best = onWire;
+                int count = AirOverlap.paired(node, next) ? 2 : 1;
+                for (int i = 0; i < count; i++) {
+                    Vec3 start = AirOverlap.point(node, next, i == 1);
+                    Vec3 span = AirOverlap.point(next, node, i == 1).subtract(start);
+                    if (span.horizontalDistanceSqr() < 1e-8) continue;
+                    Vec3 delta = shoe.subtract(start);
+                    double along = (delta.x*span.x + delta.z*span.z) / span.horizontalDistanceSqr();
+                    Vec3 onWire = start.add(span.scale(Math.clamp(along, 0, 1)));
+                    double low = node.wire.y + (next.wire.y - node.wire.y) * Math.clamp(along, 0, 1);
+                    if (onWire.y <= low + .015
+                            && onWire.subtract(shoe).horizontalDistanceSqr() < best.subtract(shoe).horizontalDistanceSqr())
+                        best = onWire;
+                }
             }
             return best;
         }
@@ -234,6 +254,7 @@ public final class RailPower {
         var electric = TrainElectric.get(train);
         Pickup best = null;
         Pickup isolated = null;
+        int liveRating = 0;
         for (int i = 0; i < train.carriages.size(); i++) {
             var car = train.carriages.get(i);
             if (car.leadingBogey() == null) continue;
@@ -249,6 +270,15 @@ public final class RailPower {
             for (int shoe = 0; shoe < count; shoe++) {
                 var p = sample(train, i, beam || mounts.isEmpty() ? null : mounts.get(shoe));
                 if (p == null) continue;
+                // A multi-system train can coast through a changeover. Its common bus may
+                // not bridge two live nominal voltages with different raised collectors.
+                if (p.node.feed != null && p.voltage() > 0) {
+                    int rating = p.node.feed.nominal;
+                    if (liveRating != 0 && liveRating != rating) {
+                        return new Pickup(p.level, p.grid, p.node, p.car, p.customPos, p.stripPoint, p.height, true);
+                    }
+                    liveRating = rating;
+                }
                 if (raised && p.node.shinkansen != (e5Car > 0)) {
                     continue;
                 }
@@ -256,7 +286,7 @@ public final class RailPower {
                 if (raised && p.node.feed != null && !acceptsStockVoltage(e5Car, p.node.feed.nominal)) {
                     continue;
                 }
-                if (starting && p.node.boundary && p.voltage() > 0 && Math.abs(train.speed) < .001
+                if (starting && (p.node.boundary || p.node.handover) && p.voltage() > 0 && Math.abs(train.speed) < .001
                         && (TrainMascon.session(train) != null || train.runtime == null
                             || train.runtime.getSchedule() == null || train.runtime.paused)) {
                     p.node.tripped = p.level.getGameTime() + 100;

@@ -201,3 +201,20 @@ for yard in (False, True):
         emit("route_shunt", [" D ", "NPN"])
     else:
         emit("route_matrix", ["QDQ", " R "])
+
+
+# Track relay enclosure with a drip edge, recessed inspection door and cable glands.
+box("paint", 3, 2, 4, 13, 14.3, 12)
+box("plate", 2.5, 14.25, 3.4, 13.5, 14.7, 12.6)
+box("beam", 3.4, 2.45, 3.8, 12.6, 13.9, 4.1)
+box("dark", 4.5, 10.8, 3.63, 11.5, 13, 3.88)
+box("edge", 5, 11.3, 3.59, 6.4, 12.5, 3.67)
+box("face", 6.7, 11.3, 3.59, 11, 12.5, 3.67)
+for i in range(4):
+    box("paint", 5, 4+i*.75, 3.5, 10, 4.31+i*.75, 3.9)
+box("steel", 11.35, 7, 3.38, 11.94, 9.1, 3.91)
+for x in (4, 10.5):
+    box("case", x, 0, 6, x+1.5, 2, 8)
+    box("paint", x-.3, 1, 5.7, x+1.8, 1.68, 8.3)
+    box("beam", x, 2.4, 12, x+1.5, 14, 12.65)
+emit("route_controller", ["INI", "RQR", "IBI"])

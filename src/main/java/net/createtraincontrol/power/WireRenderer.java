@@ -64,7 +64,7 @@ public final class WireRenderer {
         double shortest=.88*.88;
         Vec3 hit=null;
         for (var span : near(centre)) {
-            if (span.flags() == 64 || span.flags() == 128) continue;
+            if (!span.wire()) continue;
             var a=span.a();
             var b=span.b();
             if (Math.min(a.x,b.x)>centre.x+1 || Math.max(a.x,b.x)<centre.x-1 ||
@@ -157,13 +157,68 @@ public final class WireRenderer {
         }
     }
 
-    private static void section(Vec3 p,Vec3 direction) {
-        Vec3 side=direction.cross(UP).normalize().scale(1.12);
-        rod(p.subtract(direction.scale(.42)),p.add(direction.scale(.42)),.117,CERAMIC);
-        var sign=p.add(side).add(0,.74,0);
-        rod(sign,p.add(0,.9,0),.042,SHADE);
-        rod(sign,sign.add(0,.44,0),.36,0xfff6cf3a);
-        rod(sign.add(0,.12,0),sign.add(0,.27,0),.37,0xff22252b);
+    // Porcelain strain string with end caps, transverse ribs and a clevis at each end.
+    private static void strain(Vec3 a, Vec3 b) {
+        rod(a, b, .060, SHADE);
+        rod(a.lerp(b, .14), a.lerp(b, .86), .082, 0xffb7b9ae);
+        for (int n=0; n<6; n++) {
+            double t=.16+.126*n;
+            rod(a.lerp(b,t), a.lerp(b,t+.055), .164, CERAMIC);
+        }
+        rod(a, a.lerp(b,.1), .108, STEEL);
+        rod(b.lerp(a,.1), b, .108, STEEL);
+    }
+
+    /** The two outgoing ends rise on opposite sides to separate brackets on the crossbeam. */
+    private static void tension(Vec3 tip, Vec3 foot, double lift) {
+        Vec3 side = tip.subtract(foot).multiply(1,0,1).normalize();
+        Vec3 arm = foot.add(0,1.68,0);
+        Vec3 head = arm.add(side.scale(1.34));
+        rod(arm,head,.102,STEEL);
+        rod(head,arm.add(0,.48,0),.058,SHADE);
+        Vec3 heel = head.add(0,-.68,0);
+        rod(head,heel,.071,STEEL);
+        rod(heel,arm.add(side.scale(.36)),.049,SHADE);
+        var knuckle = tip.add(0,lift,0);
+        strain(knuckle,head.add(0,-.13,0));
+        strain(tip,heel);
+        rod(tip.add(0,-.04,0),tip.add(0,.075,0),.085,0xff936239);
+        rod(knuckle.add(0,-.06,0),knuckle.add(0,.065,0),.093,0xff453d35);
+        // The CRT sign is mounted clear of the swept volume of a pantograph.
+        var sign=head.add(side.scale(.48));
+        rod(head,sign,.052,STEEL);
+        rod(sign,sign.add(0,-.66,0),.39,SHADE);
+        rod(sign.add(0,-.04,0),sign.add(0,-.62,0),.402,0xffedece2);
+        rod(sign.add(0,-.24,0),sign.add(0,-.42,0),.416,0xffc32932);
+    }
+
+    private static void section(Vec3 p, Vec3 direction, boolean neutral) {
+        var side=direction.cross(UP).normalize();
+        if (neutral) {
+            // Short insulated runner between the contact wires, with parallel sliding rails.
+            strain(p.subtract(direction.scale(.46)).add(0,.16,0),p.add(direction.scale(.46)).add(0,.16,0));
+            for (int k : new int[]{-1,1}) {
+                Vec3 leg=side.scale(k*.105);
+                Vec3 from=p.add(leg).subtract(direction.scale(.41)),to=p.add(leg).add(direction.scale(.41));
+                rod(from,to,.054,0xffae7a3c);
+                rod(from,from.add(0,.16,0).subtract(leg),.043,SHADE);
+                rod(to,to.add(0,.16,0).subtract(leg),.043,SHADE);
+            }
+        }
+        var mast=p.add(side.scale(1.15)).add(0,1.52,0);
+        rod(mast,p.add(0,1.18,0),.058,SHADE);
+        // Bowed pull-off arm turns up well clear of the other wire.
+        var pivot=mast.add(0,-.88,0);
+        rod(mast,pivot,.058,STEEL);
+        var bend=p.add(side.scale(.64)).add(0,.50,0);
+        rod(pivot,bend,.055,STEEL);
+        rod(bend,p.add(side.scale(.12)).add(0,.27,0),.046,SHADE);
+        rod(p.add(side.scale(.12)).add(0,.27,0),p.add(0,.048,0),.042,SHADE);
+        rod(p,p.add(0,.086,0),.074,CONTACT);
+        var sign=mast.add(side.scale(.72));
+        rod(mast,sign,.052,STEEL);
+        rod(sign,sign.add(0,-.54,0),.37,neutral ? 0xfff0c038 : 0xfff4efe1);
+        rod(sign.add(0,-.19,0),sign.add(0,-.35,0),.38,neutral ? 0xff22252b : 0xffc12e32);
     }
 
     static void receive(WireView snapshot) {
@@ -171,7 +226,7 @@ public final class WireRenderer {
         view=snapshot;
         strips.clear();
         for (var span:snapshot.lines()) {
-            if (span.flags() == 64 || span.flags() == 128) continue;
+            if (!span.wire()) continue;
             var a=span.a();
             var b=span.b();
             // Contact wire is piecewise linear. Neighbouring tiles include the strip width.
@@ -185,12 +240,20 @@ public final class WireRenderer {
         Map<Vec3,Vec3> poles=new LinkedHashMap<>();
         Set<Vec3> signs=new HashSet<>();
         for (var span:snapshot.lines()) {
-            if (span.flags() == 64 || span.flags() == 128) continue;
+            if (span.flags() == 130) {
+                tension(span.a(),span.b(),span.liftA()*.01);
+                continue;
+            }
+            if (span.secondary() || span.flags()==64 || span.flags()==128) continue;
             Vec3 dir=span.b().subtract(span.a()).multiply(1,0,1).normalize();
+            if (span.marker()) {
+                if (signs.add(span.a())) section(span.a(),dir,true);
+                continue;
+            }
             if ((span.flags()&1)!=0) poles.put(span.a(),dir);
             if ((span.flags()&2)!=0) poles.put(span.b(),dir);
-            if ((span.flags()&4)!=0 && signs.add(span.a())) section(span.a(),dir);
-            if ((span.flags()&8)!=0 && signs.add(span.b())) section(span.b(),dir);
+            if ((span.flags()&4)!=0 && signs.add(span.a())) section(span.a(),dir,false);
+            if ((span.flags()&8)!=0 && signs.add(span.b())) section(span.b(),dir,false);
         }
         var supports=new ArrayList<>(poles.keySet());
         Set<Vec3> used=new HashSet<>();
@@ -211,8 +274,9 @@ public final class WireRenderer {
             }
             bridge(a,b,axis,a!=b);
         }
-        Set<Vec3> hangers=new HashSet<>();
+        Set<Vec3> hangers=new HashSet<>(), ties=new HashSet<>();
         for (var s:snapshot.lines()) {
+            if (s.marker()) continue;
             if (s.flags()==64) {
                 feeder(s.a(),s.b(),s.liftA()>0,s.liftB()>0);
                 continue;
@@ -222,7 +286,12 @@ public final class WireRenderer {
                 continue;
             }
             Vec3 a=s.a(), b=s.b(), x=a.add(0,s.liftA()*.01,0), y=b.add(0,s.liftB()*.01,0);
-            if ((s.flags() & 192) == 192) {
+            // An overlap can add an anchor between existing masts, below the standard saddle height.
+            if (!s.secondary()) {
+                if ((s.flags()&1)!=0 && s.liftA()<119 && ties.add(a)) rod(x,a.add(0,1.19,0),.032,SHADE);
+                if ((s.flags()&2)!=0 && s.liftB()<119 && ties.add(b)) rod(y,b.add(0,1.19,0),.032,SHADE);
+            }
+            if (s.compound()) {
                 // Heavy compound catenary. The contact wire stays on the sampled server curve.
                 Vec3 auxA = a.lerp(x, .38);
                 Vec3 auxB = b.lerp(y, .38);

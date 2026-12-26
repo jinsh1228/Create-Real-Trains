@@ -14,7 +14,39 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /** Bounded snapshot only on chunk movement or rebuild. A new login always receives its own copy. */
 record WireView(ResourceLocation dimension, List<Span> lines) implements CustomPacketPayload {
-    record Span(Vec3 a, Vec3 b, int flags, int liftA, int liftB) {}
+    record Span(Vec3 a, Vec3 b, int flags, int liftA, int liftB) {
+        // Bits 6 and 7 together still mean a normal compound span. With just one
+        // set, a non-zero low nibble encodes fittings rather than a feeder cable.
+        boolean secondary() { return (flags & 196) == 68 || (flags & 196) == 132; }
+        boolean compound() { return (flags & 192) == 192 || secondary() && (flags & 128) != 0; }
+        boolean marker() { return flags == 129 || flags == 130; }
+        boolean wire() { return !marker() && flags != 64 && flags != 128; }
+    }
+
+    static void append(List<Span> spans, LineGrid.Contact a, LineGrid.Contact b) {
+        if (spans.size() >= MAX) return;
+        boolean highSpeed = a.shinkansen && b.shinkansen;
+        boolean pair = AirOverlap.paired(a, b);
+        Vec3 left = AirOverlap.point(a, b, false), right = AirOverlap.point(b, a, false);
+        spans.add(new Span(left, right,
+            ((a.support || a.tensionEnd || a.boundary && pair) && left == a.wire ? 1 : 0)
+            | ((b.support || b.tensionEnd || b.boundary && pair) && right == b.wire ? 2 : 0)
+            | (a.boundary && !a.neutral && left == a.wire ? 4 : 0)
+            | (b.boundary && !b.neutral && right == b.wire ? 8 : 0)
+            | (a.dropper ? 16 : 0) | (b.dropper ? 32 : 0) | (highSpeed ? 192 : 0), a.lift, b.lift));
+        if (pair && spans.size() < MAX) {
+            var x = AirOverlap.point(a, b, true);
+            var y = AirOverlap.point(b, a, true);
+            spans.add(new Span(x, y, (highSpeed ? 128 : 64) | 4
+                | (a.tensionEnd ? 1 : 0) | (b.tensionEnd ? 2 : 0)
+                | (a.dropper || a.support || a.boundary ? 16 : 0) | (b.dropper || b.support || b.boundary ? 32 : 0),
+                AirOverlap.lift(a, x), AirOverlap.lift(b, y)));
+            if (a.tensionEnd && spans.size() < MAX) spans.add(new Span(x, left, 130, AirOverlap.lift(a, x), 0));
+            if (b.tensionEnd && spans.size() < MAX) spans.add(new Span(y, right, 130, AirOverlap.lift(b, y), 0));
+        }
+        if (a.neutral && spans.size() < MAX) spans.add(new Span(left, right, 129, 0, 0));
+        if (b.neutral && spans.size() < MAX) spans.add(new Span(right, left, 129, 0, 0));
+    }
     private record View(ResourceLocation dimension, ChunkPos chunk, int revision) {}
     private static final Map<net.minecraft.server.level.ServerPlayer, View> SENT = new WeakHashMap<>();
     private static final Type<WireView> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CreateTrainControl.MOD_ID, "catenary"));
@@ -56,10 +88,11 @@ record WireView(ResourceLocation dimension, List<Span> lines) implements CustomP
             // The very same contact that seeded the supply flood is the end of the visible lead.
             for (var feed : g.feeds.values()) {
                 if (spans.size() >= MAX) break;
-                if (feed.tap == null || feed.tap.broken || feed.fixture
-                        || player.blockPosition().distSqr(feed.pos)>160*160) continue;
+                if (feed.fixture || player.blockPosition().distSqr(feed.pos)>160*160) continue;
                 var terminal = Vec3.atBottomCenterOf(feed.pos).add(0,feed.relay ? 1.04 : 3.65,feed.relay ? -.18 : -.55);
-                spans.add(new Span(terminal,feed.tap.wire,64, feed.relay ? 1 : 0,feed.on() ? 1 : 0));
+                if (!feed.bus.isEmpty()) LegacySource.appendBus(spans, MAX, terminal, feed, g);
+                else if (feed.tap != null && !feed.tap.broken)
+                    spans.add(new Span(terminal,feed.tap.wire,64, feed.relay ? 1 : 0,feed.on() ? 1 : 0));
             }
             for (var lead : g.cables.entrySet()) {
                 if (spans.size() >= MAX) break;
@@ -81,9 +114,7 @@ record WireView(ResourceLocation dimension, List<Span> lines) implements CustomP
                     for (var a : nodes) for (var pos : a.links) {
                         var b = g.wires.get(pos);
                         if (b == null || a.pos.compareTo(pos) >= 0 || a.broken || b.broken) continue;
-                        spans.add(new Span(a.wire, b.wire,
-                            (a.support ? 1 : 0) | (b.support ? 2 : 0) | (a.boundary ? 4 : 0) | (b.boundary ? 8 : 0)
-                            | (a.dropper ? 16 : 0) | (b.dropper ? 32 : 0) | (a.shinkansen && b.shinkansen ? 192 : 0), a.lift, b.lift));
+                        append(spans, a, b);
                         if (spans.size() == MAX) break outer;
                     }
                 }

@@ -127,7 +127,8 @@ public final class SurvivalRecipeGameTests {
             });
         } while (!pending.isEmpty() && pending.size() < oldSize);
         h.assertTrue(pending.isEmpty(), "Unreachable recipes " + pending.stream().map(Step::recipe).toList());
-        var missing = BuiltInRegistries.ITEM.stream().filter(item -> own(id(item)) && !made.contains(item))
+        var missing = BuiltInRegistries.ITEM.stream().filter(item -> own(id(item)) && !made.contains(item)
+            && !net.createtraincontrol.timetable.LegacyFixtures.isRecoveryItem(item))
             .map(SurvivalRecipeGameTests::id).sorted().toList();
         h.assertTrue(missing.isEmpty(), "Registered items with no survival path " + missing);
         h.succeed();

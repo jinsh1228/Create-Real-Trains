@@ -41,6 +41,7 @@
     "create_real_trains:traction_motor",
     "create_real_trains:pantograph",
     "create_real_trains:catenary_mast",
+    "create_real_trains:route_controller",
     "create_real_trains:signal_3",
     "create_real_trains:signal_4",
     "create_real_trains:signal_5",

@@ -6,15 +6,32 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.simibubi.create.content.trains.schedule.Schedule;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.Create;
+import com.simibubi.create.content.trains.entity.Carriage;
+import com.simibubi.create.content.trains.entity.CarriageBogey;
+import com.simibubi.create.content.trains.entity.Train;
+import com.simibubi.create.content.trains.graph.EdgePointType;
+import com.simibubi.create.content.trains.graph.TrackGraph;
+import com.simibubi.create.content.trains.graph.TrackNodeLocation;
+import com.simibubi.create.content.trains.track.TrackMaterial;
+import net.createmod.catnip.data.Couple;
 import com.simibubi.create.content.trains.schedule.condition.ScheduleWaitCondition;
 import com.simibubi.create.content.trains.schedule.destination.ScheduleInstruction;
 import net.createtraincontrol.CreateTrainControl;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -46,6 +63,181 @@ public final class LegacyTimetableGameTests {
         value.putString("Id", OLD + id);
         value.put("Data", data);
         return value;
+    }
+
+    @GameTest(template = "test_empty")
+    public static void preserveNativePointAndApplyCostOnBothEdges(GameTestHelper h) {
+        var graph = new TrackGraph();
+        var level = h.getLevel();
+        var origin = Vec3.atCenterOf(h.absolutePos(new BlockPos(2, 31, 2)));
+        var points = new java.util.ArrayList<TrackNodeLocation.DiscoveredLocation>();
+        for (int i = 0; i < 3; i++) {
+            var point = new TrackNodeLocation.DiscoveredLocation(level, origin.add(0, 0, i * 60))
+                .withNormal(new Vec3(0, 1, 0)).materialA(TrackMaterial.ANDESITE);
+            points.add(point);
+            graph.createNodeIfAbsent(point);
+            if (i > 0) graph.connectNodes(level, points.get(i - 1), point, null);
+        }
+        Create.RAILWAYS.putGraphWithDefaultGroup(graph);
+        try {
+            var first = graph.locateNode(points.get(0));
+            var second = graph.locateNode(points.get(1));
+            var car = new Carriage(new CarriageBogey(AllBlocks.SMALL_BOGEY.get(), false, new CompoundTag()), null, 0);
+            car.presentConductors = Couple.create(true, true);
+            car.getDimensional(level.dimension());
+            for (var wheel : List.of(car.getLeadingPoint(), car.getTrailingPoint())) {
+                wheel.node1 = first;
+                wheel.node2 = second;
+                wheel.edge = graph.getConnectionsFrom(first).get(second);
+            }
+            car.getLeadingPoint().position = 12;
+            car.getTrailingPoint().position = 10;
+            var train = new Train(UUID.randomUUID(), UUID.randomUUID(), graph, List.of(car), List.of(), true, 0);
+            var station = EdgePointType.STATION.create();
+            station.setId(UUID.randomUUID());
+            station.setLocation(Couple.create(points.get(1), points.get(2)), 48);
+            station.name = "Marker target";
+            graph.addPoint(EdgePointType.STATION, station);
+            var plain = train.navigation.findPathTo(station, Double.MAX_VALUE);
+            h.assertTrue(plain != null, "A normal forward route must exist");
+            for (int i = 0; i < 2; i++) {
+                var marker = LegacyPenalty.TYPE.create();
+                marker.setId(UUID.randomUUID());
+                marker.setLocation(Couple.create(points.get(i), points.get(i + 1)), 30);
+                graph.addPoint(LegacyPenalty.TYPE, marker);
+                var weighted = train.navigation.findPathTo(station, Double.MAX_VALUE);
+                h.assertTrue(weighted != null && weighted.distance == plain.distance
+                    && Math.abs(weighted.cost - plain.cost - (i + 1) * 50) < .001,
+                    "Add exactly 50 per anchor without changing distance on edge " + i
+                        + ", plain=" + plain.cost + ", weighted=" + (weighted == null ? "no route" : weighted.cost));
+                train.occupiedObservers.add(marker.getId());
+                LegacyPenalty.observe(train);
+                h.assertTrue(marker.passing(), "An occupied marker produces a detection pulse");
+                train.occupiedObservers.clear();
+                if (i == 1) {
+                    marker.update(level, LegacyAnchor.effective(5, 15));
+                    var reduced = train.navigation.findPathTo(station, Double.MAX_VALUE);
+                    h.assertTrue(reduced != null && Math.abs(reduced.cost - plain.cost - 50) < .001,
+                        "Full redstone input cancels only this anchor's extra cost");
+                }
+            }
+            h.assertTrue(LegacyAnchor.effective(100, 3) == 800 && LegacyAnchor.effective(5, 0) == 50, "Analog scaling");
+        } finally {
+            Create.RAILWAYS.removeGraphAndGroup(graph);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void readLegacyAnchorListWithoutOverwritingCurrentValues(GameTestHelper h) {
+        var key = OLD + "penalty_anchor";
+        var source = new CompoundTag();
+        var marker = new CompoundTag();
+        marker.putUUID("Id", UUID.randomUUID());
+        marker.putInt("Penalty", 50);
+        var changed = marker.copy();
+        changed.putInt("Penalty", 400);
+        var other = marker.copy();
+        other.putUUID("Id", UUID.randomUUID());
+        source.put(key, list(marker, other));
+        String nativeKey = LegacyPenalty.TYPE.getId().toString();
+        source.put(nativeKey, list(changed));
+        var before = source.copy();
+        var mapped = LegacyPenalty.remap(source);
+        boolean oldActive = ModList.get().isLoaded(LegacyTimetable.HANDSET.getNamespace())
+            || EdgePointType.TYPES.containsKey(ResourceLocation.parse(key));
+        h.assertTrue(source.equals(before) && mapped.get(nativeKey).equals(oldActive ? list(changed) : list(changed, other)),
+            "Import missing marker UUIDs only, and leave registered third-party IDs alone");
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void oldStationEquipmentPreservesBlockData(GameTestHelper h) {
+        if (ModList.get().isLoaded(LegacyTimetable.HANDSET.getNamespace())) {
+            h.succeed();
+            return;
+        }
+        var registries = h.getLevel().registryAccess();
+        var names = new java.util.ArrayList<>(LegacyFixtures.DISPLAYS);
+        names.addAll(List.of("train_station_clock", "navigator_lectern", "penalty_anchor"));
+        for (String name : names) {
+            var id = ResourceLocation.parse(OLD + name);
+            var block = BuiltInRegistries.BLOCK.get(id);
+            boolean anchor = name.equals("penalty_anchor");
+            h.assertTrue(anchor ? block instanceof LegacyAnchor : block instanceof LegacyFixtures.Fixture, "Read placed " + id);
+            var item = block.asItem();
+            h.assertTrue(LegacyFixtures.isRecoveryItem(item), "Recoverable " + id);
+            if (!name.equals("navigator_lectern")) {
+                h.assertTrue(BuiltInRegistries.ITEM.get(id) == item, "Read held " + id);
+            }
+            String type = name.startsWith("advanced_display") ? "advanced_display" : name;
+            var old = anchor ? new LegacyAnchor.Entity(BlockPos.ZERO, block.defaultBlockState()).saveWithFullMetadata(registries)
+                : new CompoundTag();
+            old.putString("id", OLD + type + "_block_entity");
+            if (anchor) old.putInt("ScrollValue", 72);
+            else old.putString("Filter", "星見台 1");
+            old.put("DisplaySettings", named("Retained"));
+            var before = old.copy();
+            var state = block.defaultBlockState();
+            var be = BlockEntity.loadStatic(BlockPos.ZERO, state, old, registries);
+            h.assertTrue((anchor ? be instanceof LegacyAnchor.Entity : be instanceof LegacyFixtures.FixtureData)
+                && before.equals(old), "Load " + name + " read-only");
+            var saved = be.saveWithFullMetadata(registries);
+            h.assertTrue(saved.getCompound("CrtNavigatorData").getCompound("DisplaySettings").equals(old.get("DisplaySettings")),
+                "Retain legacy settings");
+            var stack = new ItemStack(block);
+            be.saveToItem(stack, registries);
+            BlockEntity replacement = anchor ? new LegacyAnchor.Entity(BlockPos.ZERO, state) : new LegacyFixtures.FixtureData(BlockPos.ZERO, state);
+            replacement.loadWithComponents(stack.get(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA).copyTag(), registries);
+            h.assertTrue(replacement.saveWithFullMetadata(registries).getCompound("CrtNavigatorData")
+                .equals(saved.getCompound("CrtNavigatorData")), "No loss on re-placement or nested backups");
+            h.assertTrue(!be.getUpdateTag(registries).contains("CrtNavigatorData"), "Archived settings stay on the server");
+            if (anchor) h.assertTrue(((LegacyAnchor.Entity) replacement).cost() == 720, "Anchor tuning uses steps of ten");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void oldSearchesArePairsAndOnlyMeasuredMatchingLegsAreReused(GameTestHelper h) {
+        var history = new CompoundTag();
+        var query = new CompoundTag();
+        query.putString("Start", "駒込");
+        query.putString("End", "西日暮里");
+        query.putLong("creationTime", 25);
+        var invalid = query.copy();
+        invalid.putString("End", "Invalid\nstation");
+        history.put("Queries", list(query, invalid));
+        history.put("Pinned", list(query.copy()));
+        var owner = new CompoundTag();
+        owner.put("RecentSearchQueries", history);
+        h.assertTrue(LegacyJourneys.queries(owner).equals(List.of(new LegacyJourneys.Query("駒込", "西日暮里", true, 25))),
+            "Show one safe pinned pair, without resolving saved departures");
+
+        var train = new CompoundTag();
+        var id = UUID.randomUUID();
+        train.putUUID("TrainId", id);
+        var stops = new CompoundTag();
+        for (int entry : List.of(3, 5)) {
+            var stop = new CompoundTag();
+            stop.putString("Station", entry == 3 ? "A" : "B");
+            stop.putInt("Visits", 3);
+            var leg = new CompoundTag();
+            leg.putInt("Reference", 1200);
+            leg.putBoolean("Seeded", entry == 3);
+            stop.put("Leg", leg);
+            stops.put(String.valueOf(entry), stop);
+        }
+        train.put("Stops", stops);
+        var data = new CompoundTag();
+        data.put("Trains", keyed(id, train));
+        var before = data.copy();
+        var samples = LegacyJourneys.samples(data).get(id);
+        h.assertTrue(before.equals(data) && LegacyJourneys.ticks(samples, 3, 5, "A", "B") == 1200, "Exact observed leg");
+        h.assertTrue(LegacyJourneys.ticks(samples, 5, 3, "B", "A") == 0, "Ignore seeded legs");
+        h.assertTrue(LegacyJourneys.ticks(samples, 3, 5, "X", "B") == 0, "Ignore changed origin");
+        h.assertTrue(LegacyJourneys.ticks(samples, 3, 5, "A", "C") == 0, "Ignore changed destination");
+        h.assertTrue(LegacyJourneys.ticks(samples, 4, 5, "A", "B") == 0, "Ignore changed entry");
+        h.succeed();
     }
 
     @GameTest(template = "test_empty")

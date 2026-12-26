@@ -65,7 +65,15 @@ public final class SignalPanel extends BlockEntity {
 
     private int input() {
         var rear = worldPosition.relative(getBlockState().getValue(Module.FACING).getOpposite());
-        if (level.hasChunkAt(rear) && level.getBlockEntity(rear) instanceof SignalBlockEntity signal)
+        if (!level.hasChunkAt(rear)) return 0;
+        if (kind().head() && level.getBlockEntity(rear) instanceof RouteController.Box box) {
+            int value = box.aspect();
+            // A shunting head has only stop and proceed.
+            if (kind() == Kind.SHUNT && value > 0) return 15;
+            // YY has no distinct lens combination on three- and four-aspect heads.
+            return value == 2 && kind() != Kind.FIVE ? 6 : value;
+        }
+        if (level.getBlockEntity(rear) instanceof SignalBlockEntity signal)
             return mirror(signal.getState());
         return level.getBestNeighborSignal(worldPosition);
     }
@@ -78,6 +86,14 @@ public final class SignalPanel extends BlockEntity {
             if (upper instanceof SignalPanel head && head.kind().head()) {
                 enabled = head.getBlockState().getValue(Module.FACING) == getBlockState().getValue(Module.FACING)
                     && head.kind().permits(head.input());
+                if (enabled && next == 0 && choices.length == 3) {
+                    var rear = head.worldPosition.relative(head.getBlockState().getValue(Module.FACING).getOpposite());
+                    if (level.hasChunkAt(rear) && level.getBlockEntity(rear) instanceof RouteController.Box box) {
+                        var gate = box.target.getEdgePoint();
+                        next = gate == null ? 0 : gate.indication();
+                        enabled = next > 0;
+                    }
+                }
             } else {
                 enabled = next > 0;
             }

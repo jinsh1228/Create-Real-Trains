@@ -15,6 +15,14 @@ public final class Wayside {
     private static final DeferredRegister<BlockEntityType<?>> TYPES =
         DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
 
+    public static final DeferredBlock<RouteController> CONTROLLER = BLOCKS.register("route_controller", RouteController::new);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RouteController.Box>> BOX =
+        TYPES.register("route_controller", () -> BlockEntityType.Builder.of(RouteController.Box::new, CONTROLLER.get()).build(null));
+    static {
+        ITEMS.registerItem("route_controller", properties -> new com.simibubi.create.content.trains.track.TrackTargetingBlockItem(
+            CONTROLLER.get(), properties, net.createtraincontrol.registry.CTTrains.ROUTE));
+    }
+
     public static final DeferredBlock<Module> THREE = module("signal_3", Kind.THREE);
     public static final DeferredBlock<Module> FOUR = module("signal_4", Kind.FOUR);
     public static final DeferredBlock<Module> FIVE = module("signal_5", Kind.FIVE);

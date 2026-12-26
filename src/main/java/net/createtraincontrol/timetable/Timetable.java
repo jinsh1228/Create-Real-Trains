@@ -181,6 +181,7 @@ public final class Timetable {
         owner=null; tick=dayOffset=0; book=new ServiceBook();
         running.clear(); aliases=Map.of(); view=Index.EMPTY;
         PassengerRoutes.clear();
+        LegacyJourneys.clear();
     }
 
     public static void refresh(MinecraftServer server){
@@ -188,6 +189,7 @@ public final class Timetable {
             clear();
             owner=server;
             book=ServiceBook.get(server);
+            LegacyJourneys.load(server);
             if (!book.imported) {
                 LegacyTimetable.importInto(server);
                 book.imported=true;
@@ -216,6 +218,7 @@ public final class Timetable {
         }
         running.keySet().retainAll(Create.RAILWAYS.trains.keySet());
         for (var train:Create.RAILWAYS.trains.values()) {
+            LegacyPenalty.observe(train);
             var run=running.computeIfAbsent(train.id,unused->new RunningTimes());
             var trip=run.update(train,book,tick,train.graph==null ? Map.of() : locations.getOrDefault(train.graph.id,Map.of()));
             var service=trip.train();

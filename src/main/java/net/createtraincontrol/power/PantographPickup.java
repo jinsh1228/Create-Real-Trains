@@ -64,12 +64,16 @@ final class PantographPickup {
                         if (a.pos.compareTo(pos) >= 0) continue;
                         var b = grid.wires.get(pos);
                         if (b == null || b.broken) continue;
-                        var hit = PantographContact.hit(base, up, forward, a.wire, b.wire);
-                        if (hit == null) continue;
-                        double height = hit.subtract(base).dot(up);
-                        if (best != null && best.height() <= height) continue;
-                        var contact = hit.distanceToSqr(a.wire) <= hit.distanceToSqr(b.wire) ? a : b;
-                        best = new RailPower.Pickup(level, grid, contact, index, mount.local(), hit, height);
+                        int count = AirOverlap.paired(a, b) ? 2 : 1;
+                        for (int k = 0; k < count; k++) {
+                            Vec3 start = AirOverlap.point(a, b, k == 1), end = AirOverlap.point(b, a, k == 1);
+                            var hit = PantographContact.hit(base, up, forward, start, end);
+                            if (hit == null) continue;
+                            double height = hit.subtract(base).dot(up);
+                            if (best != null && best.height() <= height) continue;
+                            var contact = hit.distanceToSqr(start) <= hit.distanceToSqr(end) ? a : b;
+                            best = new RailPower.Pickup(level, grid, contact, index, mount.local(), hit, height);
+                        }
                     }
                 }
             }

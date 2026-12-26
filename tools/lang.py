@@ -1361,9 +1361,11 @@ TEXT = {
 
 
 # Keep the merged rolling stock strings when regenerating the computer and station UI.
+from air_section_lang import TEXT as AIR_SECTION
 from wayside_lang import TEXT as WAYSIDE
 from platformsign_lang import TEXT as PLATFORM_SIGNS
 TEXT.update(WAYSIDE)
+TEXT.update(AIR_SECTION)
 TEXT.update(PLATFORM_SIGNS)
 from railway_ponder_lang import TEXT as RAILWAY_PONDER
 TEXT.update(RAILWAY_PONDER)

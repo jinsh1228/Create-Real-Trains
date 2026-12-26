@@ -1,6 +1,8 @@
 """English and Japanese pairs for the signal bridge modules."""
 
 TEXT = {
+    "block.create_real_trains.route_controller": ("Interlocking controller", "進路制御器"),
+    "wayside.create_real_trains.controller_hint": ("Protects the track ahead. Redstone holds the entrance at stop.", "選択方向の進入を制御。レッドストーン入力で停止固定"),
     "block.create_real_trains.signal_3": ("Three-aspect signal", "三現示式信号機"),
     "block.create_real_trains.signal_4": ("Four-aspect signal", "四現示式信号機（減速形）"),
     "block.create_real_trains.signal_5": ("Five-aspect signal", "五現示式信号機"),

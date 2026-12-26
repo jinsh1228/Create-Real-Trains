@@ -13,8 +13,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Speed limit signs dropped from their edges by a CFS-era save are put back once the graph is read. */
 @Mixin(value = TrackGraph.class, remap = false)
 public class LegacyEdgeAttachMixin {
+    @Inject(method = {"putConnection", "removePoint"}, at = @At("RETURN"))
+    private void crt$topologyChanged(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<?> callback) {
+        net.createtraincontrol.train.Interlocking.invalidate((TrackGraph)(Object)this);
+        net.createtraincontrol.power.RailPower.trackEdited();
+    }
+
+    @Inject(method = {"addPoint", "disconnectNodes"}, at = @At("RETURN"))
+    private void crt$pointChanged(org.spongepowered.asm.mixin.injection.callback.CallbackInfo callback) {
+        net.createtraincontrol.train.Interlocking.invalidate((TrackGraph)(Object)this);
+        net.createtraincontrol.power.RailPower.trackEdited();
+    }
+
     @Inject(method = "read", at = @At("RETURN"))
     private static void createtraincontrol$attachSigns(CompoundTag tag, HolderLookup.Provider registries, DimensionPalette dimensions, CallbackInfoReturnable<TrackGraph> callback) {
         SpeedLimitPoint.attachAll(callback.getReturnValue());
+        net.createtraincontrol.timetable.LegacyPenalty.attachAll(callback.getReturnValue());
     }
 }

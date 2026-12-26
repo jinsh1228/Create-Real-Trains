@@ -34,6 +34,24 @@ public final class E5Shots {
 
     private E5Shots() {}
 
+    private static double maxCamera, maxResidual, maxAngle;
+    private static int cameraFrames;
+
+    public static void camera(double error, double residual, CarriageContraptionEntity car, float tick) {
+        if (phase != Phase.DRIVE || snow) return;
+        var view = Minecraft.getInstance().gameRenderer.getMainCamera();
+        var forward = car.applyRotation(new net.minecraft.world.phys.Vec3(0,0,-1),tick);
+        double angle = Math.toDegrees(Math.acos(Math.clamp(
+                forward.dot(new net.minecraft.world.phys.Vec3(view.getLookVector())), -1d, 1d)));
+        if (angle > Math.max(30, maxAngle) || error > Math.max(.01,maxCamera))
+            LogUtils.getLogger().info("E5 driver discrepancy: before={}m after={}m forwardAngle={} cameraYaw={} carYaw={} partial={}",
+                    Math.sqrt(error), Math.sqrt(residual), angle, view.getYRot(), car.getViewYRot(tick), tick);
+        cameraFrames++;
+        maxCamera = Math.max(maxCamera, error);
+        maxResidual = Math.max(maxResidual, residual);
+        maxAngle = Math.max(maxAngle, angle);
+    }
+
     public static boolean ready(boolean slabTrack) {
         if (phase == Phase.NEW) {
             slab = slabTrack;
@@ -155,6 +173,8 @@ public final class E5Shots {
             LogUtils.getLogger().info("E5 client average of {} FPS readings = {}", samples, (double) frameRateSum / samples);
             if (snow) LogUtils.getLogger().info("E5 straight: {} joint samples, maximum pitch error {} m raw, {} m rendered",
                     joints, maxRawGap, maxDisplayedGap);
+            if (!snow) LogUtils.getLogger().info("E5 driver camera: {} frames maxBefore={}m maxAfter={}m maxForwardAngle={}",
+                    cameraFrames, Math.sqrt(maxCamera), Math.sqrt(maxResidual), maxAngle);
             samples = 0;
         }
         if (snow && photo < TRIGGERS.length

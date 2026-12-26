@@ -1,5 +1,17 @@
 """Captions for the power, wayside and station Ponder scenes."""
 TEXT = {
+    'create_real_trains.ponder.route_controller.header': (
+        "Controlling entry to a block",
+        "進路制御器で進入を制御する"),
+    'create_real_trains.ponder.route_controller.text_1': (
+        "Right-click the rail with a controller. Aim the arrow in the direction of approach.",
+        "進路制御器で線路を右クリックし、矢印を進入する列車の進行方向に合わせます。"),
+    'create_real_trains.ponder.route_controller.text_2': (
+        "Place the controller directly behind a signal head. The next controller ends the block. A redstone input holds this entrance at stop.",
+        "灯器の真後ろに置き、次の制御器で区間を区切ります。制御器にレッドストーンを入力すると停止に固定できます。"),
+    'create_real_trains.ponder.route_controller.text_3': (
+        "The first approaching train reserves the block. Conflicting entrances stay red until the last wheel clears.",
+        "先に接近した列車が区間を予約し、最後尾の車輪が抜けるまで競合する入口は赤を保ちます。"),
     'create_real_trains.ponder.overhead_line.header': (
         "Wiring a new or existing line",
         "新線と既存線の架線を張る"),

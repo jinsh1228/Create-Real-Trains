@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "net.createtraincontrol.mixin",
+  "plugin": "net.createtraincontrol.timetable.PenaltyCompatibility",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "TrainTractionMixin",
@@ -15,6 +16,7 @@
     "LegacyScheduleInstructionMixin",
     "LegacyConditionMixin",
     "LegacyEdgePointMixin",
+    "timetable.LegacyPenaltyMixin",
     "LegacyEdgeAttachMixin",
     "EntityWideCollisionMixin"
   ],

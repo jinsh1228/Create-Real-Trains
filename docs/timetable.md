@@ -77,4 +77,30 @@
 
 初回の読み込みで旧設定から路線、種別、駅グループ、番線、非表示の指定を引き継ぎます。駅と路線のUUIDを維持します。旧設定ファイルは書き換えません。再取り込みは `/crttime import` で行えます。編成内の旧命令は読み込み時にCRTの営業区間、優先行先、遅延リセット、動的待機、運転間隔の各命令に置き換えます。保存後に旧版へ戻す場合はバックアップを使用してください。
 
-新しい設定はワールドの `data/crt_timetable.dat` に保存されます。現在位置と到着予測は読み込み直します。旧版の個人検索履歴や過去の予測キャッシュ、独自ブロックや専用アプリの画面は移行対象外です。
+新しい設定はワールドの `data/crt_timetable.dat` に保存されます。以下は旧Navigatorの1.21.1版 beta-0.10.0-C6で確認した互換機能です。
+
+### 以前の検索履歴と所要時間
+
+乗換案内端末の **以前の検索履歴** または `/crthistory` を開き、駅の組み合わせを押すと今の時刻表で再検索します。★はピン留めした組み合わせです。出発駅と到着駅が現在も公開されている場合だけ候補にします。本人の `data/crn_usersettings_<UUID>.nbt` の `RecentSearchQueries` を読みます。検索時の列車や時刻を記録した `SavedRoutes`、経由条件などの専用設定は原本に残ります。
+
+過去の区間所要時間は `data/createrailwaysnavigator_train_data.nbt` から読みます。列車UUID、連続する停車指示の番号、前後の駅名が一致し、実際の停車記録がある区間に限り、旧版の走行時間を予測の初期値に使います。Createが同じ区間を計測済みなら、そちらを優先します。古い発車時刻、遅れ、運転状態、引退した編成は復元しません。履歴と所要時間は起動中だけ参照するため、これらのファイルもバックアップに含めてください。
+
+### 設置済みの駅設備
+
+旧MODを外すと表示器7種類、駅時計、乗換案内の書見台、経路設定用アンカーをCRTの互換ブロックとして読み込みます。新規に作る設備は[発車標](train-lcd/departure-boards.md)を使ってください。
+
+- **表示器** は駅名の絞り込みが現在のCreateの公開駅名と一致すると、直近の発車時刻・種別・行先を表示します。設定し直すには金床で紙にCreateの駅名を付けて表示器を右クリックします。複数駅に一致する名前、独自レイアウト、車上用の画面などは自動で推定しません。各ブロックを単独の小型表示器として扱い、旧設定は保存データに保管します。
+- **駅時計** はワールド時刻を表示します。**書見台** を右クリックすると乗換検索が開きます。
+- **経路設定用アンカー** はCreateの経路検索時に、その線路を通る候補のコストを増やします。通行できる線路と実際の距離は変わりません。再設置するときは先に線路を右クリックしてください。
+
+アンカーの上下の面をレンチで操作すると、追加コストを0～1,000まで10刻みで調整できます。既定値は50です。側面の貨物フィルターが空なら全列車に適用し、指定すると一致する積荷がある列車に限ります。上下のレッドストーン入力の強い方に応じてコストを下げ、強度15で加算を止めます。強度3なら設定値の80%です。コンパレーターで加算量を、側面の信号で対象列車の通過を確認できます。
+
+Createの更新などで経路コスト計算の対応箇所が確認できない場合、サーバーは警告を記録して通常の経路選択を続けます。この場合もアンカー本体と設定は保持します。
+
+### Importing earlier worlds
+
+Work on a backup. With Navigator removed, CRT reads the old handset, seven display variants, station clocks, guide lecterns and penalty anchors. Right-click a display with paper renamed to a public Create station to show its next departure. Displays use a compact native layout per block and keep their old settings.
+
+Penalty anchors increase Create's route cost for matching cargo. An empty filter covers all trains. Adjust the cost with a wrench on top or below. A redstone input of 15 from above or below removes the extra cost. If the installed Create version lacks the expected route calculation, CRT logs a warning and keeps normal pathfinding.
+
+Use `/crthistory` to run a previous search against live departures. Only your own searches between current public stations appear. Keep the original files in the world's `data` folder. CRT reads them without changing them and uses measured running times only for matching trains and adjacent stops when Create lacks a newer result. Saved itineraries and absolute predictions remain in the originals.

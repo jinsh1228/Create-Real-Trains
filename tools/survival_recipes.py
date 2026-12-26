@@ -31,7 +31,7 @@ MATERIALS = {
 }
 GROUPS = {
     "電化と給電": "high_capacity_wire high_capacity_wire_spool shinkansen_slab_track shinkansen_catenary catenary_mast electrified_track railway_substation relay_substation feeder_wire station_cable pantograph traction_motor",
-    "信号機と進路表示機": "signal_mast signal_bridge signal_name signal_3 signal_4 signal_5 shunting_signal route_indicator route_departure route_home route_matrix route_shunt ats_p_confirmation speed_limit_sign",
+    "信号機と進路表示機": "signal_mast signal_bridge route_controller signal_name signal_3 signal_4 signal_5 shunting_signal route_indicator route_departure route_home route_matrix route_shunt ats_p_confirmation speed_limit_sign",
     "ホームと放送": "platform_sign platform_edge platform_tactile yamanote_platform_gate yamanote_platform_doors platform_sos_button platform_sos_signal train_speaker platform_speaker broadcast_console atos_console train_detector train_disc_reader",
     "車両と客室": "e235_0 e235_motor e235_saha_4611 e235_1000_kit e235_passenger_door e235_seat e235_seat_handrail e235_seat_pole seibu_2071_cab seibu_2071_motor e5_cab e5_motor e5_green e5_granclass",
     "制御装置と床下機器": "train_monitor underfloor_motor underfloor_ats underfloor_accumulator underfloor_compressor underfloor_fuel_tank underfloor_diesel_engine_from_steam_engine underfloor_resistance_controller underfloor_gto_vvvf underfloor_igbt_vvvf underfloor_sic_vvvf",

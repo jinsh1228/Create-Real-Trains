@@ -736,6 +736,7 @@ public final class TrainTraction {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) {
+        Interlocking.clear();
         TrainMascon.clear();
         TrainElectric.clear();
         STATES.clear();

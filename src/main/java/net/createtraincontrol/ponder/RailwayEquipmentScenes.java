@@ -243,6 +243,29 @@ final class RailwayEquipmentScenes {
         s.markAsFinished();
     }
 
+    static void interlocking(SceneBuilder s, SceneBuildingUtil u) {
+        s.title("route_controller", "Controlling entry to a block");
+        base(s, 11, .68f);
+        bridge(s, u);
+        var box = net.createtraincontrol.wayside.Wayside.CONTROLLER.get();
+        click(s, u.vector().topOf(3, 1, 4), new ItemStack(box));
+        explain(s, u.vector().centerOf(3, 1, 4), "Right-click the rail with a controller. Aim the arrow in the direction of approach.");
+        s.world().showSection(u.select().position(4, 5, 5), Direction.DOWN);
+        s.rotateCameraY(155);
+        s.idle(28);
+        s.world().setBlock(u.grid().at(4, 5, 6), box.defaultBlockState(), false);
+        s.world().showSection(u.select().position(4, 5, 6), Direction.DOWN);
+        explain(s, u.vector().centerOf(4, 5, 6), "Place the controller directly behind a signal head. The next controller ends the block. A redstone input holds this entrance at stop.");
+        s.rotateCameraY(-155);
+        s.idle(28);
+        var head = u.select().position(4, 5, 5);
+        s.world().modifyBlockEntityNBT(head, SignalPanel.class, tag -> tag.putInt("AspectPower", 0));
+        explain(s, u.vector().centerOf(4, 5, 5), "The first approaching train reserves the block. Conflicting entrances stay red until the last wheel clears.");
+        s.world().modifyBlockEntityNBT(head, SignalPanel.class, tag -> tag.putInt("AspectPower", 15));
+        s.idle(32);
+        s.markAsFinished();
+    }
+
     static void gantry(SceneBuilder s, SceneBuildingUtil u) {
         s.title("rail_gantry", "Building a signal gantry");
         base(s, 11, .68f);

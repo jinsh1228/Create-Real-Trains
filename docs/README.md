@@ -1,6 +1,6 @@
 # 文書案内
 
-[12月24日の開発会議と0.2.7の実装状況](roadmap-2026-12-24.md)
+[12月24日の開発会議と0.2.10の実装状況](roadmap-2026-12-24.md)
 
 [E5系新幹線の組み立て・運転・資料](e5.md) · [U4編成の車体](e5-exterior.md) · [運転台・客室・連結](e5-interior.md)
 
@@ -18,7 +18,7 @@ CRTの設定は、ゲームを起動したまま書き換えて保存すると�
 
 | ファイル | 内容 | 読み込み直したとき |
 | --- | --- | --- |
-| `create_real_trains-power.toml`（サーバー設定） | 電化線路の自動架線、柱の間隔、断線 | 既設区間を変更する場合は再敷設 |
+| `create_real_trains-power.toml`（サーバー設定） | 自動架線、柱の間隔、断線、電圧降下、異電圧の境界 | 柱の間隔を変える場合は再敷設。[給電の設定例](power.md#変電所の間隔とサーバー設定)を参照 |
 | `create_frontier_science-server.toml`（サーバー設定。シングルプレイはワールドの `serverconfig/`） | 牽引・質量・区間の公称電圧が不明な場合の代替値など | 走行中の全編成の質量を測り直す。接続中のプレイヤーへも送り直す |
 | `config/create_train_controlling_systems-tts.toml` | 放送の音声合成 | 次の合成から新しい設定を使う |
 | `config/create_frontier_science-client.toml`・`-mascon.toml` | 走行音・マスコン・HUD | すぐに反映。走行音の有効・無効の切り替えも含む |
@@ -33,8 +33,8 @@ CRTの設定は、ゲームを起動したまま書き換えて保存すると�
 | シリコン鉱石・半導体・基板・液晶モジュール | [シリコンと電子部品](materials.md) |
 | 加減速・架線・音色の選択 | [列車性能と架線](railway-performance.md) |
 | Sable質量・貼付素材・組立時の性能保存 | [重量と共通給電](train-mass-and-grid.md) |
-| ホーム、信号、灯火 | [番線表示器](platform-sign.md) · [信号機橋と進路表示機](wayside.md) · [Veilによる照り返し](veil.md) |
-| 電化線路、架線の後付け、親・中継変電所 | [電化システム](power.md) · [電圧低下の見分け方](railway-power-guide.md) |
+| ホーム、信号、灯火 | [番線表示器](platform-sign.md) · [進路制御器、信号機橋と進路表示機](wayside.md) · [Veilによる照り返し](veil.md) |
+| 電化線路、架線の後付け、親・中継変電所 | [電化システム](power.md) · [旧設備の移行](legacy-electrification.md) · [電圧低下の見分け方](railway-power-guide.md) |
 | 車上電池・回生・モニター | [蓄電池と計器](train-battery-and-monitor.md) |
 | 運転HUD・マスコン・ドア・TASC・ZUIKI | [運転操作](mascon.md) |
 | サーバーラック・マイクロコンピュータ・情報接続ツール・冷却 | [共通制御コンピュータ](control-computer.md) |

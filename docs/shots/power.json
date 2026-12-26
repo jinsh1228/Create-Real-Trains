@@ -93,7 +93,25 @@
       "output": "docs/images/power-portal.png"
     },
     {
+      "name": "power-overlap",
+      "commands": [
+        "setblock -3 -60 34 create_real_trains:relay_substation"
+      ],
+      "camera": [
+        3.4,
+        -53.6,
+        3.1,
+        15,
+        3
+      ],
+      "wait": 70,
+      "output": "docs/images/power-overlap.png"
+    },
+    {
       "name": "power-overview",
+      "commands": [
+        "setblock -3 -60 34 minecraft:air"
+      ],
       "camera": [
         -16,
         -53,
@@ -132,6 +150,48 @@
       "slot": 1
     },
     {
+      "name": "power-controller",
+      "commands": [
+        "setblock 3 -53 24 create_real_trains:route_controller[facing=south]{TargetTrack:[I;3,-7,-1],TargetDirection:1b}"
+      ],
+      "camera": [
+        5.4,
+        -54.4,
+        27.5,
+        146,
+        0
+      ],
+      "wait": 66,
+      "output": "docs/images/power-controller.png"
+    },
+    {
+      "name": "power-controlled",
+      "camera": [
+        2.16,
+        -54.6,
+        19.35,
+        -17,
+        -2
+      ],
+      "wait": 26,
+      "output": "docs/images/power-controlled.png"
+    },
+    {
+      "name": "power-controller-hold",
+      "camera": [
+        2.16,
+        -54.6,
+        19.35,
+        -17,
+        -2
+      ],
+      "commands": [
+        "setblock 3 -53 25 minecraft:redstone_block"
+      ],
+      "wait": 30,
+      "output": "docs/images/power-controller-hold.png"
+    },
+    {
       "name": "power-platform",
       "camera": [
         21.7,
@@ -142,7 +202,11 @@
       ],
       "wait": 25,
       "output": "docs/images/power-platform.png",
-      "slot": 1
+      "slot": 1,
+      "commands": [
+        "setblock 3 -53 25 air",
+        "setblock 3 -53 24 air"
+      ]
     },
     {
       "name": "power-platform-edit",

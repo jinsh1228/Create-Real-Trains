@@ -47,7 +47,35 @@ public final class RailBlocks {
     public static final ModConfigSpec.BooleanValue AUTO = SETTINGS.define("automaticCatenary", true);
     public static final ModConfigSpec.BooleanValue DAMAGE = SETTINGS.define("breakContactWire", false);
     public static final ModConfigSpec.IntValue SPACING = SETTINGS.defineInRange("mastSpacing", 24, CatenarySettings.MIN, CatenarySettings.MAX);
+    private static final ModConfigSpec.IntValue DC600 = range("dc600Distance", FeedBalance.DEFAULT.dc600());
+    private static final ModConfigSpec.IntValue DC1500 = range("dc1500Distance", FeedBalance.DEFAULT.dc1500());
+    private static final ModConfigSpec.IntValue AC20 = range("ac20Distance", FeedBalance.DEFAULT.ac20());
+    private static final ModConfigSpec.IntValue AC25 = range("ac25Distance", FeedBalance.DEFAULT.ac25());
+    private static final ModConfigSpec.DoubleValue IDLE = SETTINGS
+        .comment("Fraction of nominal voltage lost at the reference distance with no traction load.")
+        .defineInRange("idleVoltageDrop", FeedBalance.DEFAULT.idle(), 0, 1);
+    private static final ModConfigSpec.DoubleValue LOADED = SETTINGS
+        .comment("Additional drop per 3000 kW (10500 kW for 25 kV) at the reference distance.")
+        .defineInRange("loadVoltageDrop", FeedBalance.DEFAULT.loaded(), 0, 1);
+    private static final ModConfigSpec.BooleanValue STRICT = SETTINGS
+        .comment("Shut down incompatible feeds sharing a wire until a manual neutral section separates them.")
+        .define("requireManualNeutral", false);
     private static final ModConfigSpec CONFIG = SETTINGS.build();
+
+    private static ModConfigSpec.IntValue range(String name, int distance) {
+        return SETTINGS.comment("Reference distance along the wire in blocks. A relay resets this distance.")
+            .defineInRange(name, distance, 16, 1_000_000);
+    }
+
+    static void updateBalance() {
+        var current = FeedBalance.active;
+        if (current.dc600() != DC600.get() || current.dc1500() != DC1500.get() || current.ac20() != AC20.get()
+            || current.ac25() != AC25.get() || current.idle() != IDLE.get() || current.loaded() != LOADED.get()
+            || current.explicitNeutral() != STRICT.get()) {
+            FeedBalance.active = new FeedBalance(DC600.get(), DC1500.get(), AC20.get(), AC25.get(),
+                IDLE.get(), LOADED.get(), STRICT.get());
+        }
+    }
 
     static BlockBehaviour.Properties metal() {
         return BlockBehaviour.Properties.of().strength(3).noOcclusion().sound(SoundType.METAL);

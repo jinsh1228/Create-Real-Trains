@@ -1,8 +1,12 @@
-# Create: Real Trains 0.2.9
+# Create: Real Trains 0.2.10
 
-**[最新の配布JAR（0.2.9）をダウンロード](create-real-trains-0.2.9.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.10）をダウンロード](create-real-trains-0.2.10.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
+
+## 0.2.10の信号と電化
+
+[進路制御器](../docs/wayside.md)を追加し、列車の進入と進路表示を連動させました。[架線のつなぎ目と給電設定](../docs/power.md)を変更できます。旧Navigatorの駅設備と乗換検索は[時刻表の説明](../docs/timetable.md)を参照してください。
 
 ## 0.2.9の新幹線用スラブ軌道と荷物棚
 
@@ -20,7 +24,7 @@ CRTが駅・車内の案内と運行ダイヤをまとめて管理します。Na
 
 [E5系新幹線](../docs/e5.md)の10両編成と新幹線用コンパウンド架線キットを同梱しています。高架区間にも、線路の両端を指定して専用架線を敷けます。給電には[交流25 kV・50 Hzの変電所](../docs/power.md#e5系への給電)を使います。
 
-0.2.5の通常架線は在来線用として使えます。0.2.4以前の外部MODの配線はCRTの設備へ自動変換されません。移行前にワールドのコピーを残してください。
+0.2.5の通常架線は在来線用として使えます。対応する旧架線と電源は[初回起動時に変換](../docs/legacy-electrification.md)します。移行前にワールドのコピーを残してください。
 
 ## 対応環境
 

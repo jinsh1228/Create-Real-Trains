@@ -63,6 +63,7 @@ public final class TrainProtection {
     private volatile double headLimit = NONE;
     private volatile double tailLimit = NONE;
     private volatile double pattern = NONE;
+    private volatile double routeLimit = NONE;
     private volatile boolean guarded;
     private volatile boolean braking;
     private volatile boolean changed;
@@ -139,6 +140,11 @@ public final class TrainProtection {
         return pattern;
     }
 
+    /** The CRT braking curve has reached its stop target. */
+    public boolean waitingAtController() {
+        return routeLimit < 1e-5;
+    }
+
     /** Whether the train's ATS unit is working. */
     public boolean guarded() {
         return guarded;
@@ -188,10 +194,19 @@ public final class TrainProtection {
 
     /** Adds the signs to what the train's ends report as they pass points on the track. */
     public static IEdgePointListener passing(Train train, IEdgePointListener original, boolean leading) {
-        if (TrainTraction.clientSide(train) || !TrainTraction.enabled() && !LineDispatch.hasClosedBlocks()) {
+        if (TrainTraction.clientSide(train) || !TrainTraction.enabled() && !LineDispatch.hasClosedBlocks()
+                && (train.graph == null || train.graph.getPoints(CTTrains.ROUTE).isEmpty())) {
             return original;
         }
         return (distance, couple) -> {
+            if (couple.getFirst() instanceof RoutePoint gate) {
+                if (leading && gate.isPrimary(couple.getSecond().getSecond()) && !Interlocking.admit(train, gate, true)) {
+                    train.speed = 0;
+                    train.targetSpeed = 0;
+                    return true;
+                }
+                return false;
+            }
             if (leading && couple.getFirst() instanceof SignalBoundary signal
                     && entryClosed(train, signal, couple.getSecond().getSecond())) {
                 // Stop at the boundary using the same travel callback as Create's automatic signal stop.
@@ -238,12 +253,14 @@ public final class TrainProtection {
         double found = limit();
         var graph = train.graph;
         var lead = heading > 0 ? train.carriages.getFirst().getLeadingPoint() : train.carriages.getLast().getTrailingPoint();
+        boolean routes = graph != null && !graph.getPoints(CTTrains.ROUTE).isEmpty();
         boolean signals = guard && driven;
         boolean closures = driven && LineDispatch.hasClosedBlocks();
         boolean viewing = TrainTraction.currentTick() - watched <= TrainMascon.TIMEOUT;
         boolean reporting = dispatch && (navigating || speed != 0 || braking || TrainMascon.session(train) != null);
         // A standing train is read as well while someone holds its handle, so the cab shows what lies ahead before it starts.
-        boolean moving = speed != 0 || braking || viewing || (signals || closures) && TrainMascon.session(train) != null;
+        boolean moving = speed != 0 || braking || viewing || routes && navigating
+            || (signals || closures || routes) && TrainMascon.session(train) != null;
         // What the display learns: the next change of limit, the next signal's distance, the next station's and the warning.
         double[] shown = {Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN};
         int[] aspect = {0};
@@ -252,7 +269,7 @@ public final class TrainProtection {
         double[] closurePattern = {Double.POSITIVE_INFINITY};
         dispatchAhead = Ahead.NONE;
         if (graph != null && !train.derailed && lead.edge != null
-                && (reporting || moving && (signals || closures || viewing || !graph.getPoints(CTTrains.SPEED_LIMIT).isEmpty()))) {
+                && (reporting || moving && (routes || signals || closures || viewing || !graph.getPoints(CTTrains.SPEED_LIMIT).isEmpty()))) {
             double rate = TrainBraking.planned(train) * MARGIN;
             // A driven train needs time for the brake to build; one under navigation brakes within the tick.
             double lag = Math.abs(speed) * (navigating ? 1 : LAG);
@@ -262,7 +279,7 @@ public final class TrainProtection {
             if (navigating) {
                 reportRange = Math.min(reportRange, train.navigation.distanceToDestination);
             }
-            double sight = Math.max(reach, viewing ? SIGHT : reporting ? reportRange : 0);
+            double sight = Math.max(routes ? Math.max(reach + 24, 160) : reach, viewing ? SIGHT : reporting ? reportRange : 0);
             double limit = found;
             scout.node1 = lead.node1;
             scout.node2 = lead.node2;
@@ -272,7 +289,16 @@ public final class TrainProtection {
             double[] lowest = {found};
             boolean[] closed = {false};
             var selector = navigating ? train.navigation.controlSignalScout() : scout.steer(train.manualSteer, new Vec3(0, 1, 0));
-            scout.travel(graph, sight * heading, selector, (distance, couple) -> {
+            RoutePoint[] approaching = {null};
+            TravellingPoint.ITrackSelector switches = (network, options) -> {
+                var selected = selector.apply(network, options);
+                if (selected != null && approaching[0] != null && options.getSecond().size() > 1) {
+                    Interlocking.indicate(train, approaching[0], scout.edge, selected.getValue(), options.getFirst());
+                    approaching[0] = null;
+                }
+                return selected;
+            };
+            scout.travel(graph, sight * heading, routes ? switches : selector, (distance, couple) -> {
                 if (distance > sight) {
                     return true;
                 }
@@ -298,6 +324,25 @@ public final class TrainProtection {
                     }
                     return false;
                 }
+                if (couple.getFirst() instanceof RoutePoint gate) {
+                    approaching[0] = null;
+                    if (!gate.isPrimary(ahead)) return false;
+                    if (!reportable) return false;
+                    boolean approach = !closed[0] && distance <= reach + 24
+                        && (speed != 0 || navigating || TrainMascon.session(train) != null && TrainMascon.power(train) > 0);
+                    boolean proceed = Interlocking.admit(train, gate, approach);
+                    if (approach && proceed) approaching[0] = gate;
+                    if (aspect[0] == 0 && (viewing || reporting)) {
+                        aspect[0] = !proceed ? 3 : Interlocking.aspect(graph, gate) < 15 ? 2 : 1;
+                        shown[1] = distance;
+                    }
+                    if (!proceed && !closed[0]) {
+                        closurePattern[0] = Math.min(closurePattern[0], curve(0, rate, distance - lag - OVERLAP));
+                        closed[0] = true;
+                        return !viewing && !reporting;
+                    }
+                    return false;
+                }
                 if (couple.getFirst() instanceof SignalBoundary signal) {
                     boolean primary = signal.isPrimary(ahead);
                     if (signal.blockEntities.get(primary).isEmpty()) {
@@ -307,8 +352,10 @@ public final class TrainProtection {
                         aspect[0] = signalAspect(signal, primary);
                         shown[1] = distance;
                     }
+                    if (routes && navigating && danger(train, signal, ahead)) closed[0] = true;
                     if (closures && planned && entryClosed(train, signal, ahead)) {
-                        closurePattern[0] = curve(0, rate, distance - lag - OVERLAP);
+                        closed[0] = true;
+                        closurePattern[0] = Math.min(closurePattern[0], curve(0, rate, distance - lag - OVERLAP));
                         return !viewing && !reporting;
                     }
                     if (signals && planned && danger(train, signal, ahead)) {
@@ -372,6 +419,7 @@ public final class TrainProtection {
                 arrive(train, graph.getPoint(EdgePointType.STATION, station));
             }
         }
+        routeLimit = routes ? closurePattern[0] : NONE;
         pattern = Math.min(found, closurePattern[0]);
         guarded = guard;
         braking = !navigating && (brakes(braking, Math.abs(speed), closurePattern[0])
@@ -441,9 +489,11 @@ public final class TrainProtection {
 
     /** The speed Create may steer for: the pattern while it navigates, and a stop while ATS brakes a driven train. */
     public static double target(Train train, double target) {
-        var state = TrainTraction.managed(train) && !TrainTraction.clientSide(train) ? TrainTraction.state(train) : null;
-        if (state == null) {
-            return target;
+        var state = !TrainTraction.clientSide(train) ? TrainTraction.state(train) : null;
+        if (state == null) return target;
+        if (!TrainTraction.managed(train)) {
+            if (state.protection.routeLimit == NONE || Math.signum(target) != state.protection.heading) return target;
+            return Math.copySign(Math.min(Math.abs(target), state.protection.routeLimit), target);
         }
         if (train.navigation.destination == null) {
             return braking(train, target) ? 0 : target;

@@ -74,8 +74,13 @@ final class ContactHazard {
                 if (a.pos.compareTo(next)>=0) continue;
                 var b=grid.wires.get(next);
                 if (b==null || b.broken) continue;
-                index(a,b,a.wire,b.wire);
-                index(a,b,top,b.wire.add(0,b.lift*.01,0));
+                int count = AirOverlap.paired(a, b) ? 2 : 1;
+                for (int i = 0; i < count; i++) {
+                    Vec3 x = AirOverlap.point(a, b, i != 0);
+                    Vec3 y = AirOverlap.point(b, a, i != 0);
+                    index(a,b,x,y);
+                    index(a,b,x.add(0,AirOverlap.lift(a,x)*.01,0),y.add(0,AirOverlap.lift(b,y)*.01,0));
+                }
             }
         }
     }

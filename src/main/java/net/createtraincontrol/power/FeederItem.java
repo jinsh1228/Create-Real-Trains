@@ -33,6 +33,7 @@ public final class FeederItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable(MESSAGE + "hint"));
+        tooltip.add(Component.translatable(MESSAGE + "section_hint"));
     }
 
     @Override
@@ -82,7 +83,31 @@ public final class FeederItem extends Item {
         }
 
         var data = custom.copyTag();
-        if (!data.contains(SOURCE, Tag.TAG_LONG)) return feedback(player, "select");
+        if (!data.contains(SOURCE, Tag.TAG_LONG)) {
+            var grid = RailPower.grid(level);
+            var node = grid.wires.get(clicked);
+            if (node == null || node.broken) return feedback(player, "unwired");
+            if (player.isShiftKeyDown()) {
+                // Do not place a deliberate phase break in the stopping zone or on a turnout.
+                // Removing a pre-existing one remains possible if the layout changes.
+                if (node.section == LineGrid.Section.AUTO && (node.keepClear() || node.links.size() != 2)) {
+                    return feedback(player, "section_clearance");
+                }
+                node.section = switch (node.section) {
+                    case AUTO -> LineGrid.Section.AIR;
+                    case AIR -> LineGrid.Section.NEUTRAL;
+                    case NEUTRAL -> LineGrid.Section.AUTO;
+                };
+                grid.invalidate();
+            }
+            grid.rebuild();
+            String mode = node.neutral ? "neutral" : node.boundary ? "air" : "ordinary";
+            if (node.feed != null && node.feed.parent != null && node.feed.parent.conflict) mode = "conflict";
+            String selection = node.section == LineGrid.Section.AUTO ? "automatic" : "manual";
+            return feedback(player, "section_status", Component.translatable(MESSAGE + selection),
+                Component.translatable(MESSAGE + mode), Math.round(grid.voltage(node, level.getGameTime())),
+                node.feed == null ? 0 : Math.round(node.distance));
+        }
         var source = BlockPos.of(data.getLong(SOURCE));
         if (!dimension.equals(data.getString(DIMENSION)) || source.equals(clicked)) {
             clear(stack);

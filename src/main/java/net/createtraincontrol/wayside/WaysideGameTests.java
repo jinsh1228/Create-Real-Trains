@@ -38,6 +38,22 @@ public final class WaysideGameTests {
     }
 
     @GameTest(template = "test_empty")
+    public static void controllerRequiresTrackEvenWhenHeadHasPower(GameTestHelper h) {
+        var level = h.getLevel();
+        var pos = h.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(pos, Wayside.THREE.get().defaultBlockState());
+        level.setBlockAndUpdate(pos.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(pos.south(), Wayside.CONTROLLER.get().defaultBlockState());
+        var head = (SignalPanel) level.getBlockEntity(pos);
+        head.refresh();
+        h.assertTrue(head.lamps().equals("--R"), "No track target must override the old redstone mode");
+        level.removeBlock(pos.south(), false);
+        head.refresh();
+        h.assertTrue(head.lamps().equals("G--"), "Removing a controller restores the old mode");
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
     public static void waysideStackAndLabels(GameTestHelper h) {
         var level = h.getLevel();
         var pos = h.absolutePos(new BlockPos(3, 3, 3));

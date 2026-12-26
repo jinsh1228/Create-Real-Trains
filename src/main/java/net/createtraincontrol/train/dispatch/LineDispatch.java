@@ -983,7 +983,8 @@ public final class LineDispatch {
                 distance = train.navigation.distanceToSignal;
             }
         }
-        boolean signalWait = marker != null && train.navigation.ticksWaitingForSignal > 0 && Math.abs(train.speed) < 1e-4;
+        boolean signalWait = Math.abs(train.speed) < 1e-4 && (marker != null && train.navigation.ticksWaitingForSignal > 0
+            || protection != null && protection.waitingAtController());
         return new DispatchPanel.Protection(ats, limitKmh(protection == null ? Double.NaN : protection.limit()),
             limitKmh(ahead.nextLimit()), aspect, Double.isFinite(distance) && distance <= Integer.MAX_VALUE ? (int) Math.max(0, Math.round(distance)) : -1, signalWait);
     }

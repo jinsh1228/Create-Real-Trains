@@ -167,10 +167,13 @@ final class RunningTimes {
         return Math.max(1,(int)Math.ceil(elapsed+remaining/v+v/(2*brake)));
     }
 
-    private static int duration(Train train,int entry,boolean current,BlockPos from,BlockPos to,double cruise,TrainPerformance performance){
+    private static int duration(Train train,int entry,boolean current,BlockPos from,BlockPos to,double cruise,TrainPerformance performance,
+                                int previous, String origin, String destination){
         var runtime=train.runtime;
         int measured=runtime.predictionTicks!=null && entry<runtime.predictionTicks.size()?runtime.predictionTicks.get(entry):-1;
         if (measured>0) return measured;
+        int historical=LegacyJourneys.ticks(train.id,previous,entry,origin,destination);
+        if (historical>0) return historical;
         if (current && train.navigation.distanceStartedAt>0 && train.navigation.destination!=null)
             return estimate(train.navigation.distanceStartedAt,cruise,performance);
         if (from!=null && to!=null && !from.equals(to)) return estimate(Math.sqrt(from.distSqr(to)),cruise,performance);
@@ -259,12 +262,14 @@ final class RunningTimes {
             int i=(cursor+j)%n;
             var call=calls.get(i);
             String from=i==0 && !cyclic ? current.name() : calls.get((i+n-1)%n).station.name();
-            int duration=duration(train,call.entry,j==0,locations.get(from),locations.get(call.station.name()),cruise,performance);
+            int prior=i==0 && !cyclic?-1:calls.get((i+n-1)%n).entry;
             Station station=call.station;
             if(j==0) {
                 if(docked) station=current;
                 else if(train.navigation.destination!=null) station=Station.of(train.navigation.destination.name);
             }
+            int duration=duration(train,call.entry,j==0,locations.get(from),locations.get(station.name()),cruise,performance,
+                prior,from,station.name());
             if(call.hidden && !station.hidden())
                 station=new Station(station.name(),station.displayName(),station.tagId(),station.platform(),true);
             long eta=j==0 ? (docked?arrival:tick+remaining(duration,rt.ticksInTransit,

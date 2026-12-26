@@ -29,6 +29,8 @@ import com.simibubi.create.content.trains.track.TrackMaterial;
 import net.createtraincontrol.registry.CTTrains;
 import net.createtraincontrol.train.TrainBraking;
 import net.createtraincontrol.train.TrainProtection;
+import net.createtraincontrol.train.RoutePoint;
+import net.createtraincontrol.train.Interlocking;
 import net.createtraincontrol.train.TrainTraction;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
@@ -171,6 +173,203 @@ public class RailwayNavigationGameTests {
             var view = TrainTraction.state(train).protection.watch();
             h.assertTrue(view.station().equals(fixture.station().name) && Math.abs(view.stationDistance()) < .01,
                 "A train Create has brought into a station stands on the stop position the cab display measures: " + view.stationDistance());
+        }
+        h.succeed();
+    }
+
+    private static RoutePoint controller(TrackRig rig, double at, boolean forward) {
+        var lead = rig.rig().train().carriages.getFirst().getLeadingPoint();
+        var gate = CTTrains.ROUTE.create();
+        gate.setId(UUID.randomUUID());
+        var pair = Couple.create(lead.node1.getLocation(), lead.node2.getLocation());
+        gate.setLocation(forward ? pair : Couple.create(pair.getSecond(), pair.getFirst()), forward ? at : lead.edge.getLength() - at);
+        gate.hold(false);
+        rig.graph().addPoint(CTTrains.ROUTE, gate);
+        gate.tick(rig.graph(), true);
+        return gate;
+    }
+
+    @GameTest(template = "test_empty")
+    public static void crtStopsAndRestartsScheduledTrainWithoutCreateSignal(GameTestHelper h) {
+        try (var fixture = track(h, CTBlocks.UNDERFLOOR_DIESEL.get().defaultBlockState())) {
+            var rig = fixture.rig();
+            TrainTractionGameTests.mountTank(h, rig, 16_000);
+            var train = rig.train();
+            Create.RAILWAYS.trains.put(train.id, train);
+            var lead = train.carriages.getFirst().getLeadingPoint();
+            var gate = controller(fixture, 48, true);
+            gate.hold(true);
+            var destination = new DestinationInstruction();
+            destination.getData().putString("Text", fixture.station().name);
+            train.runtime.setSchedule(new Schedule(List.of(new ScheduleEntry(destination, List.of())), false, 0), false);
+            for (int i = 0; i < 800; ++i) {
+                TrainTraction.update(h.getLevel(), train);
+                train.tick(h.getLevel());
+            }
+            TrainProtection.survey(train, true);
+            var report = TrainTraction.state(train).protection.dispatchAhead();
+            h.assertTrue(lead.position > 40 && lead.position < 48 && Math.abs(train.speed) < 1e-4
+                    && train.navigation.destination != null && report.signal() == 3,
+                "Schedule must stop on the approach, retain its destination and report red: "
+                    + lead.position + ", speed=" + train.speed + ", " + report);
+            gate.hold(false);
+            // Direct train ticks do not advance the server clock. Expire the finite brake-release delay,
+            // as in the Create-signal fixture below. The controller itself must clear through normal ticks.
+            for (int i = 0; i < 2000 && train.getCurrentStation() == null; ++i) {
+                TrainTraction.state(train).easeUntil = TrainTraction.currentTick() - 1;
+                TrainTraction.update(h.getLevel(), train);
+                train.tick(h.getLevel());
+            }
+            h.assertTrue(train.getCurrentStation() == fixture.station(), "Clear resumes the same service: " + lead.position
+                + ", target=" + train.targetSpeed + ", pattern=" + TrainTraction.state(train).protection.pattern()
+                + ", power=" + TrainTraction.state(train).potentialWatts + ", signal=" + gate.lamps());
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void reverseApproachSpanningTwoEdgesClearsUntilFirstAxleEnters(GameTestHelper h) {
+        try (var fixture = track(h)) {
+            var graph = fixture.graph();
+            var reference = fixture.rig().train().carriages.getFirst().getLeadingPoint();
+            var join = reference.node2;
+            var start = new TrackNodeLocation.DiscoveredLocation(h.getLevel(), join.getLocation().getLocation())
+                .withNormal(new Vec3(0, 1, 0)).materialA(TrackMaterial.ANDESITE);
+            var end = new TrackNodeLocation.DiscoveredLocation(h.getLevel(),
+                join.getLocation().getLocation().add(0, 0, 16))
+                .withNormal(new Vec3(0, 1, 0)).materialA(TrackMaterial.ANDESITE);
+            graph.createNodeIfAbsent(end);
+            graph.connectNodes(h.getLevel(), start, end, null);
+            var head = graph.locateNode(end);
+            var front = new com.simibubi.create.content.trains.entity.CarriageBogey(
+                AllBlocks.SMALL_BOGEY.get(), false, new net.minecraft.nbt.CompoundTag());
+            var rear = new com.simibubi.create.content.trains.entity.CarriageBogey(
+                AllBlocks.SMALL_BOGEY.get(), false, new net.minecraft.nbt.CompoundTag());
+            var car = new com.simibubi.create.content.trains.entity.Carriage(front, rear, 16);
+            var train = new com.simibubi.create.content.trains.entity.Train(UUID.randomUUID(), null, null,
+                new java.util.ArrayList<>(List.of(car)), new java.util.ArrayList<>(), true, 0);
+            train.graph = graph;
+            for (var wheel : List.of(rear.trailing(), rear.leading())) {
+                wheel.node1 = reference.node1;
+                wheel.node2 = join;
+                wheel.edge = reference.edge;
+                wheel.position = wheel == rear.trailing() ? 111 : 113;
+            }
+            for (var wheel : List.of(front.trailing(), front.leading())) {
+                wheel.node1 = join;
+                wheel.node2 = head;
+                wheel.edge = graph.getConnectionsFrom(join).get(head);
+                wheel.position = wheel == front.trailing() ? 7 : 9;
+            }
+            var gate = controller(fixture, 108, false);
+            Create.RAILWAYS.trains.put(train.id, train);
+            try {
+                gate.hold(true);
+                h.assertTrue(gate.lamps() == 0 && !Interlocking.admit(train, gate, true),
+                    "A held reverse entrance stops the train three blocks short");
+                gate.hold(false);
+                // Repeating rear.leading() after front.trailing() invents a return path from
+                // the start of the first edge to 113, falsely occupying the block below 108.
+                h.assertTrue(Interlocking.admit(train, gate, true) && gate.lamps() == 15,
+                    "The reversing train sees a clear entrance before its first axle reaches the signal");
+                for (var wheel : List.of(rear.trailing(), rear.leading(), front.trailing(), front.leading()))
+                    wheel.position -= 4;
+                Interlocking.invalidate(graph);
+                h.assertTrue(gate.lamps() == 0, "After the first axle crosses, the same signal protects the train");
+            } finally {
+                Create.RAILWAYS.trains.remove(train.id);
+                Interlocking.invalidate(graph);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void oppositeEntrancesShareOneBlockThroughTailClearance(GameTestHelper h) {
+        try (var fixture = track(h); var second = track(h)) {
+            var train = fixture.rig().train();
+            var other = second.rig().train();
+            Create.RAILWAYS.trains.put(train.id, train);
+            Create.RAILWAYS.trains.put(other.id, other);
+            other.graph = fixture.graph();
+            var car = train.carriages.getFirst();
+            var head = car.getLeadingPoint();
+            other.forEachTravellingPoint(point -> {
+                point.node1 = head.node1;
+                point.node2 = head.node2;
+                point.edge = head.edge;
+                point.position = 105;
+            });
+            var entry = controller(fixture, 35, true);
+            var exit = controller(fixture, 82, false);
+            h.assertTrue(entry.lamps() == 15 && exit.lamps() == 15, "The unoccupied route starts clear");
+            h.assertTrue(Interlocking.admit(train, entry, false) && Interlocking.admit(other, exit, false),
+                "A read-only cab preview never locks the throat");
+            h.assertTrue(Interlocking.admit(train, entry, true) && !Interlocking.admit(other, exit, true)
+                && entry.lamps() == 15 && exit.lamps() == 0, "Opposing requests in the same tick are mutually exclusive");
+            head.position = 84;
+            car.getTrailingPoint().position = 81;
+            // Reload with no lease. The rear wheel alone must keep both signals at stop.
+            Interlocking.invalidate(fixture.graph());
+            h.assertTrue(entry.lamps() == 0 && exit.lamps() == 0 && !Interlocking.admit(other, exit, true),
+                "The rear wheel is still in the block");
+            car.getTrailingPoint().position = 83;
+            Interlocking.invalidate(fixture.graph());
+            h.assertTrue(Interlocking.admit(other, exit, true), "Last axle releases the opposing entrance");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void crtManualDriverReadsCautionAndHitsFinalGateWithoutAts(GameTestHelper h) {
+        try (var fixture = track(h, CTBlocks.UNDERFLOOR_DIESEL.get().defaultBlockState())) {
+            var train = fixture.rig().train();
+            var first = controller(fixture, 22, true);
+            var next = controller(fixture, 60, true);
+            next.hold(true);
+            h.assertTrue(first.lamps() == 2 && next.lamps() == 0, "Restricted speed precedes a closed entrance");
+            first.hold(true);
+            train.speed = .5;
+            TrainTraction.update(h.getLevel(), train);
+            TrainProtection.survey(train, true);
+            var state = TrainTraction.state(train);
+            h.assertTrue(state.protection.braking() && !state.ats && state.protection.dispatchAhead().signal() == 3,
+                "Manual protection works without a separate ATS unit");
+            var wheel = train.carriages.getFirst().getLeadingPoint();
+            var cursor = new com.simibubi.create.content.trains.entity.TravellingPoint(
+                wheel.node1, wheel.node2, wheel.edge, wheel.position, false);
+            cursor.travel(train.graph, 10, cursor.random(), train.frontSignalListener());
+            h.assertTrue(train.speed == 0 && Math.abs(cursor.position - 22) < .01, "Last line of defence at the gate");
+            cursor.position = 26;
+            train.speed = -.5;
+            cursor.travel(train.graph, -6, cursor.random(), train.frontSignalListener());
+            h.assertTrue(Math.abs(cursor.position - 20) < .01, "A reverse movement can clear an entrance");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void crossingInterlocksTwoDisconnectedGraphs(GameTestHelper h) {
+        try (var fixture = track(h); var second = track(h)) {
+            var train = fixture.rig().train();
+            var other = second.rig().train();
+            Create.RAILWAYS.trains.put(train.id, train);
+            Create.RAILWAYS.trains.put(other.id, other);
+            var a = train.carriages.getFirst().getLeadingPoint().edge;
+            var b = other.carriages.getFirst().getLeadingPoint().edge;
+            var id = UUID.randomUUID();
+            a.getEdgeData().addIntersection(train.graph, id, 60, b.node1, b.node2, 60);
+            b.getEdgeData().addIntersection(other.graph, id, 60, a.node1, a.node2, 60);
+            var entry = controller(fixture, 40, true);
+            var remote = controller(second, 40, true);
+            h.assertTrue(Interlocking.admit(train, entry, true) && !Interlocking.admit(other, remote, true)
+                && remote.lamps() == 0, "Flat crossing conflicts even when the rails are separate graphs");
+            entry.hold(true);
+            h.assertTrue(Interlocking.admit(other, remote, true), "Cancelling an unoccupied approach frees the crossing");
+            other.graph.removePoint(CTTrains.ROUTE, remote.id);
+            other.forEachTravellingPoint(wheel -> wheel.position = 61);
+            entry.hold(false);
+            h.assertTrue(!Interlocking.admit(train, entry, true), "A train over the diamond blocks even without a controller");
         }
         h.succeed();
     }

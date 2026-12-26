@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Narrow limits; Create still owns routes, signals and track movement. */
+/** Apply CRT protection to Create motion, retaining independent Create signal checks. */
 @Mixin(value = Train.class, remap = false)
 public class TrainTractionMixin {
     @Inject(method = "tick", at = @At("HEAD"))

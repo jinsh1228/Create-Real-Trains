@@ -175,6 +175,7 @@ public final class CTBlocks {
     }
 
     public static void register(IEventBus bus) {
+        net.createtraincontrol.timetable.LegacyFixtures.register(bus);
         BLOCKS.register(bus);
         TYPES.register(bus);
         if (MONORAIL_FEED != null) {

@@ -37,6 +37,42 @@ public final class FeederItemGameTests {
     }
 
     @GameTest(template = "test_substations")
+    public static void feederChoosesSectionWithoutLosingItsWire(GameTestHelper h) {
+        var level = h.getLevel();
+        var grid = RailPower.grid(level);
+        var pos = h.absolutePos(new BlockPos(4, 2, 5));
+        var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "CRTSection"));
+        player.setGameMode(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(RailBlocks.FEEDER_WIRE.get()));
+        level.setBlockAndUpdate(pos, AllBlocks.TRACK.getDefaultState().setValue(TrackBlock.SHAPE, TrackShape.XO));
+        var node = grid.put(pos, Vec3.atBottomCenterOf(pos), 6, false, false);
+        try {
+            click(h, player, pos, true);
+            h.assertTrue(node.section == LineGrid.Section.AUTO, "A dead end cannot form a parallel overlap");
+            for (var adjacent : java.util.List.of(pos.east(), pos.west())) {
+                grid.join(node, grid.put(adjacent, Vec3.atBottomCenterOf(adjacent), 6, false, false));
+            }
+            click(h, player, pos, true);
+            h.assertTrue(node.section == LineGrid.Section.AIR && node.boundary, "The first click sets a manual air section");
+            click(h, player, pos, false);
+            h.assertTrue(node.section == LineGrid.Section.AIR, "Inspection is read-only");
+            click(h, player, pos, true);
+            h.assertTrue(node.neutral, "The second click selects an isolated neutral gap");
+            click(h, player, pos, true);
+            h.assertTrue(!node.neutral && !node.boundary && node.section == LineGrid.Section.AUTO, "The third click restores automatic placement");
+            node.clear = true;
+            click(h, player, pos, true);
+            h.assertTrue(node.section == LineGrid.Section.AUTO, "Manual sections also respect stopping clearance");
+        } finally {
+            grid.cut(pos.east());
+            grid.cut(pos.west());
+            grid.cut(pos);
+            level.removeBlock(pos, false);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_substations")
     public static void wireUsesAnyTransformerPartAndKeepsTheSelectedTrack(GameTestHelper h) {
         var level = h.getLevel();
         var grid = RailPower.grid(level);

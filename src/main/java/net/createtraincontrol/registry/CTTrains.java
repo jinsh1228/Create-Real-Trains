@@ -68,6 +68,9 @@ public final class CTTrains {
             }
         });
 
+    public static final com.simibubi.create.content.trains.graph.EdgePointType<net.createtraincontrol.train.RoutePoint> ROUTE =
+        com.simibubi.create.content.trains.graph.EdgePointType.register(CreateTrainControl.location("route_controller"), net.createtraincontrol.train.RoutePoint::new);
+
     /** Where a speed limit sign takes effect on the track; saved and synced with Create's track graph. */
     public static final com.simibubi.create.content.trains.graph.EdgePointType<net.createtraincontrol.train.SpeedLimitPoint> SPEED_LIMIT =
         com.simibubi.create.content.trains.graph.EdgePointType.register(CreateTrainControl.location("speed_limit"), net.createtraincontrol.train.SpeedLimitPoint::new);

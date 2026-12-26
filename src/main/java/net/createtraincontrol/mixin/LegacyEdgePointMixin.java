@@ -14,6 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Create reads track points by each registered type's own id, so points saved under a CFS id are moved to this mod's id first. */
 @Mixin(value = EdgePointStorage.class, remap = false)
 public class LegacyEdgePointMixin {
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "read", at = @At("HEAD"), argsOnly = true)
+    private CompoundTag crt$legacyPenaltyPoints(CompoundTag source) {
+        return net.createtraincontrol.timetable.LegacyPenalty.remap(source);
+    }
+
     @Inject(method = "read", at = @At("HEAD"))
     private void createtraincontrol$legacyTypes(CompoundTag nbt, HolderLookup.Provider registries, DimensionPalette dimensions, CallbackInfo callback) {
         for (String key : java.util.List.copyOf(nbt.getAllKeys())) {

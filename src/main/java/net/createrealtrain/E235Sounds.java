@@ -14,6 +14,10 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class E235Sounds {
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "create_real_trains");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E_GATE_CLOSE = register("e5_gate_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E_GATE_OPEN = register("e5_gate_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> J_GATE_CLOSE = register("n700s_gate_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> J_GATE_OPEN = register("n700s_gate_open");
     public static final DeferredHolder<SoundEvent, SoundEvent> PLATFORM_OPEN = register("platform_open");
     public static final DeferredHolder<SoundEvent, SoundEvent> PLATFORM_SOS_LOOP = register("platform_sos_loop");
     public static final DeferredHolder<SoundEvent, SoundEvent> PLATFORM_SOS_END = register("platform_sos_end");
@@ -22,8 +26,26 @@ public final class E235Sounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> PLATFORM_CLOSE_WIDE = register("platform_close_wide");
     public static final DeferredHolder<SoundEvent, SoundEvent> E5_OPEN = register("e5_open");
     public static final DeferredHolder<SoundEvent, SoundEvent> E5_CLOSE = register("e5_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_INTERIOR_OPEN = register("e5_interior_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_INTERIOR_CLOSE = register("e5_interior_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_CREW_OPEN = register("e5_crew_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_CREW_CLOSE = register("e5_crew_close");
     public static final DeferredHolder<SoundEvent, SoundEvent> E5_RELEASE = register("e5_release");
     public static final DeferredHolder<SoundEvent, SoundEvent> E5_COUPLE = register("e5_couple");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_POWER_RESTORE = register("e5_power_restore");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_APPROACH = register("n700s_approach");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_ATC = register("n700s_atc");
+    public static final DeferredHolder<SoundEvent, SoundEvent> E5_ATC = register("e5_atc");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_COUPLE = register("n700s_couple");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_UNCOUPLE = register("n700s_uncouple");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_OPEN = register("n700s_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_CLOSE = register("n700s_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_INTERIOR_OPEN = register("n700s_interior_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_INTERIOR_CLOSE = register("n700s_interior_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_CREW_OPEN = register("n700s_crew_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_CREW_CLOSE = register("n700s_crew_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_RELEASE = register("n700s_release");
+    public static final DeferredHolder<SoundEvent, SoundEvent> N700S_POWER_RESTORE = register("n700s_power_restore");
     public static final DeferredHolder<SoundEvent, SoundEvent> CAR_OPEN = register("car_door_open");
     public static final DeferredHolder<SoundEvent, SoundEvent> CAR_CLOSE = register("car_door_close");
     public static final DeferredHolder<SoundEvent, SoundEvent> SEIBU_OPEN = register("seibu_door_open");
@@ -63,7 +85,10 @@ public final class E235Sounds {
         return SOUNDS.register(id, SoundEvent::createVariableRangeEvent);
     }
 
-    public static void register(IEventBus bus) { SOUNDS.register(bus); }
+    public static void register(IEventBus bus) {
+        SOUNDS.register(bus);
+        bus.addListener(net.createrealtrain.audio.e5.E5RestoreSignal::register);
+    }
 
     public static void playInside(Train train, DeferredHolder<SoundEvent,SoundEvent> sound, float volume) {
         var heard=new HashSet<ServerPlayer>();

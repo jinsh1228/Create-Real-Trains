@@ -161,6 +161,7 @@ public final class RailBlocks {
     public static final class PlantEntity extends KineticBlockEntity {
         // Mode 0, 1 and 2 are already stored in worlds. Append new systems after them.
         private static final int AC_25_KV_50_HZ = 3;
+        private static final int AC_25_KV_60_HZ = 4;
         int mode;
         private double lastOutput;
         final EnergyStorage energy = new EnergyStorage(500_000, 50_000, 0) {
@@ -186,7 +187,7 @@ public final class RailBlocks {
             return switch (mode) {
                 case 1 -> 20_000;
                 case 2 -> 600;
-                case AC_25_KV_50_HZ -> RailPower.SHINKANSEN_VOLTS;
+                case AC_25_KV_50_HZ, AC_25_KV_60_HZ -> RailPower.SHINKANSEN_VOLTS;
                 default -> 1_500;
             };
         }
@@ -195,13 +196,14 @@ public final class RailBlocks {
             return switch (mode) {
                 case 1 -> "AC 20 kV";
                 case AC_25_KV_50_HZ -> "AC 25 kV 50 Hz";
+                case AC_25_KV_60_HZ -> "AC 25 kV 60 Hz";
                 default -> "DC " + nominal() + " V";
             };
         }
 
         private void cycleMode(ServerLevel level) {
             int oldImpact = shaftImpact();
-            mode = (mode + 1) % (AC_25_KV_50_HZ + 1);
+            mode = (mode + 1) % (AC_25_KV_60_HZ + 1);
             if (shaftImpact() != oldImpact && hasNetwork()) {
                 getOrCreateNetwork().updateStressFor(this, calculateStressApplied());
             }
@@ -216,7 +218,7 @@ public final class RailBlocks {
             if (relay()) {
                 return 0;
             }
-            return mode == AC_25_KV_50_HZ ? 48 : 16;
+            return mode == AC_25_KV_60_HZ ? 80 : mode == AC_25_KV_50_HZ ? 48 : 16;
         }
 
         int rotaryKW() {
@@ -234,7 +236,7 @@ public final class RailBlocks {
         }
 
         void publish(ServerLevel level) {
-            RailPower.publish(level, worldPosition, nominal(), relay(), lastOutput);
+            RailPower.grid(level).publish(worldPosition, nominal(), relay(), lastOutput, mode == AC_25_KV_60_HZ);
         }
 
         @Override
@@ -267,7 +269,7 @@ public final class RailBlocks {
         protected void read(CompoundTag tag, HolderLookup.Provider lookup, boolean client) {
             super.read(tag, lookup, client);
             int saved = tag.getInt("Mode");
-            mode = saved >= 0 && saved <= AC_25_KV_50_HZ ? saved : 0;
+            mode = saved >= 0 && saved <= AC_25_KV_60_HZ ? saved : 0;
             if (tag.contains("Buffer", 3)) {
                 energy.deserializeNBT(lookup, tag.get("Buffer"));
             }

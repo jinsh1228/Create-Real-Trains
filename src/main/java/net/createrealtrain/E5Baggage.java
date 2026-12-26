@@ -71,16 +71,16 @@ public final class E5Baggage {
     }
 
     public static SimpleContainer inventory(CarriageContraptionEntity car) {
-        int n = E5.number(car.getCarriage());
-        if (car.level().isClientSide || n < 1 || n > 9 || car.isRemoved())
+        int n = Shinkansen.number(car.getCarriage());
+        if (car.level().isClientSide || !Shinkansen.hasRack(n) || car.isRemoved())
             throw new IllegalArgumentException("No server-side E5 baggage rack");
         return OPEN.computeIfAbsent(car.getCarriage(), member -> new Rack(car));
     }
 
     static void track(CarriageContraptionEntity car, ServerPlayer player) {
         var member = car.getCarriage();
-        int number = E5.number(member);
-        if (number >= 1 && number <= 9 && !car.isRemoved() && member.leadingBogey().bogeyData.contains(KEY))
+        int number = Shinkansen.number(member);
+        if (Shinkansen.hasRack(number) && !car.isRemoved() && member.leadingBogey().bogeyData.contains(KEY))
             PacketDistributor.sendToPlayer(player, ((Rack) inventory(car)).snapshot(car, 0, SIZE));
     }
 
@@ -93,7 +93,7 @@ public final class E5Baggage {
                                : "container.create_real_trains.e5_baggage_upper";
         player.openMenu(new SimpleMenuProvider((id, inv, p) ->
                 new ChestMenu(MenuType.GENERIC_9x6, id, inv, deck, 6),
-                Component.translatable(key, E5.number(car.getCarriage()))));
+                Component.translatable(key, Shinkansen.car(Shinkansen.number(car.getCarriage())))));
     }
 
     // A live view, not a copy. Different passengers may open either deck at once.
@@ -157,9 +157,9 @@ public final class E5Baggage {
             var car = dim == null ? null : dim.entity.get();
             if (car == null || car.isRemoved() || car.level() != player.level()
                     || car.getCarriage() != member || car.getContraption() == null) return false;
-            int n = E5.number(car.getCarriage());
-            var rack = E235Layout.point(car.getContraption(), E5InteriorLayout.baggageSide(n) * 1.03,
-                    3.114, E5InteriorLayout.baggageZ(n));
+            int n = Shinkansen.number(car.getCarriage());
+            var rack = E235Layout.point(car.getContraption(), Shinkansen.baggageSide(n) * 1.03,
+                    3.114, Shinkansen.baggageZ(n));
             return player.getEyePosition().distanceToSqr(car.toGlobalVector(rack, 1)) <= 36;
         }
 

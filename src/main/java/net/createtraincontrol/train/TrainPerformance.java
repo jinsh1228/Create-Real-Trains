@@ -33,12 +33,19 @@ public final class TrainPerformance {
 
     /** Zero keeps the original CRT train curve, including for saves written before E5 support. */
     public static TrainPerformance assemble(double kilograms, double ratedWatts, int shinkansenCars) {
+        return assemble(kilograms, ratedWatts, shinkansenCars, net.createrealtrain.E5.MAX_KMH,
+            net.createrealtrain.E5.START * 400);
+    }
+
+    /** Timetables, driving and indicated speeds share one immutable section-specific table. */
+    static TrainPerformance assemble(double kilograms, double ratedWatts, int shinkansenCars,
+                                     int limitKmh, double startingMps2) {
         kilograms = Math.max(1, kilograms);
         float[] speeds = new float[STEPS + 1];
         float[] accelerations = new float[(STEPS + 1) * (STEPS + 1)];
         for (int p = 1; p <= STEPS; p++) {
             double watts = ratedWatts * p * p / (STEPS * STEPS);
-            double low = 0, high = shinkansenCars > 0 ? 320 / 3.6 : Math.cbrt(watts / AERODYNAMIC_DRAG);
+            double low = 0, high = shinkansenCars > 0 ? limitKmh / 3.6 : Math.cbrt(watts / AERODYNAMIC_DRAG);
             for (int i = 0; i < 24; i++) {
                 double v = (low + high) / 2;
                 if (resistance(v, kilograms, shinkansenCars) * Math.max(v, START_VELOCITY) <= watts) {
@@ -52,22 +59,22 @@ public final class TrainPerformance {
         for (int p = 1; p <= STEPS; p++) {
             for (int s = 0; s <= STEPS; s++) {
                 double v = speeds[STEPS] * 20 * s / STEPS;
-                accelerations[p * (STEPS + 1) + s] = (float)(acceleration(kilograms, ratedWatts * p * p / (STEPS * STEPS), v, shinkansenCars) / 400);
+                accelerations[p * (STEPS + 1) + s] = (float)(acceleration(kilograms, ratedWatts * p * p / (STEPS * STEPS), v, shinkansenCars, startingMps2) / 400);
             }
         }
         double time = ratedWatts > 0 ? 0 : -1;
         double target = speeds[STEPS] * 20 * .95;
         for (int i = 0; ratedWatts > 0 && i < 256; i++) {
             double v = target * (i + .5) / 256;
-            time += target / 256 / Math.max(1e-9, acceleration(kilograms, ratedWatts, v, shinkansenCars));
+            time += target / 256 / Math.max(1e-9, acceleration(kilograms, ratedWatts, v, shinkansenCars, startingMps2));
         }
         return new TrainPerformance(kilograms, ratedWatts, time, speeds, accelerations, shinkansenCars);
     }
 
-    private static double acceleration(double mass, double watts, double v, int shinkansenCars) {
+    private static double acceleration(double mass, double watts, double v, int shinkansenCars, double startingMps2) {
         if (shinkansenCars > 0) {
             double force = watts / Math.max(v, START_VELOCITY) - resistance(v, mass, shinkansenCars);
-            return Math.clamp(force / mass, 0, net.createrealtrain.E5.START * 400);
+            return Math.clamp(force / mass, 0, startingMps2);
         }
         if (watts <= workBudget(mass, 0, v, shinkansenCars)) {
             return 0;
@@ -254,6 +261,6 @@ public final class TrainPerformance {
             }
         }
         return new TrainPerformance(mass, power, time, savedSpeeds, savedAccelerations,
-            Math.clamp(tag.getInt("ShinkansenCars"), 0, 20));
+            Math.clamp(tag.getInt("ShinkansenCars"), 0, 32));
     }
 }

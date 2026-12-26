@@ -47,10 +47,10 @@ public final class SurvivalRecipeGameTests {
         "redstone_link", "shaft", "steam_engine", "track", "track_observer");
     private static final Set<String> VANILLA_MATERIALS = Set.of(
         "black_dye", "blue_dye", "brown_dye", "coal", "charcoal", "copper_ingot", "glass", "glass_pane",
-        "glow_ink_sac", "gold_nugget", "iron_bars", "iron_block", "iron_ingot", "iron_nugget", "jukebox",
+        "glow_ink_sac", "gold_nugget", "green_dye", "iron_bars", "iron_block", "iron_ingot", "iron_nugget", "jukebox",
         "light_blue_wool", "light_gray_concrete", "lime_dye", "lime_wool", "note_block", "paper", "piston", "quartz", "red_dye",
         "redstone", "redstone_block", "redstone_lamp", "redstone_torch", "smooth_stone", "stone_button",
-        "white_terracotta", "yellow_concrete", "yellow_dye");
+        "white_concrete", "white_terracotta", "yellow_concrete", "yellow_dye");
 
     private static boolean available(ItemStack stack, Set<Item> made) {
         if (stack.isEmpty()) return false;
@@ -131,6 +131,16 @@ public final class SurvivalRecipeGameTests {
             && !net.createtraincontrol.timetable.LegacyFixtures.isRecoveryItem(item))
             .map(SurvivalRecipeGameTests::id).sorted().toList();
         h.assertTrue(missing.isEmpty(), "Registered items with no survival path " + missing);
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void shinkansenGateDyeComesFromCactus(GameTestHelper h) {
+        var level = h.getLevel();
+        var smelting = level.getRecipeManager().getRecipeFor(RecipeType.SMELTING,
+            new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(Items.CACTUS)), level);
+        h.assertTrue(smelting.isPresent() && smelting.get().value()
+            .getResultItem(level.registryAccess()).is(Items.GREEN_DYE), "Missing cactus to green dye recipe");
         h.succeed();
     }
 

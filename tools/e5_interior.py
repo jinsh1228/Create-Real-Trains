@@ -5,7 +5,8 @@ The E514 faces -Z like the E523. Its saloon faces +Z toward Tokyo.
 from math import cos, sin, radians
 from random import Random
 from PIL import Image, ImageDraw
-from e5_cabin_trim import saloon_trim, luggage
+from e5_cabin_trim import saloon_trim, luggage, finish
+import e5_vestibule as vestibule
 
 # first row Z from the -Z end, row pitch, number of bays, aisle centre
 ROWS = {
@@ -94,21 +95,19 @@ def textile(m, style, part):
     green = style == "green"
     pillow = part == "pillow"
     net = part == "net"
-    # Broken horizontal bars in warm and cool grey. On the Green Car the
-    # staggered lozenges follow the contours of overlapping cloud banks.
-    tones = {"warm": (122, 104, 99), "cool": (99, 100, 111),
+    # Taupe and charcoal moquette, with a denser charcoal lower lumbar panel.
+    # On the Green Car the staggered lozenges follow overlapping cloud banks.
+    tones = {"warm": (134, 121, 107), "cool": (101, 98, 93),
              "green": (91, 69, 57), "gran": (224, 201, 171)}
     base = tones[style]
     if pillow:
-        base = (250, 245, 234) if leather else (243, 242, 238)
+        base = (250, 245, 234) if leather else (241, 236, 223)
     elif net:
         base = (51, 43, 39) if green else (87, 83, 82)
     im = Image.new("RGBA", (w, h))
     pixels = im.load()
     for y in range(h):
         v = y/(h-1)
-        row = y//4
-        phase = (row*23 + row*row*3) % 61
         for x in range(w):
             u = x/(w-1)
             side = min(x, w-1-x)
@@ -118,6 +117,24 @@ def textile(m, style, part):
             if net:
                 lift += 53 if (x+y)%9 < 2 or (x-y)%9 < 2 else -8
                 lift -= 19*(1-v)
+            elif pillow and not leather:
+                # The outer fifths of the same tile dress the two end rolls.
+                # The central panel is the washable headrest slip, folded over
+                # the top with two soft pleats and a narrow double hem.
+                roll = abs(u-.5)
+                if roll > .30:
+                    t = (roll-.30)*5
+                    lift = -20 + 14*sin(t*3.14) - 30*(2*v-1)**2 - 24*t*t
+                    lift -= 14*max(0,1-abs(t-.18)*19)
+                else:
+                    fold = (u-.5)/.30
+                    lift = 1 + 5*sin(3.14*v) - 10*abs(fold)**3
+                    lift += (9*sin(11*fold-9*v)+8*sin(16*fold+12*v))*(1-v)**3
+                    lift -= 20*max(0,1-abs(abs(fold)-.33-.38*v)*7)**2 * (1-v)**2
+                    lift -= 7*max(0,1-abs(v-.76+.11*fold)*8)
+                    if y >= h-5:
+                        lift += (-14,1,4,-3,-16)[y-h+5]
+                lift += rng.randint(-2,2)
             elif pillow:
                 lift += 3*sin(x*.52+sin(y*.17)) + rng.randint(-4, 4)
                 lift -= 15*(1-sin(3.14*u))**3 * (1+sin(y*.45+x*.03))
@@ -141,15 +158,35 @@ def textile(m, style, part):
                 lift += 19 if diamond < 3 else -9 if diamond > 6 else 0
                 lift += rng.randint(-8, 8) + 5*((x+y)%2)
             else:
-                bar = (x+phase+row//5*11)%61
-                lift += (31 if bar < 28 else -24 if bar < 39 else 9) if y%4 < 3 else -17
-                lift += 12*sin(x*.089+row*.47) + rng.randint(-11, 11)
-                lift -= 13 if (x+y)%3 == 0 else 0
+                # Carry each weft across the whole width. Low contrast and a small
+                # variation in spacing keep the rows legible down a long saloon.
+                curve = (2*u-1)**2
+                phase = y - 3.5*curve - .55*sin(y*.137) - .3*sin(x*.162)
+                band = phase % 6.6
+                lift += 17*max(0,1-abs(band-1.8)*.72) - 9*max(0,1-abs(band-4.35))
+                lift += rng.randint(-6,6) + (4 if (x+y)%3 == 1 else -2)
+                lift -= 18*curve**3
+                if part == "back":
+                    seam = v - (.565 + .063*curve)
+                    if seam > 0:
+                        lift -= 26 + 13*max(0,1-22*seam)
+                    elif seam > -.009:
+                        lift += 13
+                    # Paired textile guides for the sliding headrest, with a thin
+                    # light thread beside each recessed seam.
+                    guide = abs(abs(u-.5)-.146)*w
+                    if .052 < v < .35 and guide < 3:
+                        lift += (-27,16,-14)[int(guide)]
+                    lift -= 24*max(0,1-abs(v-.425)*15)*max(0,1-curve*1.8)
+                elif part == "pad":
+                    lift -= 17*(1-v)**2 + 8*(1-curve)
+                elif part == "front":
+                    lift -= 22*v*v
             pixels[x,y] = tuple(max(0, min(255, round(c+lift))) for c in base)+(255,)
     g = ImageDraw.Draw(im)
-    if not net:
+    if not net and not (pillow and not leather):
         shadow = "#b5ab9b" if pillow else "#947458" if leather else "#433a38"
-        thread = "#fffdf4" if pillow else "#fff1d6" if leather else "#cbb097" if green else "#c6bbba"
+        thread = "#fffdf4" if pillow else "#fff1d6" if leather else "#cbb097" if green else "#a69b8c"
         g.rounded_rectangle((1,1,w-2,h-2), radius=5, outline=shadow)
         if leather or pillow:
             g.rounded_rectangle((2,2,w-3,h-3), radius=4, outline=thread)
@@ -165,11 +202,25 @@ def textile(m, style, part):
 
 
 def cushion(m, x, z, half, low, high, start, end, paint, style, part, group="cabin"):
-    """UVs on the existing six faces, with the seat top oriented along the car."""
+    """Seat pad, leg rest or pocket with the top oriented along the car."""
     a, b, c, d = ((x+dx,low,z+dz) for dx,dz in
                   ((-half,start),(half,start),(half,end),(-half,end)))
     e, f, g, h = ((px,high,pz) for px,_,pz in (a,b,c,d))
     pad = part in ("pad", "arm")
+    if part == "pad" and style != "gran":
+        # A rounded waterfall edge, sloping down slightly into the back cushion.
+        e, f = ((px,high-.043,pz) for px,_,pz in (a,b))
+        g, h = ((px,high-.015,pz) for px,_,pz in (c,d))
+        i, j = (x-half,high,z+start+.057), (x+half,high,z+start+.057)
+        u0,v0,u1,v1 = textile(m,style,"pad")
+        roll = v1-.08*(v1-v0)
+        m.quad(h,g,j,i,(u0,v0,u1,roll),3,group)
+        m.quad(i,j,f,e,(u0,roll,u1,v1),3,group)
+        m.quad(b,a,e,f,textile(m,style,"front"),3,group)
+        for q in ((a,b,c,d),(a,d,h,i),(c,b,j,g),(d,c,g,h),
+                  (a,i,e,e),(b,f,j,j)):
+            m.quad(*q,paint,3,group)
+        return
     for q in ((a,b,c,d),(a,d,h,e),(c,b,f,g)):
         m.quad(*q, paint, 3, group)
     m.quad(h,g,f,e, textile(m,style,part) if pad else paint, 3, group)
@@ -231,28 +282,99 @@ def socket(m, x, y, z, face):
         m.quad((x+dx-w, y-h, a), (x+dx+w, y-h, a), (x+dx+w, y+h, a), (x+dx-w, y+h, a), color)
 
 
+def seat_back(m, x, z, half, style, edge, grip):
+    """Continuous weave around the taper of the seat, below the headrest rail."""
+    u0,v0,u1,v1 = textile(m,style,"back")
+    def section(y, width):
+        a = .18+.158*(y-2.66)/1.38
+        return [(x+side*half*width,y,z+a+d) for side,d in
+                ((-1,0),(1,0),(1,.162),(-1,.162))]
+
+    a,b,c,d = section(2.66,1)
+    m.quad(a,b,c,d,edge)
+    low = v1
+    for y,w in ((3.934,.996),(4.008,.936),(4.04,.788)):
+        e,f,g,h = section(y,w)
+        high = v1-(v1-v0)*(y-2.66)/1.38
+        face = (u0,high,u1,low)
+        trim = (u0,high,u0+.22*(u1-u0),low)
+        m.quad(b,a,e,f,face)
+        m.quad(d,c,g,h,face)
+        m.quad(a,d,h,e,trim)
+        m.quad(c,b,f,g,trim)
+        a,b,c,d,low = e,f,g,h,high
+    m.quad(a,d,c,b,(u0,v0,u1,v0+.12*(v1-v0)))
+    if grip:
+        # Short, flared aisle-side handhold. Positive x faces the aisle on ABC.
+        centre = x + grip*half*.68
+        def handle(dx, dz, t):
+            return (centre+dx*(.034+.014*t)+grip*.019*t,4.008+t*(.12+grip*dx*.015),
+                    z+.419+dz*(.036+.009*t))
+        foot, rim = ([handle(dx,dz,t) for dx,dz in ((-1,-1),(1,-1),(1,1),(-1,1))]
+                     for t in (0,1))
+        for i in range(4):
+            m.quad(foot[i],foot[i-1],rim[i-1],rim[i],0x4a443f)
+        m.quad(*rim[::-1],0x73695c)
+
+
+def headrest(m, x, z, half, style):
+    """Rounded, upholstered end rolls with a separate draped, hemmed slip."""
+    u0,v0,u1,v1 = textile(m,style,"pillow")
+    def uv(t):
+        return u0 + t*(u1-u0)
+    # x fraction, bottom, top, depth, textile U. The rear of each roll
+    # intersects the raked seat body, so there is no hidden back face.
+    shape = ((-.89,3.605,3.745,.243,0),(-.815,3.535,3.817,.177,.08),
+             (-.55,3.507,3.859,.137,.20),(.55,3.507,3.859,.137,.80),
+             (.815,3.535,3.817,.177,.92),(.89,3.605,3.745,.243,1))
+    def ring(row):
+        dx,lo,hi,depth,t = row
+        at = x+dx*half
+        return ((at,lo,z+depth),(at,hi,z+depth+.018),
+                (at,hi-.018,z+.335),(at,lo+.015,z+.335),uv(t))
+    a,b,c,d,left = ring(shape[0])
+    m.quad(a,d,c,b,0xc8bca8)
+    for section in shape[1:]:
+        e,f,g,h,right = ring(section)
+        m.quad(e,a,b,f,(right,v0,left,v1))
+        m.quad(b,c,g,f,0xe4d9c8)
+        m.quad(d,a,e,h,0xb7aa98)
+        a,b,c,d,left = e,f,g,h,right
+    m.quad(d,a,b,c,0xc8bca8)
+    # The cloth hangs below the pad. Let the hem relax at the middle,
+    # instead of stretching a flat white rectangle over the entire frame.
+    def slip(side):
+        return ((x+side*half*.572,3.415+.017*abs(side),z+.113),
+                (x+side*half*.535,3.872-.008*abs(side),z+.128),
+                (x+side*half*.553,3.861,z+.33))
+    a,b,c = slip(-1)
+    for side in (0,1):
+        d,e,f = slip(side)
+        m.quad(d,a,b,e,(uv(.5+side*.285),v0,uv(.215+side*.285),v1))
+        m.quad(b,c,f,e,0xf6f0e2)
+        a,b,c = d,e,f
+
+
 def standard_seat(m, n, x, z, column, end):
     green = n == 9
     style = "green" if green else "warm" if n % 2 else "cool"
     pitch, half = (1.08, .466) if green else (.89, .393)
     if green:
-        cloth, border, stripe, shell, arm = 0x887266, 0x614e42, 0xbfa78e, 0x604f46, 0x695142
+        cloth, border, shell, arm = 0x887266, 0x614e42, 0x604f46, 0x695142
     elif n % 2:
-        cloth, border, stripe, shell, arm = 0x948885, 0x776c68, 0xb6aba5, 0xb0a6a1, 0xc9bfb4
+        cloth, border, shell, arm = 0x827564, 0x73675e, 0xb0a6a1, 0xdcd1bc
     else:
-        cloth, border, stripe, shell, arm = 0x85868d, 0x646870, 0xa4a6ad, 0x9e9da0, 0xcac7c2
+        cloth, border, shell, arm = 0x67635e, 0x55524d, 0x9e9a93, 0xdcd1bc
     m.box(x-.13, 2, z-.15, x+.13, 2.56, z+.16, GRAPHITE)
     m.box(x-half, 2.48, z-.35, x+half, 2.61, z+.33, border)
     cushion(m, x, z, half, 2.61, 2.79, -.42, .33, cloth, style, "pad")
-    m.box(x-half+.02, 2.66, z-.425, x+half-.02, 2.683, z-.422, stripe)
-    upholstery(m, x, z, half, 2.66, 4.04, .18, .162, .158, textile(m, style, "back"), border)
-    upholstery(m, x, z, half*(.76 if green else .72), 3.60, 4.035, .184, .145, .049,
-               textile(m, style, "pillow"), 0xe1ded7, pillow=True)
+    grip = 1 if x < 0 and end else -1 if x > 0 and column == (2 if green else 3) else 0
+    seat_back(m, x, z, half, style, border, grip)
+    headrest(m, x, z, half, style)
     # Vertical tray, drop latch, literature pocket, bottle ring and a small instruction label.
     m.box(x-half+.04, 2.60, z+.42, x+half-.04, 3.55, z+.472, shell)
     m.box(x-half+.077, 3.01, z+.476, x+half-.077, 3.482, z+.508, 0xbeae99 if green else 0xd0cdca)
     m.box(x-.058, 3.443, z+.51, x+.058, 3.525, z+.534, GRAPHITE)
-    m.box(x-.16, 3.22, z+.51, x+.16, 3.31, z+.513, MILK)
     label(m, (x, 3.264, z+.516), (0, 1), .304, .083, "枕は上下に動きます", "Adjustable headrest", MILK, 0x584f43)
     cushion(m, x, z, half-.09, 2.72, 2.94, .473, .51, GRAPHITE if green else 0x7d7977, style, "net")
     m.box(x-half+.06, 2.926, z+.47, x+half-.06, 2.953, z+.529, CHARCOAL if green else 0x686967)
@@ -269,9 +391,24 @@ def standard_seat(m, n, x, z, column, end):
         ax = x + side*pitch/2
         w = .067 if green else .045
         m.box(ax-w, 2.56, z+.115, ax+w, 3.065, z+.31, shell)
-        m.box(ax-w, 2.99, z-.378, ax+w, 3.08, z+.32, arm)
-        m.box(ax-w+.004, 3.073, z-.364, ax+w-.004, 3.106, z+.235, 0x453d3b if green else 0x646261)
+        if not green:
+            # Cream moulding, narrower and rounded over at the tip. One continuous
+            # shell avoids the two intersecting cap and base boxes on each arm.
+            a,b = (ax-w*.85,3.0,z-.378),(ax+w*.85,3.0,z-.378)
+            c,d = (b[0],3.073,b[2]),(a[0],3.073,a[2])
+            m.quad(b,a,d,c,arm)
+            for dz,lo,hi in ((-.325,2.99,3.106),(.32,3.016,3.103)):
+                e,f = (ax-w,lo,z+dz),(ax+w,lo,z+dz)
+                g,h = (f[0],hi,f[2]),(e[0],hi,e[2])
+                m.quad(a,e,h,d,arm)
+                m.quad(f,b,c,g,arm)
+                m.quad(d,h,g,c,0xeee4d0)
+                m.quad(a,b,f,e,0xafa497)
+                a,b,c,d = e,f,g,h
+            m.quad(a,b,c,d,arm)
         if green:
+            m.box(ax-w, 2.99, z-.378, ax+w, 3.08, z+.32, arm)
+            m.box(ax-w+.004, 3.073, z-.364, ax+w-.004, 3.106, z+.235, 0x453d3b)
             socket(m, ax, 2.869, z+.108, -1)
             m.box(ax-.032, 3.11, z-.28, ax+.032, 3.115, z-.13, SILVER)
             m.rod((ax, 3.12, z+.24), (ax, 3.53, z+.30), .024, CHARCOAL, sides=6)
@@ -415,8 +552,8 @@ def deck(m, n, first, last, aisle):
             for j in range(3):
                 x = .33+j*.047
                 m.box(s*x, 5.79, first, s*(x+.028), 5.801, last, 0x716a61)
-        for a, b in ((start+.17, first-.14), (last+.14, end-.17)):
-            m.box(s*.48, 5.76, a, s*.663, 5.802, b, 0xffecd7, 6)
+    for a, b in ((start+.1, first-.08), (last+.08, end-.1)):
+        vestibule.bay(m,n,a,b)
     if n == 10:
         # Short transverse lines of light are characteristic of the original E514 saloon.
         m.box(-1.342, 5.718, first, 1.342, 5.796, last, 0x867667)
@@ -433,21 +570,67 @@ def deck(m, n, first, last, aisle):
         end_wall(m, -21.72, 10, False)
 
 
+def sliding_partition(m, n, z, facing, x):
+    group = "door_13_a" if facing > 0 else "door_14_a"
+    timber = vestibule.tile(m, "bronze" if n==10 else "steel")
+    a,b = x-.75,x+.75
+    left,right,low,high = x-.265,x+.265,2.968,4.672
+    def slab(l,y,r,t,c,thick=.031):
+        m.box(l,y,z-thick,r,t,z+thick,c,3,group)
+    slab(a,2.025,b,2.181,INOX)
+    if n>=9:
+        slab(a,2.181,b,4.973,timber)
+        for side in SIDES:
+            label(m, (x+.592,3.61,z+side*.034),(0,side),.174,.21,"押","PUSH",0x504944,size=(42,48),group=group)
+            if n==10:
+                label(m,(x,4.347,z+side*.035),(0,side),.969,.136,"GranClass",bg=0xbbaa98,ink=0xeee4db,size=(100,19),group=group)
+    else:
+        slab(a,2.181,left,4.973,timber)
+        slab(right,2.181,b,4.973,timber)
+        slab(left,2.181,right,low,0x82776b)
+        slab(left,high,right,4.973,0xb4a892)
+    slab(b-.041,2.046,b,4.968,GRAPHITE,.037)
+    slab(b-.064,2.046,b-.041,4.968,SILVER,.035)
+    if n < 9:
+        m.quad((left,low,z),(right,low,z),(right,high,z),(left,high,z),0x383538,1,group)
+    # Four radiused upper/lower corners. Each return terminates against the glass.
+    def pane(inset):
+        r=.13-inset
+        return [(u+r*cos(radians(90*j+18*i)),v+r*sin(radians(90*j+18*i)))
+                for j,(u,v) in enumerate(((right-.13,high-.13),(left+.13,high-.13),
+                                          (left+.13,low+.13),(right-.13,low+.13))) for i in range(6)]
+    for side in SIDES:
+        def rim(points,t):
+            return [(u,v,z+side*t) for u,v in points]
+        m.rod((a+.086,3.316,z+side*.052),(a+.086,3.493,z+side*.052),.017,SILVER,3,group,6)
+        if n < 9:
+            outer = rim([(right,high)]*6+[(left,high)]*6+[(left,low)]*6+[(right,low)]*6,.031)
+            for inner,finish in ((rim(pane(0),.031),timber),(rim(pane(.019),.04),INOX),
+                                 (rim(pane(.031),.036),CHARCOAL),(rim(pane(.034),0),GRAPHITE)):
+                for j in range(len(inner)):
+                    points=(outer[j-1],outer[j],inner[j],inner[j-1])
+                    m.quad(*(points if side > 0 else points[::-1]),finish,3,group)
+                outer=inner
+        # Sensor housing remains attached to the header as the leaf retracts.
+        m.box(x-.263,4.985,z+side*.10,x+.263,5.049,z+side*.141,GRAPHITE)
+        m.box(x-.08,4.995,z+side*.141,x+.08,5.034,z+side*.147,0x0d181b)
+        m.box(x+.178,5.009,z+side*.141,x+.196,5.026,z+side*.148,0x8ebe7b)
+
+
 def divider(m, n, z, facing, aisle):
-    # The sliding leaves sit in their pockets; the centre aperture is walkable.
-    color = WALNUT if n == 10 else TEAK if n == 9 else 0xbca691
+    sliding_partition(m, n, z, facing, aisle)
+    color = finish(m, "walnut" if n == 10 else "maple" if n == 9 else "ash")
     for side in SIDES:
         a, b = aisle+side*.75, side*2.822
         m.box(a, 2.01, z-.075, b, 5.78, z+.075, color)
         m.box(a, 2.01, z-.088, a+side*.092, 4.996, z+.088, GRAPHITE)
         m.box(a+.025*side, 2.015, z-.09, a+.058*side, 4.993, z+.09, SILVER)
         m.box(a+.11*side, 2.01, z-.083, b, 2.144, z+.083, INOX)
-        # Slim woodgrain strips keep the bulkhead from reading as a flat box.
-        for i in range(1, 13):
-            x = a + (b-a)*i/13
-            t = z + facing*.078
-            m.quad((x, 2.16, t), (x+.009, 2.16, t), (x+.009, 5.746, t),
-                   (x, 5.746, t), 0x8d6950 if n >= 9 else 0xae947d)
+        # Tall book-matched panels run vertically on the saloon and vestibule faces.
+        for direction in SIDES:
+            t=z+direction*.078
+            m.quad((a,2.148,t),(b,2.148,t),(b,5.759,t),(a,5.759,t),color)
+        m.box(a,4.971,z-.094,b,5.587,z+.094,0x544535 if n>=9 else 0xb8a58d)
         x = a + side*.198
         m.rod((x, 2.89, z-facing*.155), (x, 4.51, z-facing*.155), .034, SILVER)
         for h in (2.89, 4.51):
@@ -455,12 +638,13 @@ def divider(m, n, z, facing, aisle):
     m.box(aisle-.752, 4.99, z-.075, aisle+.752, 5.78, z+.075, color)
     m.box(aisle-.78, 2.01, z-.13, aisle+.78, 2.025, z+.13, SILVER)
     m.box(aisle-.78, 4.961, z-.093, aisle+.78, 5.018, z+.093, GRAPHITE)
-    m.box(-1.947, 5.037, z-.105, 1.947, 5.563, z+.105, 0x392f29)
-    m.box(-1.906, 5.073, z-.12, 1.906, 5.527, z+.12, 0x0f1216)
-    m.screen((0, 5.30, z+facing*.123), (facing*3.732, 0, 0), (0, .407, 0), 9)
-    label(m, (-2.127*facing, 5.3, z+facing*.091), (0, facing), .323, .33, str(n),
+    vestibule.saloon_end(m,n,z,facing,aisle)
+    m.box(-1.835, 5.037, z-.105, 1.835, 5.563, z+.105, 0x695949)
+    m.box(-1.288, 5.073, z-.12, 1.288, 5.527, z+.12, 0x0f1216)
+    m.screen((0, 5.30, z+facing*.126), (facing*2.513, 0, 0), (0, .407, 0), 9)
+    label(m, (-1.488*facing, 5.3, z+facing*.121), (0, facing), .32, .365, str(n),
           bg=0x594439, size=(64, 64))
-    label(m, (2.127*facing, 5.3, z+facing*.091), (0, facing), .241, .241, "禁煙",
+    label(m, (1.476*facing, 5.3, z+facing*.121), (0, facing), .286, .286, "禁煙",
           bg=MILK, size=(64, 64), style="smoke")
     cls = (("普通車", "Ordinary"), ("グリーン車", "Green Car"), ("グランクラス", "GranClass"))[max(0, n-8)]
     label(m, (aisle, 5.307, z-facing*.124), (0, -facing), 1.355, .368,
@@ -502,13 +686,17 @@ def end_wall(m, z, ident, cab):
 def rooms(m, start, end, text, english, second=None, wood=False, sides=SIDES):
     for s in sides:
         title, sub = second if s > 0 and second else (text, english)
-        color = TEAK if wood else 0xd4cec5
+        color = finish(m, "walnut" if wood or m.car_number>=9 else "ash")
         mid = (start+end)/2
         m.box(.86*s, 2, start, 2.818*s, 5.75, end, color)
         m.box(.847*s, 2.01, start, .862*s, 2.144, end, INOX)
         half = min(.613, (end-start)*.47)
         m.box(.838*s, 2.145, mid-half, .862*s, 5.07, mid+half, INOX)
-        m.box(.826*s, 2.163, mid-half+.059, .839*s, 5.017, mid+half-.059, ASH if wood else MILK)
+        m.box(.826*s, 2.163, mid-half+.059, .839*s, 5.017, mid+half-.059, vestibule.tile(m,"bronze" if wood else "birch"))
+        m.quad((s*.823,5.224,mid-.428),(s*.823,5.224,mid+.428),
+               (s*.823,5.462,mid+.428),(s*.823,5.462,mid-.428),finish(m,"return"))
+        for t in (start,end):
+            m.box(s*.845,2.151,t-.012,s*.869,5.756,t+.012,0x71604f)
         m.box(.805*s, 3.29, mid-half+.105, .832*s, 3.84, mid-half+.154, GRAPHITE)
         label(m, (.817*s, 4.32, mid), (-s, 0), 1.45*half, .293, title, sub, WALNUT if wood else 0x40505b)
         if "トイレ" in title:
@@ -689,8 +877,9 @@ def row_labels(m, n, columns, indices, row, z):
         names = " ".join("ABCDE"[i] for i in side)
         ink = 0xf7eee4
         bg = 0x693d28 if n >= 9 else 0x3c4445
-        m.box(1.825*s, 4.897, z-.362, 1.92*s, 5.082, z+.362, bg)
-        label(m, (1.821*s, 4.991, z), (-s, 0), .686, .156, f"{row}    {names}", bg=bg, ink=ink, size=(144, 32))
+        x=1.795 if n==10 else 1.825
+        m.box(x*s, 4.897, z-.362, 1.92*s, 5.082, z+.362, bg)
+        label(m, ((x-.005)*s, 4.991, z), (-s, 0), .686, .156, f"{row}    {names}", bg=bg, ink=ink, size=(144, 32))
         if n == 10:
             # Quarter-rounded overhead bins with recessed pulls, never open shelves.
             for step, (x0, y0, x1, y1) in enumerate(((1.853, 5.047, 1.671, 5.209),
@@ -721,7 +910,7 @@ def interior(m, n):
     elif n == 9:
         luggage(m, 14.69, .543, -1)
     if n == 1:
-        rooms(m, .09, 4.02, "機器室", "Equipment", ("乗務員室", "Crew only"))
+        rooms(m, 1.91, 4.02, "機器室", "Equipment", ("乗務員室", "Crew only"))
         facilities(m, 18.45, 21.45, False)
     elif n in (3, 7):
         facilities(m, 15.7, 21.45, False)

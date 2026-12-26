@@ -59,7 +59,12 @@ final class SnowCover {
 
     private static Sheet[] surfaces(CarMesh.Model model,boolean near) {
         var result=new ArrayList<Sheet>();
-        for (var batch : model.batches()) {
+        for (int g=0;g<model.batches().length;g++) {
+            var batch = model.batches()[g];
+            // Moving fairings already receive the shell's snow shading.
+            String group = model.groups()[g];
+            if (group.equals("n700s_cap") || group.equals("n700s_collar")
+                    || group.equals("n700s_coupler") || group.equals("n700s_recess")) continue;
             if (batch.layer()!=0 || batch.bogie()>=0 || batch.door()>=0 || batch.handle()) continue;
             float[] v=batch.vertices(), n=batch.normals();
             for (int f=0,j=0;f<v.length;f+=20,j+=3) {

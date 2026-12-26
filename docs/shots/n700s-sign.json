@@ -1,0 +1,120 @@
+{
+  "guiScale": 2,
+  "e5Trial": false,
+  "e5Slab": true,
+  "setup": [
+    "gamerule doDaylightCycle false",
+    "time set noon",
+    "weather clear 1200",
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "n700-door",
+      "camera": [
+        13.15,
+        -58.68,
+        -6.4,
+        90,
+        3
+      ],
+      "verticalFov": 65,
+      "wait": 96,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "n700-face",
+      "camera": [
+        13.48,
+        -57.73,
+        -4.653,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 14,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 8
+    },
+    {
+      "name": "n700-second",
+      "camera": [
+        13.48,
+        -57.73,
+        -4.653,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 49,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 6
+    },
+    {
+      "name": "n700-left",
+      "camera": [
+        14.5,
+        -57.73,
+        -7.853,
+        47,
+        0
+      ],
+      "verticalFov": 42,
+      "wait": 15,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 4
+    },
+    {
+      "name": "n700-right",
+      "camera": [
+        14.5,
+        -57.73,
+        -1.4529999999999994,
+        133,
+        0
+      ],
+      "verticalFov": 42,
+      "wait": 14,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 4
+    },
+    {
+      "name": "n700-far",
+      "camera": [
+        21.5,
+        -57.73,
+        -4.653,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 15,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 5
+    },
+    {
+      "name": "n700-last",
+      "camera": [
+        13.48,
+        -57.73,
+        -4.653,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 25,
+      "commandWait": 1,
+      "openWait": 1
+    }
+  ],
+  "n700sTrial": true
+}

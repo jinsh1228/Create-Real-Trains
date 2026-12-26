@@ -33,44 +33,61 @@ public final class E235SpeedCommand {
 
     private E235SpeedCommand() {}
 
-    static void register(RegisterCommandsEvent event) {
-        registerStock(event, false);
-        registerStock(event, true);
+    private enum Stock {
+        E235, E5_SET, J;
+        boolean matches(Train train) {
+            return this == J ? N700S.is(train) : this == E5_SET ? E5.is(train) : !Shinkansen.is(train);
+        }
+        String near() { return this == J ? "n700s_near" : this == E5_SET ? "e5_near" : "speed_near"; }
     }
 
-    private static void registerStock(RegisterCommandsEvent event, boolean e5) {
+    static void register(RegisterCommandsEvent event) {
+        registerStock(event, Stock.E235);
+        registerStock(event, Stock.E5_SET);
+        registerStock(event, Stock.J);
+    }
+
+    private static void registerStock(RegisterCommandsEvent event, Stock stock) {
         var ads=Commands.literal("ad");
         ads.then(Commands.literal("video").then(Commands.argument("address", StringArgumentType.greedyString())
             .executes(ctx -> select(ctx.getSource(), false, net.createrealtrain.integration.MediaLink.VIDEO,
-                StringArgumentType.getString(ctx, "address").strip(), false))));
+                StringArgumentType.getString(ctx, "address").strip(), Stock.E235))));
         String[] options={"auto","loop","spring","coast","night"};
         for (int i=0;i<options.length;i++) {
             final int selection=i;
             ads.then(Commands.literal(options[i]).executes(context -> select(context.getSource(),false,selection)));
         }
         var delay=Commands.argument("minutes",IntegerArgumentType.integer(1,1440));
-        information(delay,Kind.DELAY,e5);
+        information(delay,Kind.DELAY,stock);
         var suspend=Commands.literal("suspend");
-        information(suspend,Kind.SUSPEND,e5);
+        information(suspend,Kind.SUSPEND,stock);
         var resume=Commands.literal("resume");
-        information(resume,Kind.RESUME,e5);
+        information(resume,Kind.RESUME,stock);
         var layout=Commands.literal("lcd")
             .then(Commands.literal("info")
                 .then(Commands.literal("delay").then(delay))
                 .then(suspend).then(resume)
-                .then(Commands.literal("clear").executes(ctx -> publish(ctx.getSource(),Kind.NORMAL,"",0,e5))))
-            .then(Commands.literal("line").executes(ctx->select(ctx.getSource(),false,-3,"",e5)))
+                .then(Commands.literal("clear").executes(ctx -> publish(ctx.getSource(),Kind.NORMAL,"",0,stock))))
+            .then(Commands.literal("line").executes(ctx->select(ctx.getSource(),false,-3,"",stock)))
             .then(net.createrealtrain.integration.StationTransfers.commands())
-            .then(Commands.literal("loop").executes(ctx->select(ctx.getSource(),false,-4,"",e5))
+            .then(Commands.literal("loop").executes(ctx->select(ctx.getSource(),false,-4,"",stock))
                 .then(Commands.argument("route",StringArgumentType.greedyString())
-                    .executes(ctx->select(ctx.getSource(),false,-4,StringArgumentType.getString(ctx,"route"),e5))));
+                    .executes(ctx->select(ctx.getSource(),false,-4,StringArgumentType.getString(ctx,"route"),stock))));
         var pantograph = Commands.literal("pantograph")
             .then(Commands.argument("car", IntegerArgumentType.integer(1))
                 .then(Commands.literal("up").executes(ctx -> pantograph(ctx.getSource(),
-                    IntegerArgumentType.getInteger(ctx, "car"), true, e5)))
+                    IntegerArgumentType.getInteger(ctx, "car"), true, stock)))
                 .then(Commands.literal("down").executes(ctx -> pantograph(ctx.getSource(),
-                    IntegerArgumentType.getInteger(ctx, "car"), false, e5))));
-        if (e5) {
+                    IntegerArgumentType.getInteger(ctx, "car"), false, stock))));
+        if (stock == Stock.J) {
+            event.getDispatcher().register(Commands.literal("n700s").then(pantograph).then(layout)
+                .then(N700SCommands.battery(source -> nearby(source, Stock.J)))
+                .then(Commands.literal("line")
+                    .then(Commands.literal("tokaido").executes(ctx -> section(ctx.getSource(),false)))
+                    .then(Commands.literal("sanyo").executes(ctx -> section(ctx.getSource(),true)))));
+            return;
+        }
+        if (stock == Stock.E5_SET) {
             event.getDispatcher().register(Commands.literal("e5").then(pantograph).then(layout));
             return;
         }
@@ -80,10 +97,23 @@ public final class E235SpeedCommand {
             .then(Commands.literal("normal").executes(context -> select(context.getSource(),false,-1)))));
     }
 
-    private static int pantograph(CommandSourceStack source, int number, boolean up, boolean e5) {
-        var train = nearby(source, e5);
+    private static int section(CommandSourceStack source, boolean sanyo) {
+        var train = nearby(source, Stock.J);
+        if (train == null) return fail(source, Stock.J.near());
+        if (!mayEdit(source, train)) return fail(source, "speed_owner");
+        if (train.derailed || Math.abs(train.speed) > .00001) return fail(source, "stop_first");
+        if (CabProtection.sending(train)) return fail(source, "te_on");
+        train.carriages.getFirst().leadingBogey().bogeyData.putBoolean(N700S.SANYO, sanyo);
+        E235Formation.refresh(source.getLevel(), train);
+        source.sendSuccess(() -> Component.translatable(sanyo ? "message.create_real_trains.n700s_sanyo"
+            : "message.create_real_trains.n700s_tokaido", N700S.limit(train)), false);
+        return 1;
+    }
+
+    private static int pantograph(CommandSourceStack source, int number, boolean up, Stock stock) {
+        var train = nearby(source, stock);
         if (train == null) {
-            return fail(source, e5 ? "e5_near" : "speed_near");
+            return fail(source, stock.near());
         }
         if (!mayEdit(source, train)) {
             return fail(source, "speed_owner");
@@ -102,17 +132,17 @@ public final class E235SpeedCommand {
         return 1;
     }
 
-    private static void information(ArgumentBuilder<CommandSourceStack,?> node, Kind kind, boolean e5) {
+    private static void information(ArgumentBuilder<CommandSourceStack,?> node, Kind kind, Stock stock) {
         node.executes(ctx -> publish(ctx.getSource(),kind,"",
-            kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0, e5));
+            kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0, stock));
         node.then(Commands.argument("line",StringArgumentType.greedyString())
             .executes(ctx -> publish(ctx.getSource(),kind,StringArgumentType.getString(ctx,"line").strip(),
-                kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0, e5)));
+                kind==Kind.DELAY ? IntegerArgumentType.getInteger(ctx,"minutes") : 0, stock)));
     }
 
-    private static int publish(CommandSourceStack source, Kind kind, String line, int minutes, boolean e5) {
-        var train=nearby(source, e5);
-        if (train==null) return fail(source, e5 ? "e5_near" : "speed_near");
+    private static int publish(CommandSourceStack source, Kind kind, String line, int minutes, Stock stock) {
+        var train=nearby(source, stock);
+        if (train==null) return fail(source, stock.near());
         if (!mayEdit(source,train)) return fail(source,"speed_owner");
         if (line.length()>96 || line.chars().anyMatch(Character::isISOControl) ||
                 line.contains("|") && !line.matches("[^|]+[|][^|]+"))
@@ -127,28 +157,28 @@ public final class E235SpeedCommand {
         return player!=null && (player.isCreative() || player.hasPermissions(2) || player.getUUID().equals(train.owner));
     }
 
-    private static Train nearby(CommandSourceStack source, boolean e5) {
+    private static Train nearby(CommandSourceStack source, Stock stock) {
         var player = source.getPlayer();
         if (player == null) return null;
         var world = player.serverLevel();
         var car = player.getVehicle() instanceof CarriageContraptionEntity riding ? riding
             : world.getEntitiesOfClass(CarriageContraptionEntity.class,player.getBoundingBox().inflate(16),
                 c -> c.getCarriage() != null && E235Layout.isCar(c.getContraption())
-                    && E5.is(c.getCarriage().train) == e5 && Seibu2071.number(c.getContraption()) == 0).stream()
+                    && stock.matches(c.getCarriage().train) && Seibu2071.number(c.getContraption()) == 0).stream()
                 .min(Comparator.comparingDouble(c -> c.getBoundingBox().distanceToSqr(player.position()))).orElse(null);
         if (car == null || car.getCarriage() == null || !E235Layout.isCar(car.getContraption())
-                || Seibu2071.number(car.getContraption())!=0 || E5.is(car.getCarriage().train) != e5)
+                || Seibu2071.number(car.getContraption())!=0 || !stock.matches(car.getCarriage().train))
             return null;
         return car.getCarriage().train;
     }
 
     private static int select(CommandSourceStack source, boolean high, int selection) {
-        return select(source,high,selection,"",false);
+        return select(source,high,selection,"",Stock.E235);
     }
 
-    private static int select(CommandSourceStack source, boolean high, int selection, String route, boolean e5) {
-        var train=nearby(source, e5);
-        if (train==null) return fail(source, e5 ? "e5_near" : "speed_near");
+    private static int select(CommandSourceStack source, boolean high, int selection, String route, Stock stock) {
+        var train=nearby(source, stock);
+        if (train==null) return fail(source, stock.near());
         if (selection==-2) {
             if (E235Variant.rapid(train)) source.sendSuccess(()->Component.translatable(
                 E235Variant.running(train)?"message.create_real_trains.eps_on":"message.create_real_trains.eps_off",

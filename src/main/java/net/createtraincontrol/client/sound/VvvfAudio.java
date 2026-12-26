@@ -11,6 +11,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.sound.sampled.AudioFormat;
 import com.simibubi.create.CreateClient;
+import net.createrealtrain.audio.e5.E5CabinMix;
+import net.createrealtrain.client.E5Listener;
 import net.createtraincontrol.registry.CTTrains;
 import net.createtraincontrol.train.sound.DriveSoundState;
 import net.createtraincontrol.train.sound.TrainSoundConfig;
@@ -38,7 +40,7 @@ public final class VvvfAudio {
     public static final AtomicLong PACKET_GAP_BRIDGES = new AtomicLong();
     private static net.minecraft.client.multiplayer.ClientLevel session;
     private static boolean sessionEnabled;
-    private record Candidate(UUID id, String type, Vec3 position, double speed, double distance, DriveSoundState state) { }
+    private record Candidate(UUID id, String type, Vec3 position, double speed, double distance, DriveSoundState state, E5CabinMix cabin) { }
 
     private VvvfAudio() { }
 
@@ -74,7 +76,14 @@ public final class VvvfAudio {
             if (train == null || train.derailed || !TrainSoundPacket.fresh(id) || (speed < .002)) {
                 continue;
             }
-            boolean e5 = net.createrealtrain.E5.is(train);
+            boolean e5 = net.createrealtrain.Shinkansen.is(train);
+            var listener = e5 ? mc.gameRenderer.getMainCamera().getPosition() : mc.player.position();
+            var room = e5 ? E5Listener.cabin(id) : null;
+            if (room != null) {
+                candidates.put(id, new Candidate(id, TrainSoundPacket.profile(id, "igbt"), Vec3.ZERO,
+                        speed, 0, TrainSoundPacket.client(id), room));
+                continue;
+            }
             for (var carriage : train.carriages) {
                 var car = carriage.getDimensionalIfPresent(mc.level.dimension());
                 Vec3 position = car == null ? null : car.leadingAnchor();
@@ -88,17 +97,17 @@ public final class VvvfAudio {
                     double length = axis.length();
                     if (length > .1) {
                         var unit = axis.scale(1 / length);
-                        double along = mc.player.position().subtract(position).dot(unit);
+                        double along = listener.subtract(position).dot(unit);
                         position = position.add(unit.scale(Math.clamp(along, -4, length + 4)));
                     }
                 }
-                double distance = position.distanceToSqr(mc.player.position());
+                double distance = position.distanceToSqr(listener);
                 if (!Double.isFinite(distance) || distance > range * range
                     || candidates.containsKey(id) && candidates.get(id).distance() <= distance) {
                     continue;
                 }
                 candidates.put(id, new Candidate(id, TrainSoundPacket.profile(id, "igbt"), position,
-                    speed, distance, TrainSoundPacket.client(id)));
+                    speed, distance, TrainSoundPacket.client(id), null));
             }
         }
         var nearest = new ArrayList<>(candidates.values());
@@ -108,13 +117,15 @@ public final class VvvfAudio {
             var candidate = nearest.get(i);
             selected.add(candidate.id());
             Voice voice = VOICES.get(candidate.id());
-            if (voice != null && !voice.type.equals(candidate.type())) {
+            if (voice != null && (!voice.type.equals(candidate.type()) || (voice.room != null) != (candidate.cabin() != null)
+                    || voice.shinkansen !=
+                    net.createrealtrain.Shinkansen.is(CreateClient.RAILWAYS.trains.get(candidate.id())))) {
                 voice.finish();
                 VOICES.remove(candidate.id());
                 voice = null;
             }
             if (voice == null && VOICES.size() < TrainSoundConfig.VOICES.get()) {
-                voice = new Voice(candidate.id(), candidate.type());
+                voice = new Voice(candidate.id(), candidate.type(), candidate.cabin());
                 voice.update(candidate);
                 VOICES.put(candidate.id(), voice);
                 mc.getSoundManager().play(voice);
@@ -134,7 +145,8 @@ public final class VvvfAudio {
                 boolean bridge = !candidates.containsKey(entry.getKey()) && train != null
                     && !train.derailed && voice.missingTicks < 20
                     && (state.mode() == DriveSoundState.TRACTION || state.mode() == DriveSoundState.BRAKE)
-                    && state.supply() > 0 && mc.player.distanceToSqr(voice.getX(), voice.getY(), voice.getZ()) <= range * range;
+                    && state.supply() > 0 && (voice.room != null ? E5Listener.cabin(entry.getKey()) != null
+                    : mc.player.distanceToSqr(voice.getX(), voice.getY(), voice.getZ()) <= range * range);
                 if (bridge) {
                     voice.missingTicks++;
                     voice.control = VvvfSynth.Control.from(TrainSoundPacket.speedMps(entry.getKey()), state);
@@ -156,6 +168,12 @@ public final class VvvfAudio {
                 voice.retryDelay = Math.min(200, voice.retryDelay * 2);
             }
         }
+    }
+
+    /** Suppress the shared carriage loop only while this E5 actually has a dedicated voice. */
+    public static boolean e5Active(UUID id) {
+        Voice voice = VOICES.get(id);
+        return voice != null && voice.shinkansen && !voice.isStopped() && voice.control.speedMps() > .02;
     }
 
     public static int voices() {
@@ -210,8 +228,9 @@ public final class VvvfAudio {
         final SiemensGtoV23Audio siemensV23;
         final net.createtraincontrol.train.sound.TractionMotorSynth motor;
         final UUID e235Id;
-        final boolean shinkansen;
+        final boolean shinkansen, n700s;
         volatile double cabin;
+        volatile E5CabinMix room;
         private double lastRange = Double.NaN;
         private final net.createrealtrain.audio.e5.E5PassBy encounter;
         final net.createrealtrain.audio.e235.E235DriveSynth e235Synth;
@@ -225,8 +244,17 @@ public final class VvvfAudio {
         int retryDelay = 40;
 
         Voice(UUID train, String type) {
+            this(train, type, null);
+        }
+
+        Voice(UUID train, String type, E5CabinMix cabinMix) {
             super(CTTrains.VVVF_AUDIO.get(), SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
             this.type = type;
+            room = cabinMix;
+            if (room != null) {
+                relative = true;
+                attenuation = SoundInstance.Attenuation.NONE;
+            }
             seed = train.getMostSignificantBits() ^ train.getLeastSignificantBits();
             profile = VvvfProfiles.get(type);
             boolean resistor = type.equals(net.createtraincontrol.train.sound.VvvfVariants.RESISTANCE);
@@ -243,7 +271,8 @@ public final class VvvfAudio {
             volume = TrainSoundConfig.VOLUME.get().floatValue();
             pitch = 1;
             var e235Train = CreateClient.RAILWAYS.trains.get(train);
-            shinkansen = net.createrealtrain.E5.is(e235Train);
+            shinkansen = net.createrealtrain.Shinkansen.is(e235Train);
+            n700s = net.createrealtrain.N700S.is(e235Train);
             encounter = shinkansen ? new net.createrealtrain.audio.e5.E5PassBy() : null;
             if (net.createrealtrain.E235Formation.isE235(e235Train)
                     && e235Train.carriages.stream().anyMatch(net.createrealtrain.E235Formation::isE235Motor)) {
@@ -257,7 +286,8 @@ public final class VvvfAudio {
 
         void update(Candidate candidate) {
             if (shinkansen) {
-                cabin = net.createrealtrain.audio.spatial.SpatialAudio.inside(candidate.id()) ? 1 : 0;
+                room = candidate.cabin();
+                cabin = room == null ? 0 : 1;
                 double range = Math.sqrt(candidate.distance());
                 double radial = Double.isNaN(lastRange) ? 0 : Math.clamp((range - lastRange) * 20, -90, 90);
                 double targetPitch = cabin > 0 ? 1 : 343 / (343 + radial);
@@ -273,7 +303,9 @@ public final class VvvfAudio {
             // on top of Minecraft's own linear attenuation.
             float falloff = (float) Math.sqrt(Math.min(1, FALLOFF_NEAR / Math.max(1e-3, Math.sqrt(candidate.distance()))));
             float baseVol = TrainSoundConfig.VOLUME.get().floatValue();
-            if (e235Synth != null) {
+            if (shinkansen) {
+                baseVol = Math.min(1f, baseVol * (cabin > 0 ? 1.72f : 1.46f));
+            } else if (e235Synth != null) {
                 baseVol = Math.min(1f, baseVol * (net.createrealtrain.audio.spatial.SpatialAudio.inside(e235Id) ? 1.65f : 1.45f));
                 e235Mix = net.createrealtrain.audio.spatial.SpatialAudio.driveGain(e235Id);
             }
@@ -313,9 +345,13 @@ public final class VvvfAudio {
 
         @Override
         public CompletableFuture<AudioStream> getStream(SoundBufferLibrary buffers, Sound sound, boolean looping) {
+            if (n700s) {
+                return CompletableFuture.completedFuture(new net.createrealtrain.audio.n700s.N700SDriveStream(
+                    () -> control, () -> motorVolume / .35, () -> cabin, encounter, room == null ? null : () -> room));
+            }
             if (shinkansen) {
                 return CompletableFuture.completedFuture(new net.createrealtrain.audio.e5.E5DriveStream(
-                    () -> control, () -> motorVolume / .35, () -> cabin, encounter));
+                    () -> control, () -> motorVolume / .35, () -> cabin, encounter, room == null ? null : () -> room));
             }
             if (e235Synth != null) {
                 return CompletableFuture.completedFuture(new net.createrealtrain.audio.e235.E235DriveStream(e235Synth,

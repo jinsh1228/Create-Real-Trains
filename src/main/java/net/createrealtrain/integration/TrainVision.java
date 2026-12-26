@@ -52,7 +52,7 @@ final class TrainVision {
         }
     }
     private static final LinkedHashMap<Page,Panel> CACHE=new LinkedHashMap<>(24,.75f,true);
-    private static final String FAMILY=family();
+    private static final Font JAPANESE=displayFont();
     private static final int ICON_W=224, ICON_H=96;
     private static Panel icons;
     // Only the render thread writes and uploads the full-size working image.
@@ -86,11 +86,24 @@ final class TrainVision {
 
     private static final Page EMERGENCY=Page.special(-1);
 
-    private static String family() {
+    private static Font displayFont() {
         var installed=java.util.Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
-        for (var font:List.of("Yu Gothic UI","Meiryo","Noto Sans CJK JP","Hiragino Sans","Droid Sans Fallback","Dialog"))
-            if (installed.contains(font) && new Font(font,Font.PLAIN,12).canDisplay('駅')) return font;
-        return null;
+        for (var name:List.of("Yu Gothic UI","Meiryo","Noto Sans CJK JP","Hiragino Sans","Droid Sans Fallback")) {
+            if (!installed.contains(name)) continue;
+            Font font=new Font(name,Font.PLAIN,64);
+            if (font.canDisplayUpTo("次は東京駅乗換え")==-1) return font;
+        }
+        return bundledFont();
+    }
+
+    static Font bundledFont() {
+        // NeoForge clients can have a headless JRE without any system CJK fonts.
+        try (var data=TrainVision.class.getResourceAsStream("/assets/create_real_trains/font/noto-sans-jp-bold.ttf")) {
+            if (data!=null) return Font.createFont(Font.TRUETYPE_FONT,data).deriveFont(64f);
+        } catch (java.awt.FontFormatException | java.io.IOException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("Could not load the onboard display font",e);
+        }
+        return new Font(Font.DIALOG,Font.PLAIN,64);
     }
 
     static void clear() {
@@ -106,12 +119,12 @@ final class TrainVision {
 
     static boolean render(PoseStack pose,MultiBufferSource out,CarriageContraptionEntity entity,
                           OnboardSystems.State state,float w,float h,boolean negative,boolean advertising,long tick) {
-        if (FAMILY==null || state==null || entity==null) return false;
-        var info=state.info();
-        long age=Math.max(0,tick-info.displaySince());
+        if (!advertising && (state==null || entity==null)) return false;
+        var info=state==null ? null : state.info();
+        long age=info==null ? 0 : Math.max(0,tick-info.displaySince());
         Page page;
         if (advertising) {
-            int ad=info.ad()>=2 && info.ad()<MediaLink.VIDEO ? info.ad()-2 : (int)(tick/300%3);
+            int ad=info!=null && info.ad()>=2 && info.ad()<MediaLink.VIDEO ? info.ad()-2 : (int)(tick/300%3);
             page=Page.special(ad);
         } else if (info.emergency()) {
             page=EMERGENCY;
@@ -213,7 +226,7 @@ final class TrainVision {
     static void lettering(Graphics2D g,String s,double x,double y,double width,double height,
                                   int rgb,int style,int align) {
         if (s==null || s.isBlank() || width<1 || height<1) return;
-        var primary=new Font(FAMILY,style,64);
+        var primary=JAPANESE.deriveFont(style,64f);
         var roman=new Font("SansSerif",style,64);
         var runs=new java.text.AttributedString(s);
         for (int n=0;n<s.length();) {

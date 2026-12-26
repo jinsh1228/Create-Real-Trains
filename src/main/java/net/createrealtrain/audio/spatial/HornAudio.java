@@ -59,7 +59,7 @@ final class HornAudio {
         tick++;
         int cabId = -1;
         if (mc.screen == null && mc.isWindowActive() && ControlsHandler.getContraption() instanceof CarriageContraptionEntity cab
-            && cab.getCarriage() != null && (E235Formation.isE235(cab.getCarriage().train) || net.createrealtrain.E5.is(cab.getCarriage().train))) cabId = cab.getId();
+            && cab.getCarriage() != null && (E235Formation.isE235(cab.getCarriage().train) || net.createrealtrain.Shinkansen.is(cab.getCarriage().train))) cabId = cab.getId();
         if (cabId != lastCab && lastStage != 0) PacketDistributor.sendToServer(new HornSignal(lastCab, 0));
         if (cabId == -1) CabKey.resetCab();
         int stage = cabId == -1 ? 0 : request(mc);
@@ -84,13 +84,13 @@ final class HornAudio {
     }
 
     private static Vec3 head(CarriageContraptionEntity car) {
-        return car.toGlobalVector(E235Layout.point(car.getContraption(), 0, 4.4, net.createrealtrain.E5.number(car.getContraption()) == 0 ? -16.9 : -7.1), 1);
+        return car.toGlobalVector(E235Layout.point(car.getContraption(), 0, 4.4, net.createrealtrain.N700S.number(car.getContraption()) > 0 ? -16.3 : net.createrealtrain.E5.number(car.getContraption()) == 0 ? -16.9 : -7.1), 1);
     }
 
     void receive(HornSignal signal) {
         var mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getEntity(signal.entity()) instanceof CarriageContraptionEntity cab)
-            || cab.getCarriage() == null || !(E235Formation.isE235(cab.getCarriage().train) || net.createrealtrain.E5.is(cab.getCarriage().train))
+            || cab.getCarriage() == null || !(E235Formation.isE235(cab.getCarriage().train) || net.createrealtrain.Shinkansen.is(cab.getCarriage().train))
             || !E235Layout.isCar(cab.getContraption())) return;
         var id = cab.getCarriage().train.id;
         var b = playing.get(id);
@@ -117,7 +117,8 @@ final class HornAudio {
         Bell(CarriageContraptionEntity cab, int mode) {
             super(mode == 2 ? "horn_emergency" : "horn_normal");
             this.cab = cab;
-            player = new E235Horn(net.createrealtrain.E5.number(cab.getContraption()) != 0);
+            player = new E235Horn(net.createrealtrain.E5.number(cab.getContraption()) != 0,
+                    net.createrealtrain.N700S.number(cab.getContraption()) != 0);
         }
         @Override public WeighedSoundEvents resolve(SoundManager m) {
             sound=new Sound(getLocation(),ConstantFloat.of(1),ConstantFloat.of(1),1,Sound.Type.FILE,true,false,144);

@@ -75,6 +75,15 @@ public final class DocShots {
             shots.add(element.getAsJsonObject());
         }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(DocShots::client);
+        // Only enabled by an explicit launch of the documentation client.
+        if (shots.stream().anyMatch(entry -> entry.has("verticalFov"))) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov event) -> {
+                    if (shot < 0 || shot >= shots.size() || !event.usedConfiguredFov()) return;
+                    var lens = shots.get(shot).get("verticalFov");
+                    if (lens != null) event.setFOV(Math.clamp(lens.getAsDouble(),4,100));
+                });
+        }
         if (shots.stream().anyMatch(entry -> entry.has("stockRun"))) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) -> {
@@ -176,6 +185,13 @@ public final class DocShots {
         if (mc.player == null || mc.getSingleplayerServer() == null) {
             return;
         }
+        if (shot >= 0 && shot < shots.size() && spec.has("fixedView") && spec.get("fixedView").getAsBoolean()
+                && !spec.has("world") && shots.get(shot).has("camera")) {
+            // Make repeated views comparable even if the window gains or loses mouse focus.
+            var camera = shots.get(shot).getAsJsonArray("camera");
+            mc.player.setYRot(camera.get(3).getAsFloat());
+            mc.player.setXRot(camera.get(4).getAsFloat());
+        }
         wait++;
         if (!ready) {
             if (wait < 60) {
@@ -203,7 +219,8 @@ public final class DocShots {
         wait = 0;
         delay = 0;
         if (shot < 0 && spec.has("e5Trial") && !spec.has("world")
-                && !net.createrealtrain.client.E5Shots.ready(spec.has("e5Slab") && spec.get("e5Slab").getAsBoolean())) {
+                && !net.createrealtrain.client.E5Shots.ready(spec.has("e5Slab") && spec.get("e5Slab").getAsBoolean(),
+                    spec.has("n700sTrial") && spec.get("n700sTrial").getAsBoolean())) {
             return;
         }
         if (shot < 0 && spec.has("wireRoutes")) {
@@ -282,8 +299,16 @@ public final class DocShots {
                 if (current.has("e5Cover") && spec.has("e5Trial") && !spec.has("world")) {
                     net.createrealtrain.client.E5Shots.cover(current.get("e5Cover").getAsBoolean());
                 }
+                if (current.has("n700sRescue") && spec.has("n700sTrial") && !spec.has("world")) {
+                    net.createrealtrain.client.E5Shots.rescue(current.get("n700sRescue").getAsBoolean());
+                }
+                if (current.has("shinkansenGate") && spec.has("e5Trial") && !spec.has("world")) {
+                    net.createrealtrain.client.E5Shots.gate(current.get("shinkansenGate").getAsInt(),
+                        current.has("gateStyle") && spec.has("n700sTrial") ? current.get("gateStyle").getAsInt() : -1);
+                }
                 if (current.has("e5Doors") && spec.has("e5Trial") && !spec.has("world")) {
-                    net.createrealtrain.client.E5Shots.doors(current.get("e5Doors").getAsBoolean());
+                    net.createrealtrain.client.E5Shots.doors(current.get("e5Doors").getAsBoolean(),
+                        spec.has("platformSideOnly") && spec.get("platformSideOnly").getAsBoolean());
                 }
                 if (current.has("stockCar")) {
                     var request=current.getAsJsonArray("stockCar");
@@ -308,6 +333,10 @@ public final class DocShots {
                 delay = current.has("commandWait") ? current.get("commandWait").getAsInt() : 10;
             }
             case 1 -> {
+                if (current.has("recline") && spec.has("n700sTrial") && !spec.has("world")) {
+                    var args = current.getAsJsonArray("recline");
+                    net.createrealtrain.client.E5Shots.recline(args.get(0).getAsInt(),args.get(1).getAsInt(),args.get(2).getAsInt());
+                }
                 if (current.has("e5Baggage") && spec.has("e5Trial") && spec.get("e5Trial").getAsBoolean()
                         && !spec.has("world")) {
                     net.createrealtrain.client.E5Shots.baggage(current.get("e5Baggage").getAsString());

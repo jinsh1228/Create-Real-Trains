@@ -37,6 +37,7 @@ final class LineGrid extends SavedData {
     static final class Feed {
         final BlockPos pos;
         final int nominal;
+        final boolean sixtyHz;
         final boolean relay;
         double capacity, load, next, local;
         Feed parent;
@@ -45,12 +46,14 @@ final class LineGrid extends SavedData {
         List<BlockPos> bus = List.of();
         boolean fixture, conflict;
         Contact tap;
-        Feed(BlockPos pos, int nominal, boolean relay, double capacity) {
+        Feed(BlockPos pos, int nominal, boolean relay, double capacity, boolean sixtyHz) {
+            this.sixtyHz = sixtyHz;
             this.pos = pos.immutable();
             this.nominal = nominal;
             this.relay = relay;
             this.capacity = capacity;
         }
+        boolean matches(Feed other) { return nominal == other.nominal && sixtyHz == other.sixtyHz; }
         boolean on() {
             return parent != null && !parent.conflict && parent.capacity > 0;
         }
@@ -118,9 +121,14 @@ final class LineGrid extends SavedData {
     }
 
     void publish(BlockPos pos, int nominal, boolean relay, double capacity) {
+        publish(pos, nominal, relay, capacity, false);
+    }
+
+    void publish(BlockPos pos, int nominal, boolean relay, double capacity, boolean sixtyHz) {
+        sixtyHz &= nominal == RailPower.SHINKANSEN_VOLTS;
         var feed = feeds.get(pos);
-        if (feed == null || feed.nominal != nominal || feed.relay != relay) {
-            var replacement = new Feed(pos, nominal, relay, capacity);
+        if (feed == null || feed.nominal != nominal || feed.relay != relay || feed.sixtyHz != sixtyHz) {
+            var replacement = new Feed(pos, nominal, relay, capacity, sixtyHz);
             if (feed != null) replacement.manual = feed.manual;
             feeds.put(pos.immutable(), replacement);
             invalidate();
@@ -223,7 +231,7 @@ final class LineGrid extends SavedData {
         for (var f : feeds.values()) {
             if (f.relay) {
                 var node = f.tap;
-                if (node != null && node.feed != null && node.feed.nominal == f.nominal) {
+                if (node != null && node.feed != null && node.feed.matches(f)) {
                     f.parent = node.feed;
                     hasRelays = true;
                 }
@@ -250,7 +258,7 @@ final class LineGrid extends SavedData {
             for (var link : n.links) {
                 var next = wires.get(link);
                 if (next != null && next.feed != null && n.feed != next.feed && n.pos.compareTo(link) < 0) {
-                    if (n.feed.nominal != next.feed.nominal) {
+                    if (!n.feed.matches(next.feed)) {
                         if (balance.explicitNeutral()) {
                             n.feed.parent.conflict = next.feed.parent.conflict = true;
                         }
@@ -305,7 +313,7 @@ final class LineGrid extends SavedData {
     }
 
     private static void checkTap(Feed source, Contact tap) {
-        if (tap != null && tap.feed != null && tap.feed.nominal != source.nominal) {
+        if (tap != null && tap.feed != null && !tap.feed.matches(source)) {
             tap.neutral = true;
             source.parent.conflict = tap.feed.parent.conflict = true;
         }
@@ -354,6 +362,7 @@ final class LineGrid extends SavedData {
             if (!f.bus.isEmpty()) v.putLongArray("LegacyBus", f.bus.stream().mapToLong(BlockPos::asLong).toArray());
             if (f.fixture) v.putBoolean("Fixture", true);
             v.putInt("V", f.nominal);
+            if (f.sixtyHz) v.putBoolean("60Hz", true);
             v.putBoolean("Relay", f.relay);
             v.putDouble("KW", f.capacity);
             stations.add(v);
@@ -388,7 +397,7 @@ final class LineGrid extends SavedData {
         for (Tag t : tag.getList("Feeds", Tag.TAG_COMPOUND)) {
             CompoundTag v = (CompoundTag) t;
             var pos = BlockPos.of(v.getLong("P"));
-            grid.publish(pos, v.getInt("V"), v.getBoolean("Relay"), v.getDouble("KW"));
+            grid.publish(pos, v.getInt("V"), v.getBoolean("Relay"), v.getDouble("KW"), v.getBoolean("60Hz"));
             grid.feeds.get(pos).fixture = v.getBoolean("Fixture");
             if (v.contains("Tap",Tag.TAG_LONG)) grid.feeds.get(pos).manual = BlockPos.of(v.getLong("Tap"));
             if (v.contains("LegacyBus", Tag.TAG_LONG_ARRAY) && v.getInt("V") == 1500 && !v.getBoolean("Relay"))

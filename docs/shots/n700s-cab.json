@@ -1,0 +1,359 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "n700sTrial": true,
+  "e5Slab": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "n700s-gate-kit",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 46,
+      "wait": 60,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false,
+      "shinkansenGate": 1
+    },
+    {
+      "name": "n700s-gate-closed",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 32,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "n700s-gate-wide",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 17,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "gateStyle": 1
+    },
+    {
+      "name": "n700s-gate-wide-angle",
+      "camera": [
+        13.65,
+        -58.15,
+        -3.35,
+        136,
+        10
+      ],
+      "verticalFov": 42,
+      "wait": 17,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "gateStyle": 1
+    },
+    {
+      "name": "n700s-gate-steel",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 17,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "gateStyle": 2
+    },
+    {
+      "name": "n700s-gate-steel-angle",
+      "camera": [
+        13.65,
+        -58.15,
+        -3.35,
+        136,
+        10
+      ],
+      "verticalFov": 42,
+      "wait": 17,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "gateStyle": 2
+    },
+    {
+      "name": "n700s-gate-glass",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 17,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "gateStyle": 0
+    },
+    {
+      "name": "n700s-gate-glass-angle",
+      "camera": [
+        13.65,
+        -58.15,
+        -3.35,
+        136,
+        10
+      ],
+      "verticalFov": 42,
+      "wait": 17,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "gateStyle": 0
+    },
+    {
+      "name": "n700s-gate-opening",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 78,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "n700s-gate-open",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 138,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-pass",
+      "camera": [
+        13.1,
+        -58.44,
+        -6.93,
+        81,
+        5
+      ],
+      "verticalFov": 58,
+      "wait": 29,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-angle",
+      "camera": [
+        13.65,
+        -58.15,
+        -3.35,
+        136,
+        10
+      ],
+      "verticalFov": 42,
+      "wait": 28,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "n700s-gate-closing",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 45,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "n700s-gate-closing2",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 68,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-sealed",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 105,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-check",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 20,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-desk",
+      "camera": [
+        8.47,
+        -57.96,
+        -9.7,
+        180,
+        20
+      ],
+      "verticalFov": 56,
+      "wait": 69,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "n700s-driver",
+      "camera": [
+        8.14,
+        -58.29,
+        -10.23,
+        180,
+        14
+      ],
+      "verticalFov": 68,
+      "wait": 34,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "time set 4250",
+        "execute as @a at @s run playsound create_real_trains:n700s_atc neutral @a ~ ~ ~ 0.32"
+      ]
+    },
+    {
+      "name": "n700s-atc",
+      "camera": [
+        8.46,
+        -58.09,
+        -10.37,
+        180,
+        20
+      ],
+      "verticalFov": 46,
+      "wait": 38,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "execute as @a at @s run playsound create_real_trains:n700s_approach neutral @a ~ ~ ~ 0.32"
+      ]
+    },
+    {
+      "name": "n700s-paper",
+      "camera": [
+        8.42,
+        -58.08,
+        -10.29,
+        180,
+        32
+      ],
+      "verticalFov": 52,
+      "wait": 29,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "n700s-night-driver",
+      "camera": [
+        8.1,
+        -58.03,
+        -10.54,
+        180,
+        7
+      ],
+      "verticalFov": 69,
+      "wait": 53,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "time set midnight"
+      ]
+    },
+    {
+      "name": "n700s-start",
+      "camera": [
+        8.1,
+        -58.24,
+        -10.52,
+        180,
+        12
+      ],
+      "wait": 32,
+      "commands": [
+        "gamemode creative @a"
+      ]
+    }
+  ],
+  "fixedView": true,
+  "platformSideOnly": true
+}

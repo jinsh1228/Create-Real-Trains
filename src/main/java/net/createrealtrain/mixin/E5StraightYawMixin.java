@@ -5,6 +5,7 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.minecraft.client.Minecraft;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
 import net.createrealtrain.E5;
+import net.createrealtrain.Shinkansen;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,7 +28,7 @@ abstract class E5StraightYawMixin {
         if (!car.level().isClientSide || car.firstPositionUpdate || !car.validForRender || car.tickCount < 8
                 || Math.abs(Mth.wrapDegrees(car.yaw - car.prevYaw)) < 179.9f
                 || Math.abs(car.pitch) > .01f || Math.abs(car.prevPitch) > .01f
-                || car.getContraption() == null || E5.number(car.getContraption()) == 0) return;
+                || car.getContraption() == null || Shinkansen.number(car.getContraption()) == 0) return;
         var member = car.getCarriage();
         if (member == null || !member.isOnTwoBogeys() || member.train == null
                 || member.train.graph == null || member.train.derailed) return;
@@ -56,7 +57,7 @@ abstract class E5StraightYawMixin {
                 && rider != null && rider.getVehicle() == car) {
             crt$yawSamples++;
             LogUtils.getLogger().info("E5 straight yaw #{} car={} tick={} yaw={} -> {} span={}m signed={}m expected={}m step={}m front={} rear={}",
-                    crt$yawSamples, E5.number(car.getContraption()), car.tickCount, car.prevYaw, car.yaw,
+                    crt$yawSamples, Shinkansen.number(car.getContraption()), car.tickCount, car.prevYaw, car.yaw,
                     a.distanceTo(b), a.subtract(b).dot(axis), member.bogeySpacing, step.dot(axis), a, b);
         }
         car.yaw = car.prevYaw;

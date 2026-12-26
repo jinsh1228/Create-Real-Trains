@@ -36,7 +36,7 @@ final class CarMesh {
     private static ResourceManager source;
     private static final Map<String, Model> cache = new HashMap<>();
     record Screen(float x, float y, float z, Quaternionf rotation, Vector3f normal, float width, float height, int kind) {}
-    record Model(Batch[] batches, String[] groups, Screen[] screens, RenderType solid, RenderType emission, RenderType saloon, Windshield windshield) {}
+    record Model(Batch[] batches, String[] groups, Screen[] screens, RenderType solid, RenderType emission, RenderType saloon, Windshield windshield, N700SSeatRows seats) {}
 
     record Batch(int door, boolean firstLeaf, int bogie, int wheel, int layer, CabLights cabLamp, boolean collectorBase,
                  boolean handle, float[] vertices, float[] normals, byte[] saloonTints, E235Paint paint) {
@@ -53,6 +53,12 @@ final class CarMesh {
 
         void draw(PoseStack.Pose pose, MultiBufferSource buffers, int lighting, Model model, Vec3 eye,
                   CabLights active, boolean shaderSaloon, net.createrealtrain.E235Auxiliary.Supply supply,int finish,boolean gpu) {
+            drawRange(pose,buffers,lighting,model,eye,active,shaderSaloon,supply,finish,gpu,0,vertices.length);
+        }
+
+        void drawRange(PoseStack.Pose pose, MultiBufferSource buffers, int lighting, Model model, Vec3 eye,
+                  CabLights active, boolean shaderSaloon, net.createrealtrain.E235Auxiliary.Supply supply,
+                  int finish, boolean gpu, int first, int end) {
             int rgb=net.createrealtrain.E235Variant.lineColor(finish);
             boolean rapid=(finish&net.createrealtrain.E235Variant.RAPID)!=0;
             boolean mains=supply==net.createrealtrain.E235Auxiliary.Supply.NORMAL;
@@ -90,7 +96,7 @@ final class CarMesh {
             var matrix = pose.pose();
             var pos = new Vector3f();
             var normal = new Vector3f();
-            for (int v = 0, n = 0; v < vertices.length; n += 3) {
+            for (int v = first, n = first/20*3; v < end; n += 3) {
                 boolean cabin = saloonTints != null && saloonTints[v/5] != 0;
                 if (cabin && shaderSaloon) {
                     v += 20;
@@ -224,7 +230,8 @@ final class CarMesh {
     }
 
     private static Model load(ResourceManager manager, String variant) {
-        boolean e5 = variant.startsWith("e5_");
+        boolean j = variant.startsWith("n700s_");
+        boolean e5 = j || variant.startsWith("e5_");
         boolean yamanote = !e5 && !variant.startsWith("seibu_") && !variant.equals("e235_door");
         boolean drivingCab = !variant.equals("e235_motor") && !variant.equals("e235_saha");
         try (var data = new DataInputStream(new BufferedInputStream(new GZIPInputStream(
@@ -295,13 +302,25 @@ final class CarMesh {
                 screens[i] = new Screen(x, y, z, rotation, normal, width, height, data.readUnsignedByte());
             }
             if (data.read() != -1) throw new IOException("Unexpected data after E235 mesh");
-            String atlas = e5 ? "e5" : variant.startsWith("seibu_") ? "seibu_2071" : variant.equals("e235_legacy") ? variant : "e235";
+            String atlas = j ? "n700s" : e5 ? "e5" : variant.startsWith("seibu_") ? "seibu_2071" : variant.equals("e235_legacy") ? variant : "e235";
             ResourceLocation texture = id("textures/car/" + atlas + ".png");
             var saloon = RenderType.create("createrealtrain_saloon",DefaultVertexFormat.NEW_ENTITY,VertexFormat.Mode.QUADS,4096,
                 RenderType.CompositeState.builder().setShaderState(SALOON_SHADER)
                     .setTextureState(new RenderStateShard.TextureStateShard(texture,false,false))
                     .setCullState(new RenderStateShard.CullStateShard(false)).createCompositeState(false));
-            return new Model(batches,groups,screens,RenderType.entityCutoutNoCull(texture),RenderType.eyes(texture),saloon,windshield);
+            N700SSeatRows seats = null;
+            if (j) {
+                seats = new N700SSeatRows(Integer.parseInt(variant.substring(6)),batches,groups);
+                int offset = 0;
+                for (int i=0; i<batches.length; i++) {
+                    if (batches[i] == null) continue;
+                    groups[offset] = groups[i];
+                    batches[offset++] = batches[i];
+                }
+                batches = java.util.Arrays.copyOf(batches,offset);
+                groups = java.util.Arrays.copyOf(groups,offset);
+            }
+            return new Model(batches,groups,screens,RenderType.entityCutoutNoCull(texture),RenderType.eyes(texture),saloon,windshield,seats);
         } catch (IOException ex) {
             throw new UncheckedIOException("Unable to load rolling stock mesh " + variant, ex);
         }

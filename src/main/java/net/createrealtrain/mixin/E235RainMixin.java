@@ -15,6 +15,7 @@ abstract class E235RainMixin {
         if (!result.getReturnValue()) return;
         var entity = (Entity)(Object)this;
         var head = entity.position().with(Direction.Axis.Y,entity.getBoundingBox().maxY);
-        if (E235Roof.near(entity.level(),head,6,1).heightAt(head.x,head.z) > head.y) result.setReturnValue(false);
+        // Gameplay samples a single point. The renderer separately samples the full area of precipitation.
+        if (E235Roof.near(entity.level(),head,0,1).heightAt(head.x,head.z) > head.y) result.setReturnValue(false);
     }
 }

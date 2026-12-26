@@ -40,6 +40,17 @@ public final class E235Stock {
     public static final Supplier<Item> E5_GREEN = e5("e5_green");
     public static final Supplier<Item> E5_GRAN = e5("e5_granclass");
 
+    static final ResourceLocation N700S_BOGEY = ResourceLocation.fromNamespaceAndPath(MOD, "ttr7005");
+    static final ResourceLocation N700S_MOTOR_BOGEY = ResourceLocation.fromNamespaceAndPath(MOD, "tdt207");
+    public static final Supplier<Item> N700S_CAB = n700s("n700s_cab");
+    public static final Supplier<Item> N700S_MOTOR = n700s("n700s_motor");
+    public static final Supplier<Item> N700S_GREEN = n700s("n700s_green");
+    public static final Supplier<Item> N700S_REAR = n700s("n700s_rear");
+
+    private static Supplier<Item> n700s(String id) {
+        return ITEMS.register(id, () -> new E235CarItem(new Item.Properties().stacksTo(1), false, false, true));
+    }
+
     private static Supplier<Item> e5(String id) {
         return ITEMS.register(id, () -> new E235CarItem(new Item.Properties().stacksTo(1), false, true));
     }
@@ -72,9 +83,12 @@ public final class E235Stock {
         bus.addListener(E235Formation::packets);
         bus.addListener(E235DoorCycle::packets);
         bus.addListener(E5Seats::packets);
+        bus.addListener(N700SSeats::packets);
         bus.addListener(E5Baggage::packets);
         bus.addListener(ImpactBurst::packets);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(E235BogeyMigration::started);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(E235Interaction::startTracking);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(E5AutomaticDoors::tick);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(E235Clearance::finish);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(DeckJump::begin);
         bus.addListener(net.createrealtrain.audio.HornSignal::register);
@@ -87,7 +101,7 @@ public final class E235Stock {
             MovingInteractionBehaviour.REGISTRY.register(CELL.get(), interaction);
             MovingInteractionBehaviour.REGISTRY.register(CONTROLS.get(), interaction);
             // Use Create wheel physics while the car meshes draw their own running gear.
-            for (var id : java.util.List.of(BOGEY,MOTOR_BOGEY,TRAILER_BOGEY,SEIBU_BOGEY,SEIBU_MOTOR_BOGEY,E5_BOGEY,E5_MOTOR_BOGEY)) {
+            for (var id : java.util.List.of(BOGEY,MOTOR_BOGEY,TRAILER_BOGEY,SEIBU_BOGEY,SEIBU_MOTOR_BOGEY,E5_BOGEY,E5_MOTOR_BOGEY,N700S_BOGEY,N700S_MOTOR_BOGEY)) {
                 new BogeyStyle.Builder(id,id).size(BogeySizes.SMALL,AllBlocks.SMALL_BOGEY,
                     () -> E235BogeyVisual::renderer).build();
             }
@@ -107,12 +121,16 @@ public final class E235Stock {
             event.accept(E5_MOTOR.get());
             event.accept(E5_GREEN.get());
             event.accept(E5_GRAN.get());
+            event.accept(N700S_CAB.get());
+            event.accept(N700S_MOTOR.get());
+            event.accept(N700S_GREEN.get());
+            event.accept(N700S_REAR.get());
         }
     }
 
-    static boolean cabStyle(ResourceLocation style) { return style.equals(BOGEY) || style.equals(SEIBU_BOGEY) || style.equals(E5_BOGEY); }
+    static boolean cabStyle(ResourceLocation style) { return style.equals(BOGEY) || style.equals(SEIBU_BOGEY) || style.equals(E5_BOGEY) || style.equals(N700S_BOGEY); }
     static boolean intermediateStyle(ResourceLocation style) {
-        return style.equals(MOTOR_BOGEY) || style.equals(TRAILER_BOGEY) || style.equals(SEIBU_MOTOR_BOGEY) || style.equals(E5_MOTOR_BOGEY);
+        return style.equals(MOTOR_BOGEY) || style.equals(TRAILER_BOGEY) || style.equals(SEIBU_MOTOR_BOGEY) || style.equals(E5_MOTOR_BOGEY) || style.equals(N700S_MOTOR_BOGEY);
     }
 
     private static final class Marker extends Block {

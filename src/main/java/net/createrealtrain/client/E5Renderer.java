@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.createrealtrain.CatenaryContact;
 import net.createrealtrain.E5;
+import net.createrealtrain.Shinkansen;
 import net.createrealtrain.E5Coupling;
 import net.createrealtrain.E235Layout;
 import net.minecraft.client.renderer.RenderType;
@@ -64,8 +65,11 @@ final class E5Renderer {
         var facing = trainAxis(car, tick);
         var origin = reference.toGlobalVector(E235Layout.center(reference.getContraption()), tick);
         var actual = car.toGlobalVector(E235Layout.center(car.getContraption()), tick);
+        boolean jSeries = Shinkansen.n700(Shinkansen.number(member));
+        int unit = jSeries ? E5Coupling.J_UNIT : 10;
+        int gap = jSeries ? E5Coupling.J_PITCH : E5Coupling.PITCH;
         double spacing = E5.PITCH * (index - refIndex)
-                + (E5Coupling.PITCH - E5.PITCH) * (index / 10 - refIndex / 10);
+                + (gap - E5.PITCH) * (index / unit - refIndex / unit);
         var correction = origin.add(axis.scale(spacing)).subtract(actual);
         // At the tracking boundary an old yaw can persist even after the
         // entity is valid. Check the leading pivot, not the centre, during a
@@ -144,25 +148,50 @@ final class E5Renderer {
         }
     }
 
+    // The J-series has two removable fairings. The shorter end cap comes off
+    // first, followed by the collar. The manual steps are compressed for play.
+    static boolean stowed(String name, float t) {
+        return switch (name) {
+            case "n700s_cap" -> t >= .31f;
+            case "n700s_collar" -> t >= .65f;
+            case "n700s_coupler", "n700s_recess" -> t <= 0;
+            default -> false;
+        };
+    }
+
+    private static float progress(float t, float from, float to) {
+        float f = Math.clamp((t-from)/(to-from),0f,1f);
+        return f*f*(3-2*f);
+    }
+
+    static void stripFairing(PoseStack pose, boolean cap, float t) {
+        float f = cap ? progress(t,.02f,.31f) : progress(t,.34f,.65f);
+        pose.translate(0,-.12*f*f,-(cap ? .64 : .86)*f);
+    }
+
     /** Face the adjacent socket instead of leaving two parallel heads on a curve. */
-    static void coupler(CarriageContraptionEntity entity, PoseStack pose, float tick, Vec3 shift) {
+    static void coupler(CarriageContraptionEntity entity, PoseStack pose, float tick, Vec3 shift, boolean j, float cover) {
         var member = entity.getCarriage();
-        if (!E5Coupling.linked(member)) return;
+        if (!E5Coupling.linked(member)) {
+            if (j) pose.translate(0,0,-E5Coupling.J_THROW*progress(cover,.66f,1));
+            return;
+        }
         var consist = member.train.carriages;
-        int index = consist.indexOf(member) + (E5.number(member)==10 ? 1 : -1);
+        int index = consist.indexOf(member) + (Shinkansen.last(Shinkansen.number(member)) ? 1 : -1);
         var other = consist.get(index).anyAvailableEntity();
-        double extension = .99;
+        double pivotY = j ? 1.81 : 1.795, pivotZ = j ? -24.10 : -23.43;
+        double extension = j ? E5Coupling.J_THROW : .99;
         if (other != null && entity.level() == other.level() && other.getContraption() != null) {
-            var socket = E235Layout.point(other.getContraption(),0,1.795,-23.43);
+            var socket = E235Layout.point(other.getContraption(),0,pivotY,pivotZ);
             var mate = entity.toLocalVector(other.toGlobalVector(socket,tick).add(displayOffset(other,tick)).subtract(shift),tick)
-                .subtract(E235Layout.point(entity.getContraption(),0,1.795,-23.43))
+                .subtract(E235Layout.point(entity.getContraption(),0,pivotY,pivotZ))
                 .scale(1/E235Layout.COMPACT_SCALE);
             if (mate.lengthSqr() < 144 && mate.z < -.01) {
-                extension = mate.length()*.5 - .78;
-                pose.translate(0,1.795,-23.43);
+                extension = mate.length()*.5 - (j ? .88 : .78);
+                pose.translate(0,pivotY,pivotZ);
                 pose.mulPose(Axis.YP.rotation((float)Math.atan2(-mate.x,-mate.z)));
                 pose.mulPose(Axis.XP.rotation((float)Math.atan2(mate.y,mate.horizontalDistance())));
-                pose.translate(0,-1.795,23.43);
+                pose.translate(0,-pivotY,-pivotZ);
             }
         }
         pose.translate(0,0,-extension);
@@ -174,13 +203,17 @@ final class E5Renderer {
         if (id < 8) {
             // Unseat the pressure seal and run the single leaf into the pocket between the skins.
             double lift = Math.min(1, t * 8);
-            double travel = 2 * E5.doorHalf(number) * t;
+            double travel = 2 * Shinkansen.doorHalf(number) * t;
             pose.translate((id < 4 ? 1 : -1) * .012 * lift, 0, batch.firstLeaf() ? -travel : travel);
         } else if (id < 10) {
             int side = id == 8 ? -1 : 1;
-            pose.translate(side * 2.93, 0, -1);
+            double hinge = Shinkansen.crew(number) + .55;
+            pose.translate(side * 2.93, 0, hinge);
             pose.mulPose(Axis.YP.rotationDegrees(side * 90 * t));
-            pose.translate(-side * 2.93, 0, 1);
+            pose.translate(-side * 2.93, 0, -hinge);
+        } else if (id >= 13) {
+            // Retract into the wider pocket, away from the staggered aisle.
+            pose.translate(-1.535 * t, 0, 0);
         } else if (id == 12) {
             int side = batch.firstLeaf() ? -1 : 1;
             // The centre edges swing out and back. Guide rails tuck the outer
@@ -198,10 +231,11 @@ final class E5Renderer {
         }
     }
 
-    static void handle(PoseStack pose, float angle, boolean brake) {
-        pose.translate(0, 3.429, -8.20);
+    static void handle(PoseStack pose, float angle, boolean brake, boolean j) {
+        double y = j ? 3.51 : 3.429, z = j ? -16.22 : -8.20;
+        pose.translate(0, y, z);
         pose.mulPose(Axis.XP.rotationDegrees(brake ? Math.min(0, angle) : Math.max(0, angle)));
-        pose.translate(0, -3.429, 8.20);
+        pose.translate(0, -y, -z);
     }
 
     static void truck(PoseStack pose, CarMesh.Batch batch, float yaw, float pitch, float roll) {

@@ -6,6 +6,33 @@ from PIL import Image
 import numpy as np
 
 from e5_icons import ROOT, mesh
+from e5_stock import DOORS
+
+
+def check_doorways(n, batches):
+    """Keep fixed parts off both sides of the clear opening, including the wide cars."""
+    half = .95 if n in (5, 9) else .66 if n == 10 else .76
+    white = np.concatenate([p for name,layer,p,*_ in batches if name=="cabin" and layer==6])
+    wx,wy,wz = white.mean(axis=1).T
+    for index,center in enumerate(DOORS.get(n, (-19.45, 19.45))):
+        for name,_,xyz,*_ in batches:
+            if name.startswith("door_"):
+                continue
+            # Test face bounds too: a rim, screw or decal may cross the clear
+            # aperture even when the face centre falls outside it.
+            x,y,z = xyz.transpose(2,0,1)
+            inside = ((np.abs(x).max(axis=1)>2.84) &
+                      (z.min(axis=1)<center+half-.07) & (z.max(axis=1)>center-half+.07) &
+                      (y.max(axis=1)>2.11) & (y.min(axis=1)<5.14))
+            assert not inside.any(), (n,center,name,"obstructed doorway",xyz[inside][0])
+        for side in (-1,1):
+            ident = index if side<0 else index+4
+            lamp = f"doorlight_{ident}"
+            red = np.concatenate([p for name,layer,p,*_ in batches if name==lamp and layer==6])
+            downlight = white[(side*wx>2.4)&(side*wx<2.65)&(wy>5.14)&(wy<5.24)&(abs(wz-center)<.1)]
+            assert len(downlight), (n,lamp,"missing steady downlight")
+            assert (side*downlight[:,:,0]).max() < (side*red[:,:,0]).min(), (n,lamp,"overlapping lamps")
+            assert abs(red[:,:,2].mean()-center)<.005 and red[:,:,1].min()>5.14, (n,lamp)
 
 
 def check_shutter(batches):
@@ -67,10 +94,28 @@ def check_car(n):
     if cab:
         check_shutter(batches)
         assert all(layer==1 for name,layer,*_ in batches if name=="cabside")
-    doors = {0,4} if n in (1,9,10) else {0,1,4,5}
+    doors = {0,4} if n in (9,10) else {0,1,4,5}
     assert {f"wheel_{index}" for index in range(4)} <= names
-    assert {"bogie_0","bogie_1","door_10_a","door_11_a"} <= names
+    assert {"bogie_0","bogie_1","door_10_a","door_11_a","door_13_a","door_14_a"} <= names
+    if n in (1,10):
+        assert {"emblem_east", "emblem_hokkaido"} <= names
+        for name,layer,xyz,uv,_ in batches:
+            if name.startswith("emblem_"):
+                assert len(xyz)==2 and layer==5
+                assert xyz[:,:,2].min() > (17.96 if n==1 else 18.71) and xyz[:,:,2].max() < 21.8
+                for face,tex in zip(xyz,uv):
+                    assert face[0,0]*(face[1,2]-face[0,2])*(tex[1,0]-tex[0,0]) < 0, "reversed lettering"
+        glass = np.concatenate([v for k,layer,v,*_ in batches if k=="visor" and layer==1])
+        assert (np.abs(glass[:,:,0]) < .0005).any(), "split outer glass"
+        if n == 1:
+            # No static decal/window can float in either open E523 forward doorway.
+            for k,_,xyz,*_ in batches:
+                if k.startswith("door_"):
+                    continue
+                x,y,z=xyz.mean(axis=1).T
+                assert not np.any((np.abs(x)>2.84)&(np.abs(z-.62)<.69)&(y>2.11)&(y<5.14)), k
     assert ("deflector" in names) == ("insulators" in names) == (n in (3,7))
+    check_doorways(n, batches)
     for part in ("cab_handle","cab_brake","e5_wiper","visor","windshield","cabside","coupler","headlights","taillights",
                  "door_8_a","door_9_a","door_12_a","door_12_b"):
         assert (part in names) == cab, (n,part)
@@ -79,8 +124,8 @@ def check_car(n):
             {f"gran_{kind}_{i}" for i in range(18)} if n == 10 else set())
     assert {int(k.split("_")[1]) for k in names if k.startswith("door_")
             and int(k.split("_")[1])<8} == doors
-    for prefix in ("doorlight_","locklight_"):
-        assert {int(k.split("_")[1]) for k,layer,*_ in batches if k.startswith(prefix) and layer==6} == doors
+    for prefix,expected in (("doorlight_",doors),("locklight_",{0,4})):
+        assert {int(k.split("_")[1]) for k,layer,*_ in batches if k.startswith(prefix) and layer==6} == expected
     bands = {g for g,l,*_ in batches if l==11}
     assert "shell" in bands and {f"door_{i}_a" for i in (0,4) if n not in (1,9,10)} <= bands
     for name,layer,xyz,uv,normals in batches:

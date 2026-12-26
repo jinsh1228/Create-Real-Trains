@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 /** Low-voltage train line, separate from the traction battery. Charge is in service ticks. */
 public final class E235Auxiliary {
     static final int CAPACITY = 30 * 60 * 20;
+    public static final int RESERVE_DELAY = 60;
     private static final String CHARGE = "E235AuxiliaryCharge";
     private static final String OUTAGE = "E235AuxiliaryOutage";
     private static final Map<Train,Float> QUEUED = new WeakHashMap<>();
@@ -32,7 +33,7 @@ public final class E235Auxiliary {
     public static Supply supply(Train train) {
         if (Seibu2071.is(train)) return Supply.NORMAL;
         if (charge(train)==0) return Supply.DARK;
-        return train.carriages.getFirst().leadingBogey().bogeyData.getInt(OUTAGE) >= 60 ? Supply.RESERVE : Supply.NORMAL;
+        return train.carriages.getFirst().leadingBogey().bogeyData.getInt(OUTAGE) >= RESERVE_DELAY ? Supply.RESERVE : Supply.NORMAL;
     }
 
     public static void tick(Train train, Level level) {
@@ -41,11 +42,14 @@ public final class E235Auxiliary {
         E235Power.rememberTravel(train, train.speed);
         E235Emergency.tick(train);
         boolean live = E235Power.energized(train);
+        N700S.batteryTick(train,live);
         E235Variant.tick(train,live);
         live |= E235Variant.running(train);
         int last = charge(train), next = integrate(last,live);
         data.putInt(CHARGE,next);
-        data.putInt(OUTAGE,live ? 0 : Math.min(60,data.getInt(OUTAGE)+1));
+        int outage = live ? 0 : Math.min(RESERVE_DELAY, data.getInt(OUTAGE) + 1);
+        data.putInt(OUTAGE,outage);
+        if (Shinkansen.is(train)) net.createrealtrain.audio.e5.E5RestoreSignal.tick(train,level,outage);
         if (last!=next && (next%200==0 || next==CAPACITY)) Create.RAILWAYS.markTracksDirty();
         if (QUEUED.containsKey(train)) {
             if (train.navigation.destination==null || train.derailed || train.runtime.paused) QUEUED.remove(train);
@@ -76,7 +80,7 @@ public final class E235Auxiliary {
     private static void play(Train train,float pressure) {
         // A single 16-block radius leaves holes at the gangways on the E5's 32-block pitch.
         // Listen to the closest bogie, sending only one vent event per listener.
-        boolean e5 = E5.is(train);
+        boolean e5 = Shinkansen.is(train);
         var closest = new java.util.HashMap<ServerPlayer,Vec3>();
         for (var carriage : train.carriages) carriage.forEachPresentEntity(car -> {
             var center = E235Layout.point(car.getContraption(),0,.85,0);
@@ -92,7 +96,7 @@ public final class E235Auxiliary {
             }
         });
         closest.forEach((server,at) -> server.connection.send(new ClientboundSoundPacket(
-            e5 ? E235Sounds.E5_RELEASE : E235Sounds.E235_BRAKE_RELEASE,SoundSource.NEUTRAL,at.x,at.y,at.z,
+            N700S.is(train) ? E235Sounds.N700S_RELEASE : e5 ? E235Sounds.E5_RELEASE : E235Sounds.E235_BRAKE_RELEASE,SoundSource.NEUTRAL,at.x,at.y,at.z,
             .30f+.46f*pressure,1.06f-.06f*pressure,server.getRandom().nextLong())));
     }
 }

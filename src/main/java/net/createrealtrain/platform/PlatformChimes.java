@@ -1,5 +1,7 @@
 package net.createrealtrain.platform;
 
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -20,15 +22,33 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 final class PlatformChimes {
     static final int RANGE = 16;
     private static final Map<ServerLevel, Changes> PENDING = new WeakHashMap<>();
-    private static final Map<ServerPlayer, Cue> LAST_HEARD = new WeakHashMap<>();
+    private static final Map<ServerPlayer, EnumMap<Line, Cue[]>> LAST_HEARD = new WeakHashMap<>();
 
-    record Speaker(Vec3 position, boolean wide) {
+    enum Line { YAMANOTE, TOKAIDO, TOHOKU }
+    record Speaker(Vec3 position, boolean wide, Line line) {
         DeferredHolder<SoundEvent, SoundEvent> sound(boolean opening) {
+            if (line == Line.TOKAIDO) return opening ? E235Sounds.J_GATE_OPEN : E235Sounds.J_GATE_CLOSE;
+            if (line == Line.TOHOKU) return opening ? E235Sounds.E_GATE_OPEN : E235Sounds.E_GATE_CLOSE;
             if (wide) return opening ? E235Sounds.PLATFORM_OPEN_WIDE : E235Sounds.PLATFORM_CLOSE_WIDE;
             return opening ? E235Sounds.PLATFORM_OPEN : E235Sounds.PLATFORM_CLOSE;
         }
     }
-    private record Cue(ResourceKey<Level> dimension, Speaker source, boolean opening, long tick) {}
+    record Cue(ResourceKey<Level> dimension, Speaker source, boolean opening, long tick) {
+        boolean suppresses(Speaker next, boolean open, long now) {
+            // A redstone edge can reach the next gate a few ticks later.
+            return next.line == source.line && open == opening && now >= tick && now - tick <= 4
+                && !source.equals(next) && source.position.distanceToSqr(next.position) < 4 * RANGE * RANGE;
+        }
+
+        boolean reversing(Speaker next, boolean open, long now, Changes changes) {
+            int duration = source.line == Line.TOKAIDO
+                ? (opening ? ShinkansenGate.J_OPEN_TICKS : ShinkansenGate.J_CLOSE_TICKS) : 120;
+            if (next.line != source.line || open == opening || now < tick || now - tick >= duration) return false;
+            // The nearest speaker can change as a passenger walks. Cancel the old cue
+            // when its own leaf reverses with the group, even if another speaker wins.
+            return source.equals(next) || changes.commanded(source, open);
+        }
+    }
 
     private PlatformChimes() {}
 
@@ -38,8 +58,17 @@ final class PlatformChimes {
         PENDING.computeIfAbsent(level, unused -> new Changes()).add(bank, before, after);
     }
 
+    static void queue(ServerLevel level, Speaker speaker, boolean opening) {
+        PENDING.computeIfAbsent(level, unused -> new Changes()).add(speaker, opening);
+    }
+
     static final class Changes {
         private final Map<Speaker, Boolean> openings = new LinkedHashMap<>();
+        private final EnumSet<Line> lines = EnumSet.noneOf(Line.class);
+
+        boolean commanded(Speaker source, boolean open) {
+            return Boolean.valueOf(open).equals(openings.get(source));
+        }
 
         void add(GateBank bank, int before, int after) {
             for (int i = 0; i < 4; i++) {
@@ -47,19 +76,26 @@ final class PlatformChimes {
                 if (((before ^ after) & bit) == 0) continue;
                 double jamb = -bank.half(i) - .12 * bank.sizeScale();
                 Vec3 at = bank.center(i).add(bank.rear().getStepX() * jamb, 1.84 * bank.sizeScale(), bank.rear().getStepZ() * jamb);
-                var speaker = new Speaker(at, bank.isWide(i));
-                boolean opening = (after & bit) != 0;
-                // Two opposite commands before the next animation tick leave the leaf where it started.
-                Boolean previous = openings.put(speaker, opening);
-                if (previous != null && previous != opening) openings.remove(speaker);
+                add(new Speaker(at, bank.isWide(i), Line.YAMANOTE), (after & bit) != 0);
             }
         }
 
+        void add(Speaker speaker, boolean opening) {
+            // Two opposite commands before the next animation tick leave the leaf where it started.
+            lines.add(speaker.line);
+            Boolean previous = openings.put(speaker, opening);
+            if (previous != null && previous != opening) openings.remove(speaker);
+        }
+
         Speaker nearest(Vec3 listener, boolean opening) {
+            return nearest(listener, opening, null);
+        }
+
+        Speaker nearest(Vec3 listener, boolean opening, Line line) {
             Speaker source = null;
             double closest = RANGE * RANGE;
             for (var entry : openings.entrySet()) {
-                if (entry.getValue() != opening) continue;
+                if (entry.getValue() != opening || line != null && entry.getKey().line != line) continue;
                 double distance = listener.distanceToSqr(entry.getKey().position);
                 if (distance < closest) {
                     source = entry.getKey();
@@ -76,28 +112,33 @@ final class PlatformChimes {
         if (changes == null || changes.openings.isEmpty()) return;
         for (var player : level.players()) {
             Vec3 at = player.getEyePosition();
-            deliver(level, player, changes.nearest(at, true), true);
-            deliver(level, player, changes.nearest(at, false), false);
+            for (Line line : changes.lines) {
+                deliver(level, player, changes, changes.nearest(at, true, line), true);
+                deliver(level, player, changes, changes.nearest(at, false, line), false);
+            }
         }
     }
 
-    private static void deliver(ServerLevel level, ServerPlayer player, Speaker source, boolean opening) {
+    private static void deliver(ServerLevel level, ServerPlayer player, Changes changes, Speaker source, boolean opening) {
         if (source == null) return;
-        var last = LAST_HEARD.get(player);
+        // Keep both directions. The previous speaker may reverse a tick after its
+        // neighbour. It still needs a stop packet when the new chime is suppressed.
+        var history = LAST_HEARD.computeIfAbsent(player, unused -> new EnumMap<>(Line.class))
+                .computeIfAbsent(source.line, unused -> new Cue[2]);
+        int slot = opening ? 1 : 0;
+        var last = history[slot];
+        var opposite = history[1 - slot];
         long now = level.getGameTime();
-        if (last != null && last.dimension.equals(level.dimension())) {
-            long elapsed = now - last.tick;
-            // A redstone edge can reach adjacent modules a few ticks apart.
-            if (last.opening == opening && elapsed >= 0 && elapsed <= 4 && !last.source.equals(source)
-                    && last.source.position.distanceToSqr(source.position) < 4 * RANGE * RANGE) return;
-            if (last.opening != opening && last.source.equals(source) && elapsed >= 0 && elapsed < 120) {
-                var previous = last.source.sound(last.opening);
-                player.connection.send(new ClientboundStopSoundPacket(previous.getId(), SoundSource.BLOCKS));
-            }
+        if (opposite != null && opposite.dimension.equals(level.dimension())
+                && opposite.reversing(source, opening, now, changes)) {
+            var previous = opposite.source.sound(opposite.opening);
+            player.connection.send(new ClientboundStopSoundPacket(previous.getId(), SoundSource.BLOCKS));
+            history[1 - slot] = null;
         }
+        if (last != null && last.dimension.equals(level.dimension()) && last.suppresses(source, opening, now)) return;
         var at = source.position;
         player.connection.send(new ClientboundSoundPacket(source.sound(opening), SoundSource.BLOCKS, at.x, at.y, at.z,
                 .65f, 1f, level.getRandom().nextLong()));
-        LAST_HEARD.put(player, new Cue(level.dimension(), source, opening, now));
+        history[slot] = new Cue(level.dimension(), source, opening, now);
     }
 }

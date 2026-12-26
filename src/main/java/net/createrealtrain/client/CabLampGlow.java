@@ -24,39 +24,132 @@ final class CabLampGlow {
     }
     private CabLampGlow() {}
 
-    static void drawE5(PoseStack.Pose pose, MultiBufferSource buffers, Vec3 eye, CabLights lights, float snowfall) {
+    // One flush side indicator per car side. Keep in sync with e5_stock.py.
+    static float e5LensZ(int car) {
+        return switch (car) {
+            case 1 -> 5.6f;
+            case 3, 7 -> -16f;
+            case 5 -> -13f;
+            case 9 -> -12.8f;
+            case 10 -> 14.06f;
+            default -> -16.435f;
+        };
+    }
+
+    static void doorE5(PoseStack.Pose pose, MultiBufferSource buffers, int side, float z, boolean outside) {
+        var out = buffers.getBuffer(EMISSION);
+        // The warning bar is outboard of the white downlight. Its reflection falls
+        // on the fixed door header even as the plug leaf slides away (e5_door_fittings.py).
+        for (int pass=0; pass<(outside ? 1 : 3); pass++) {
+            float x = side * (outside ? 3.029f : pass==0 ? 2.719f : 2.816f);
+            float cy = outside ? 4.91f : pass==0 ? 5.193f : 5.157f;
+            float w = outside ? .31f : pass==0 ? .266f : pass==1 ? .49f : .198f;
+            float h = outside ? .147f : pass==0 ? .073f : pass==1 ? .082f : .042f;
+            int tint = outside ? 0xffae1911 : pass==0 ? 0xffdd1408 : pass==1 ? 0xff710604 : 0xff7c2416;
+            for (int i=0; i<SEGMENTS; i++) {
+                int a = outside == (side > 0) ? i : i+1;
+                int b = i+i+1-a;
+                vertex(out,pose,x,cy,z,tint);
+                vertex(out,pose,x,cy+h*COS[a],z+w*SIN[a],0xff000000);
+                vertex(out,pose,x,cy+h*COS[b],z+w*SIN[b],0xff000000);
+                vertex(out,pose,x,cy,z,tint);
+            }
+        }
+        if (!outside) {
+            // Soft red spill flush with the underside of the pelmet, clear of the downlight.
+            float x=side*2.721f;
+            for (int i=0; i<SEGMENTS; i++) {
+                int a = side>0 ? i : i+1;
+                int b = i+i+1-a;
+                vertex(out,pose,x,5.219f,z,0xffb4110a);
+                vertex(out,pose,x+side*.151f*COS[a],5.219f,z+.445f*SIN[a],0xff000000);
+                vertex(out,pose,x+side*.151f*COS[b],5.219f,z+.445f*SIN[b],0xff000000);
+                vertex(out,pose,x,5.219f,z,0xffb4110a);
+            }
+        }
+    }
+
+    /** Side-facing red lenticular lens, with a much shorter throw on the inner door header. */
+    static void doorN700S(PoseStack.Pose pose, MultiBufferSource buffers, int side, float z,
+                       float half, boolean warning, Vec3 eye) {
+        boolean outside = eye.x * side > 3.01;
+        if (!outside && (!warning || Math.abs(eye.x) > 3 || Math.abs(eye.z-z) > 18)) return;
+        var out = buffers.getBuffer(EMISSION);
+        float x = side * (outside ? 3.108f : 2.796f);
+        float cy = outside ? 5.11f : 5.245f;
+        float cz = outside ? z-half-.117f : z;
+        float w = outside ? .19f : .37f;
+        float h = outside ? .25f : .122f;
+        for (int i=0; i<SEGMENTS; i++) {
+            int a = outside == (side > 0) ? i : i+1;
+            int b = i+i+1-a;
+            vertex(out,pose,x,cy,cz,0xffae1911);
+            vertex(out,pose,x,cy+h*COS[a],cz+w*SIN[a],0xff000000);
+            vertex(out,pose,x,cy+h*COS[b],cz+w*SIN[b],0xff000000);
+            vertex(out,pose,x,cy,cz,0xffae1911);
+        }
+    }
+
+    /** Draw the bloom towards the eye on the same ray as its emitter. A vertical disc
+     * directly on the sloping nose is half-buried and appears above the actual LED. */
+    private static void lens(VertexConsumer out, PoseStack.Pose pose, Vec3 eye,
+                             float x,float y,float z,float w,float h,boolean white,float gain) {
+        double scale = Math.min(.28, 1.05 / Math.max(1,eye.distanceTo(new Vec3(x,y,z))));
+        glow(out,pose,(float)(x+(eye.x-x)*scale),(float)(y+(eye.y-y)*scale),
+            (float)(z+(eye.z-z)*scale),w*(float)(1-scale),h*(float)(1-scale),white,gain);
+    }
+
+    static void drawN700S(PoseStack.Pose pose, MultiBufferSource buffers, Vec3 eye, CabLights lights,
+                          float snowfall, float darkness) {
+        if (lights == CabLights.OFF || eye.z >= -23.1) return;
+        boolean head = lights == CabLights.HEAD;
+        var out = buffers.getBuffer(EMISSION);
+        for (int side : new int[]{-1,1}) {
+            float x = side * (head ? 1.948f : 1.900f);
+            float y = head ? 2.801f : 2.6994f, z = head ? -23.858f : -24.202f;
+            double d = eye.distanceTo(new Vec3(x, y, z));
+            float facing = (float)Math.clamp((z - eye.z) / Math.max(.1,d) * 1.45,0,1);
+            float spread = (float)Math.clamp(d / 72,.06,1);
+            float intensity = facing*(.19f+.81f*darkness);
+            if (head) {
+                lens(out,pose,eye,side*1.818f,2.7971f,-23.904f,.085f,.080f,true,.90f*intensity);
+                lens(out,pose,eye,side*2.078f,2.8048f,-23.812f,.085f,.080f,true,.90f*intensity);
+            }
+            lens(out,pose,eye,x,y,z,(head ? .29f : .13f) + spread*.14f,.14f + spread*.09f,
+                    head, intensity * (.36f + spread*.52f));
+            if (head && darkness+snowfall > .01) {
+                lens(out,pose,eye,x,y,z,.50f,.40f,true,(snowfall*.28f+darkness*.65f)*facing);
+                lens(out,pose,eye,x,y,z,.88f,.72f,true,(snowfall*.32f+darkness*.25f)*facing);
+            }
+        }
+    }
+
+    static void drawE5(PoseStack.Pose pose, MultiBufferSource buffers, Vec3 eye, CabLights lights, float snowfall, float darkness) {
         if (lights == CabLights.OFF || eye.z >= -11.75) return;
         boolean head = lights == CabLights.HEAD;
         var out = buffers.getBuffer(EMISSION);
         for (int side = -1; side <= 1; side += 2) {
-            // Each projector has its own luminous aperture on the sloping visor.
+            float x = side * (head ? .353f : .839f);
+            float y = head ? 5.4085f : 5.333f;
+            float z = head ? -11.816f : -11.854f;
+            double distance = eye.distanceTo(new Vec3(x,y,z));
+            float facing = (float)Math.clamp((z-eye.z)/Math.max(.1,distance)*1.8,0,1);
+            float gain = facing*(.37f+.63f*darkness);
+            // The visible LED sits on the inclined visor. Keep only the halo
+            // in front of the visor, on the sight line to its physical centre.
             for (int i = 0; i < (head ? 2 : 1); i++) {
                 float cx = side * (head ? (i == 0 ? .185f : .521f) : .839f);
                 float cy = 5.430f - cx*cx*.138f;
                 float cz = -11.817f - cx*cx*.068f;
                 float r = head ? .122f : .081f;
-                int color = head ? 0xfff4faff : 0xfff40718;
-                for (int j=0; j<SEGMENTS; ++j) {
-                    float y0 = SIN[j]*r*.765f, y1 = SIN[j+1]*r*.765f;
-                    vertex(out, pose, cx, cy, cz, color);
-                    vertex(out, pose, cx+r*COS[j+1], cy+y1, cz+.844f*y1, color);
-                    vertex(out, pose, cx+r*COS[j], cy+y0, cz+.844f*y0, color);
-                    vertex(out, pose, cx, cy, cz, color);
-                }
-                glow(out,pose,cx,cy,cz-.028f,r*1.45f,r*1.35f,head,head ? .75f : .85f);
+                lens(out,pose,eye,cx,cy,cz+.011f,r*1.07f,r,head,head ? .78f*gain : .83f*facing);
             }
-            float x = side * (head ? .355f : .839f);
-            float y = 5.414f - x*x*.138f;
-            float z = -11.832f - x*x*.068f;
-            double distance = eye.distanceTo(new Vec3(x,y,z));
-            float facing = (float)Math.clamp((z - eye.z)/Math.max(.1,distance)*1.8,0,1);
             float spread = (float)Math.clamp(distance/75,.08,1);
-            glow(out,pose,x,y,z,(head ? .36f : .125f) + spread*.15f,.175f + spread*.1f,
-                    head,facing*(.32f + spread*.58f));
-            if (head && snowfall>0) {
-                float scatter=facing*snowfall;
-                glow(out,pose,x,y,z-.006f,.36f,.24f,true,scatter*.83f);
-                glow(out,pose,x,y,z-.008f,.78f,.56f,true,scatter*.26f);
+            lens(out,pose,eye,x,y,z,(head ? .36f : .125f) + spread*.15f,.175f + spread*.1f,
+                    head,(head ? gain : facing)*(.32f + spread*.58f));
+            if (head && snowfall+darkness>0) {
+                lens(out,pose,eye,x,y,z,.41f,.29f,true,facing*(snowfall*.63f+darkness*.32f));
+                lens(out,pose,eye,x,y,z,.78f,.56f,true,facing*(snowfall*.26f+darkness*.18f));
             }
         }
     }

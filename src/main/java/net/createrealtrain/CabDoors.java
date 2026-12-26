@@ -18,6 +18,7 @@ public final class CabDoors {
         int mask=loaded ? E235Interaction.passengerMask(entity) : data.getInt(MASK);
         if ((mask&255)!=0) return OPEN;
         int result=CLOSED;
+        var drive = E235DoorCycle.drive(unit);
         for (int d=0;d<8;d++) {
             if (!data.contains("E235Door"+d)) continue;
             var cmd=E235DoorCycle.motion(unit,d);
@@ -27,9 +28,8 @@ public final class CabDoors {
             }
             if (!cmd.contains("At")) continue;
             long age=now-cmd.getLong("At");
-            if (age<0 || age>=E235DoorCycle.lockTicks(unit)) continue;
-            boolean air=Seibu2071.number(unit)!=0;
-            if (E235DoorCycle.value(d,false,cmd.getFloat("From"),age,air)>.0001f) return OPEN;
+            if (age<0 || age>=drive.lockTicks) continue;
+            if (drive.position(d,false,cmd.getFloat("From"),age)>.0001f) return OPEN;
             result=LOCKING;
         }
         return result;

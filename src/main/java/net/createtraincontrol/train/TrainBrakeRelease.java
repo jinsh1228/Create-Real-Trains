@@ -111,6 +111,7 @@ public final class TrainBrakeRelease {
     /** The stock electric door drive locks later than a Create sliding door.
      * Pneumatic stock retains its existing sequence. */
     private static int closingTicks(Train train) {
+        if (net.createrealtrain.N700S.is(train)) return E235DoorCycle.N700S_LOCK_TICKS;
         return E235Formation.isStock(train) && !Seibu2071.is(train) ? E235DoorCycle.LOCK_TICKS : DOOR_CLOSE_TICKS;
     }
 

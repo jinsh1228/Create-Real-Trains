@@ -6,6 +6,8 @@ import net.createrealtrain.E235Layout;
 import net.createrealtrain.E235Power;
 import net.createrealtrain.E235Sounds;
 import net.createrealtrain.audio.HornSignal;
+import net.createrealtrain.audio.e5.E5RestoreAudio;
+import net.createrealtrain.audio.e5.E5RestoreSignal;
 import net.createtraincontrol.train.TrainTraction;
 import net.createtraincontrol.train.sound.TrainSoundPacket;
 import net.createtraincontrol.train.sound.DriveSoundState;
@@ -43,6 +45,7 @@ public final class SpatialAudio {
     private final JointZones joints=JointZones.INSTANCE;
     private final PlatformPass passes=new PlatformPass();
     private final HornAudio horn = new HornAudio();
+    private final E5RestoreAudio restore = new E5RestoreAudio();
     private final DepartureKeys announcements = new DepartureKeys();
     private final Map<UUID,Equipment> equipment = new HashMap<>();
     private final Map<Id,Double> crossings = new HashMap<>();
@@ -62,9 +65,10 @@ public final class SpatialAudio {
         var audio = new SpatialAudio();
         audio.keys(event);
         HornSignal.client = audio.horn::receive;
+        E5RestoreSignal.client = audio.restore::receive;
         NeoForge.EVENT_BUS.addListener(audio::update);
         // CTCS 0.1.40 voices every traction train from the trackside the same way; the E235 keeps these layers.
-        net.createtraincontrol.client.sound.ExteriorRunningSound.ownedElsewhere = train -> E235Formation.isE235(train) || net.createrealtrain.E5.is(train);
+        net.createtraincontrol.client.sound.ExteriorRunningSound.ownedElsewhere = train -> E235Formation.isE235(train) || net.createrealtrain.Shinkansen.is(train);
     }
 
     private void keys(RegisterKeyMappingsEvent e) {
@@ -94,6 +98,7 @@ public final class SpatialAudio {
         for(var s:live.values())s.closeVoice();
         live.clear();candidates.clear();speeds.clear();joints.reset();passes.clear();
         equipment.clear();crossings.clear();DRIVE.clear();STOCK.clear();INSIDE.clear();horn.clear();
+        restore.clear();
         ear=null;velocity=Vec3.ZERO;
     }
     private void add(UUID id,int index,String clip,Vec3 pos,double gain,double pitch,double d) {
@@ -243,23 +248,11 @@ public final class SpatialAudio {
         crossings.keySet().removeIf(id -> !CreateClient.RAILWAYS.trains.containsKey(id.train()));
         speeds.keySet().retainAll(CreateClient.RAILWAYS.trains.keySet());
         for(var train:CreateClient.RAILWAYS.trains.values()) {
-            if (net.createrealtrain.E5.is(train)) {
+            if (net.createrealtrain.Shinkansen.is(train)) {
                 // The dedicated E5 stream provides rolling noise at all speeds, including coasting.
                 // Never feed the 320 km/h train to the urban train's 67 m/s observation filter.
-                Vec3 eye = mc.cameraEntity != null ? mc.cameraEntity.getEyePosition() : ear;
-                boolean aboard = riding(train, ControlsHandler.getContraption())
-                    || (mc.cameraEntity != null && riding(train, mc.cameraEntity.getVehicle()));
-                if (!aboard) {
-                    for (var unit : train.carriages) {
-                        var entity = unit.anyAvailableEntity();
-                        if (tracked(mc,entity) && entity.position().distanceToSqr(eye) < 40*40 && inCar(entity,eye)) {
-                            aboard = true;
-                            break;
-                        }
-                    }
-                }
-                if (aboard) INSIDE.add(train.id);
-                if (enabled) STOCK.put(train.id, 0f);
+                if (net.createrealtrain.client.E5Listener.cabin(train.id) != null) INSIDE.add(train.id);
+                if (enabled && net.createtraincontrol.client.sound.VvvfAudio.e5Active(train.id)) STOCK.put(train.id, 0f);
                 continue;
             }
             if (!E235Formation.isE235(train)) continue;
@@ -370,6 +363,7 @@ public final class SpatialAudio {
                     rate,d);
             }
         }
+        restore.update(mc,ear,enabled);
         apply(mc);
     }
 }

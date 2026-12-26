@@ -53,16 +53,20 @@ final class CabinSupport {
         if (!Double.isFinite(blocksPerTick) || blocksPerTick<.025 || Math.abs(origin.x)>2.46*plan.scaleXZ
                 || origin.y<2*plan.scaleY || origin.y>5.8*plan.scaleY) return null;
         var local=new AABB(cell).move(0,0,-shift);
-        double travel=Math.min(2.4,blocksPerTick);
-        for (int step=1;step<=4;step++) {
+        boolean e5=plan.origin.z==E5.ORIGIN.getZ()+.5;
+        double travel=Math.min(e5 ? E5.MAX_KMH/72d : 2.4,blocksPerTick);
+        int samples=e5 ? (int)Math.ceil(travel/.125) : 2;
+        for (int step=1;step<=samples*2;step++) {
             for (int sign=-1;sign<=1;sign+=2) {
-                double dz=sign*step*.5*travel;
-                if (Math.abs(origin.z+dz)>17.2*plan.scaleXZ) continue;
-                var hit=shape.clip(start.add(0,0,dz),end.add(0,0,dz),cell);
-                if (hit==null || hit.getLocation().distanceToSqr(start)>start.distanceToSqr(end)) continue;
+                double dz=sign*step*travel/samples;
+                if (Math.abs(origin.z+dz)>(e5 ? 21.8 : 17.2)*plan.scaleXZ) continue;
+                Vec3 shifted=start.add(0,0,dz);
+                var hit=shape.clip(shifted,end.add(0,0,dz),cell);
+                if (hit==null || hit.getLocation().distanceToSqr(e5 ? shifted : start)>start.distanceToSqr(end)) continue;
                 var point=hit.getLocation().add(0,0,-shift);
-                for (var seat:plan.seats) {
-                    if (seat.click().intersects(local) && seat.click().inflate(.01).contains(point)) return hit;
+                for (int i=0;i<plan.seats.size();i++) {
+                    var click=E5Riding.clickable(plan,i);
+                    if (click.intersects(local) && click.inflate(.01).contains(point)) return hit;
                 }
             }
         }

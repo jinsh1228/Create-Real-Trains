@@ -116,9 +116,9 @@ public final class E5Snow {
         }
         // The cab's local -Z always points into the wind when leading, at either end.
         if (index == 0 && dir > 0) {
-            int n = net.createrealtrain.E5.number(car.getContraption());
-            if (n == 1 || n == 10)
-                bowSpray(transform, out, eye, light, time, wind, cover(car, 0), count);
+            int n = net.createrealtrain.Shinkansen.number(car.getContraption());
+            if (net.createrealtrain.Shinkansen.cab(n))
+                bowSpray(transform, out, eye, light, time, wind, cover(car, 0), count, net.createrealtrain.Shinkansen.tip(n) - 24.6);
         }
         // Leave a pair at the *trailing* end only, regardless of frame rate.
         if (wind < .12 || index != consist.size() - 1) return;
@@ -167,7 +167,7 @@ public final class E5Snow {
     /** Low plough fan under the tip and a second, finer roll peeling off each shoulder.
      * t measures age in the moving frame. Drag sends the sheets back to the first bogie. */
     private static void bowSpray(PoseStack.Pose pose, VertexConsumer out, Vec3 eye, int light,
-                                 double time, double wind, float cover, int count) {
+                                 double time, double wind, float cover, int count, double extension) {
         double force = Math.sqrt(wind) * (.76 + .24 * cover);
         int sheets = count == 16 ? 12 : 32;
         for (int i = 0; i < sheets; ++i) {
@@ -181,7 +181,7 @@ public final class E5Snow {
             double lateral = (fine ? 1.88 : .58) + t * (2.3 + 3.9 * wind + .6 * noise);
             double height = .24 + (fine ? .42 : .22) * t
                     + wind * 4 * t * (1-t) * ((fine ? 1.63 : .81) + .38 * noise);
-            double z = (fine ? -23.7 : -25.2) + .35 * noise + trail * (3.3 + (fine ? 16 : 9) * wind);
+            double z = (fine ? -23.7 : -25.2) - extension + .35 * noise + trail * (3.3 + (fine ? 16 : 9) * wind);
             double width = (fine ? .63 : .59) + (1.65 + noise * .34) * t * (wind + .2);
             int alpha = (int)(force * Math.sin(t * Math.PI) * (fine ? 208 : 247));
             if (alpha > 1) billboard(pose, out, eye, new Vec3(sign * lateral, height, z),

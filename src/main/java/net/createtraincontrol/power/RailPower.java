@@ -4,6 +4,7 @@ import com.simibubi.create.content.trains.entity.*;
 import java.util.*;
 import java.util.function.IntUnaryOperator;
 import net.createrealtrain.E5;
+import net.createrealtrain.Shinkansen;
 import net.createrealtrain.E235Power;
 import net.createtraincontrol.train.*;
 import net.minecraft.core.BlockPos;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /** All power queries are server-side. There are no chunk tickets or block lookups along the route. */
 public final class RailPower {
-    /** The 25 kV mode on this grid is the 50 Hz Shinkansen supply. */
+    /** The two 25 kV systems share a voltage rating, with an independent frequency on every feed. */
     public static final int SHINKANSEN_VOLTS = 25_000;
     private static final Map<ServerLevel, LineGrid> GRIDS = new IdentityHashMap<>();
     private static final Set<Train> ACCOUNTED = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -223,7 +224,7 @@ public final class RailPower {
                 var strip = entity.toGlobalVector(net.createrealtrain.E235Layout.point(entity.getContraption(),
                     0, 0, net.createrealtrain.CatenaryContact.HEAD),1);
                 position = new Vec3(strip.x,strip.y-net.createrealtrain.E235Layout.RAIL_HEAD+.125,strip.z);
-            } else if (E5.number(car) != 0) {
+            } else if (Shinkansen.number(car) != 0) {
                 position = E5.stripFromBogeys(car);
                 if (position == null) return null;
             }
@@ -245,6 +246,10 @@ public final class RailPower {
         return node == null || node.broken ? null : new Pickup(level, g, node, index);
     }
 
+    static boolean acceptsStockFeed(int key, LineGrid.Feed feed) {
+        return acceptsStockVoltage(key, feed.nominal) && Shinkansen.n700(key) == feed.sixtyHz;
+    }
+
     static boolean acceptsStockVoltage(int e5Car, int nominal) {
         return nominal == (e5Car > 0 ? SHINKANSEN_VOLTS : 1_500);
     }
@@ -261,7 +266,7 @@ public final class RailPower {
             boolean beam = car.getLeadingPoint() != null && MonorailPower.isMonorail(car.getLeadingPoint().edge);
             boolean raised = E235Power.raised(train, i);
             if (!raised && !beam && !electric.pantographs.contains(i)) continue;
-            int e5Car = E5.number(car);
+            int e5Car = Shinkansen.number(car);
             if (e5Car > 0 && !raised) continue;
             var mounts = electric.collectors(i);
             // Stock, monorail and legacy flag-only cars retain their existing sample.
@@ -273,7 +278,7 @@ public final class RailPower {
                 // A multi-system train can coast through a changeover. Its common bus may
                 // not bridge two live nominal voltages with different raised collectors.
                 if (p.node.feed != null && p.voltage() > 0) {
-                    int rating = p.node.feed.nominal;
+                    int rating = p.node.feed.nominal * (p.node.feed.sixtyHz ? -1 : 1);
                     if (liveRating != 0 && liveRating != rating) {
                         return new Pickup(p.level, p.grid, p.node, p.car, p.customPos, p.stripPoint, p.height, true);
                     }
@@ -283,7 +288,7 @@ public final class RailPower {
                     continue;
                 }
                 // Compare the section rating, never its sagged voltage. Custom equipment stays multi-system.
-                if (raised && p.node.feed != null && !acceptsStockVoltage(e5Car, p.node.feed.nominal)) {
+                if (raised && p.node.feed != null && !acceptsStockFeed(e5Car, p.node.feed)) {
                     continue;
                 }
                 if (starting && (p.node.boundary || p.node.handover) && p.voltage() > 0 && Math.abs(train.speed) < .001
@@ -298,7 +303,7 @@ public final class RailPower {
                     ContactArc.emit(p.level, p.contactPoint(train), Vec3.ZERO, 2, 1);
                     for (var player : p.level.players()) {
                         if (player.position().distanceToSqr(v) < 128 * 128)
-                            player.displayClientMessage(Component.translatable("message.create_real_trains.trip", e5Car > 0 ? e5Car : train.carriages.size() - i), true);
+                            player.displayClientMessage(Component.translatable("message.create_real_trains.trip", e5Car > 0 ? Shinkansen.car(e5Car) : train.carriages.size() - i), true);
                     }
                 }
                 if (p.node.tripped > p.level.getGameTime()) isolated = p;

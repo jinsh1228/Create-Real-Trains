@@ -57,11 +57,11 @@ public final class E235Clearance {
                 + vertical*(p.high-p.low)*.5*Math.abs(up.dot(axis));
         }
         double extension(Part p) {
-            return (stock == 1 || stock == 10) && p == E5_PARTS[0] ? 1.4 : 0;
+            return Shinkansen.cab(stock) && p == E5_PARTS[0] ? (Shinkansen.n700(stock) ? 2.07 : 1.4) : 0;
         }
         Vec3 middle(Part p) {
             var middle = center.add(up.scale((p.high+p.low)*vertical*.5));
-            return extension(p) == 0 ? middle : middle.add(forward.scale((stock == 10 ? -1 : 1) * extension(p) * horizontal));
+            return extension(p) == 0 ? middle : middle.add(forward.scale((Shinkansen.last(stock) ? -1 : 1) * extension(p) * horizontal));
         }
     }
 
@@ -75,7 +75,7 @@ public final class E235Clearance {
         var body=entity==null ? null : entity.getContraption();
         double xz=body==null ? E235Layout.COMPACT_SCALE : E235Layout.horizontalScale(body);
         double y=body==null ? E235Layout.COMPACT_SCALE : E235Layout.heightScale(body);
-        return Frame.at(a.lerp(b,.5).add(0,E235Layout.RAIL_HEAD-1,0),a.subtract(b),xz,y).stock(E5.number(car));
+        return Frame.at(a.lerp(b,.5).add(0,E235Layout.RAIL_HEAD-1,0),a.subtract(b),xz,y).stock(Shinkansen.number(car));
     }
 
     /** Separating axis intervals must coincide at a common instant, including on grades.
@@ -86,7 +86,7 @@ public final class E235Clearance {
     }
 
     private static boolean intersects(Frame a,Frame b,Vec3 motion) {
-        double bound=(a.stock != 0 || b.stock != 0 ? 25 : 19)*(a.horizontal+b.horizontal)+motion.length()+1;
+        double bound=(a.stock != 0 || b.stock != 0 ? 26 : 19)*(a.horizontal+b.horizontal)+motion.length()+1;
         if (a.center.distanceToSqr(b.center)>bound*bound) return false;
         var aa=a.axes();
         var bb=b.axes();

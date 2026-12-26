@@ -1,0 +1,512 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "e5Slab": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "fixedView": true,
+  "shots": [
+    {
+      "name": "e5-cab",
+      "camera": [
+        8.36,
+        -58.15,
+        -4.55,
+        180,
+        18
+      ],
+      "verticalFov": 59,
+      "wait": 74,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-atc",
+      "camera": [
+        7.82,
+        -58.1,
+        -4.62,
+        180,
+        21
+      ],
+      "verticalFov": 32,
+      "wait": 32,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "execute as @a at @s run playsound create_real_trains:e5_atc neutral @a ~ ~ ~ 0.32"
+      ]
+    },
+    {
+      "name": "e5-ordinary-deck",
+      "camera": [
+        8.24,
+        -58.81,
+        0.733,
+        -90,
+        -1
+      ],
+      "verticalFov": 71,
+      "wait": 32,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-ordinary-opposite",
+      "camera": [
+        8.72,
+        -58.81,
+        0.733,
+        90,
+        -1
+      ],
+      "verticalFov": 71,
+      "wait": 32,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-ordinary-outside",
+      "camera": [
+        13.6,
+        -58.79,
+        0.733,
+        90,
+        2
+      ],
+      "verticalFov": 69,
+      "wait": 38,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-ordinary-lamp",
+      "camera": [
+        8.33,
+        -58.78,
+        0.733,
+        -90,
+        0
+      ],
+      "verticalFov": 71,
+      "wait": 4,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-ordinary-sliding",
+      "camera": [
+        13.43,
+        -58.8,
+        0.733,
+        90,
+        2
+      ],
+      "verticalFov": 69,
+      "wait": 15,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-ordinary-clear",
+      "camera": [
+        13.43,
+        -58.8,
+        0.733,
+        90,
+        2
+      ],
+      "verticalFov": 69,
+      "wait": 46,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-ordinary-shut",
+      "camera": [
+        13.43,
+        -58.8,
+        0.733,
+        90,
+        2
+      ],
+      "verticalFov": 69,
+      "wait": 85,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-gate-arrive",
+      "camera": [
+        15.79,
+        -58.2,
+        286.5,
+        74,
+        6
+      ],
+      "verticalFov": 49,
+      "wait": 76,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-vestibule",
+      "camera": [
+        8.6,
+        -58.27,
+        288.143,
+        -90,
+        -12
+      ],
+      "verticalFov": 66,
+      "wait": 42,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-vestibule-wide",
+      "camera": [
+        8.27,
+        -58.69,
+        288.143,
+        -90,
+        -2
+      ],
+      "verticalFov": 66,
+      "wait": 22,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-warning",
+      "camera": [
+        8.6,
+        -58.27,
+        288.143,
+        -90,
+        -12
+      ],
+      "verticalFov": 66,
+      "wait": 11,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-sliding",
+      "camera": [
+        8.6,
+        -58.27,
+        288.143,
+        -90,
+        -12
+      ],
+      "verticalFov": 66,
+      "wait": 10,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-clear",
+      "camera": [
+        8.6,
+        -58.27,
+        288.143,
+        -90,
+        -12
+      ],
+      "verticalFov": 66,
+      "wait": 46,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-warning-close",
+      "camera": [
+        9.26,
+        -58.2,
+        288.143,
+        -90,
+        -33
+      ],
+      "verticalFov": 45,
+      "wait": 10,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-warning-close2",
+      "camera": [
+        9.26,
+        -58.2,
+        288.143,
+        -90,
+        -33
+      ],
+      "verticalFov": 45,
+      "wait": 10,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-warning-close3",
+      "camera": [
+        9.26,
+        -58.2,
+        288.143,
+        -90,
+        -33
+      ],
+      "verticalFov": 45,
+      "wait": 11,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-warning-close4",
+      "camera": [
+        9.26,
+        -58.2,
+        288.143,
+        -90,
+        -33
+      ],
+      "verticalFov": 45,
+      "wait": 11,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-sealed",
+      "camera": [
+        9.26,
+        -58.2,
+        288.143,
+        -90,
+        -33
+      ],
+      "verticalFov": 45,
+      "wait": 49,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-gate-approach",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 49,
+      "wait": 40,
+      "openWait": 1,
+      "commandWait": 1,
+      "commands": [
+        "gamemode creative @a"
+      ]
+    },
+    {
+      "name": "e5-gate-kit",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 46,
+      "wait": 60,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false,
+      "shinkansenGate": 10
+    },
+    {
+      "name": "e5-gate-closed",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 32,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -10,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-gate-opening",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 20,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-gate-open",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 50,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -10
+    },
+    {
+      "name": "e5-gate-pass",
+      "camera": [
+        13.1,
+        -58.44,
+        288.07,
+        81,
+        5
+      ],
+      "verticalFov": 58,
+      "wait": 29,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -10
+    },
+    {
+      "name": "e5-gate-angle",
+      "camera": [
+        13.65,
+        -58.15,
+        291.65,
+        136,
+        10
+      ],
+      "verticalFov": 42,
+      "wait": 28,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "e5-gate-closing",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 26,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-gate-lead",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 28,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -10
+    },
+    {
+      "name": "e5-gate-closing2",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 16,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -10
+    },
+    {
+      "name": "e5-gate-sealed",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 63,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -10
+    },
+    {
+      "name": "e5-gate-check",
+      "camera": [
+        14.61,
+        -58.4,
+        288.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 20,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -10
+    },
+    {
+      "name": "e5-driver",
+      "camera": [
+        8.15,
+        -58.26,
+        -4.87,
+        180,
+        12
+      ],
+      "verticalFov": 65,
+      "wait": 58,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "gamemode creative @a"
+      ]
+    }
+  ],
+  "platformSideOnly": true
+}

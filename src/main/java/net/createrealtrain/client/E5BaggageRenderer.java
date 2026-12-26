@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.WeakHashMap;
 import net.createrealtrain.E235Auxiliary;
 import net.createrealtrain.E5Baggage;
-import net.createrealtrain.E5InteriorLayout;
+import net.createrealtrain.Shinkansen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -36,9 +36,9 @@ final class E5BaggageRenderer {
 
     static void draw(CarriageContraptionEntity car, int number, Vec3 eye, PoseStack pose, MultiBufferSource buffers,
                      int light, E235Auxiliary.Supply supply, float tick) {
-        int side = E5InteriorLayout.baggageSide(number);
+        int side = Shinkansen.baggageSide(number);
         if (side == 0 || side * eye.x > 1.5 || Math.abs(eye.y - 3.2) > 4) return;
-        double z = E5InteriorLayout.baggageZ(number);
+        double z = Shinkansen.baggageZ(number);
         double distance = eye.distanceToSqr(1.65 * side, 3.19, z);
         if (distance > 12 * 12 || IrisShaders.shadowPass()) return;
         var stacks = E5Baggage.visible(car);
@@ -133,7 +133,7 @@ final class E5BaggageRenderer {
                         float pitch = thin ? (last ? -14 - random.nextFloat() * 28 : -83 - random.nextFloat() * 6)
                                 : (random.nextFloat() - .5f) * (last ? 7 : 2);
                         float roll = (thin ? 11 + random.nextFloat() * 23 : random.nextFloat() * (last ? 6 : 1)) * sign;
-                        var rotation = new Quaternionf().rotateY((float) Math.toRadians(yaw - E5InteriorLayout.baggageSide(number) * 90))
+                        var rotation = new Quaternionf().rotateY((float) Math.toRadians(yaw - Shinkansen.baggageSide(number) * 90))
                                 .rotateX((float) Math.toRadians(pitch)).rotateZ((float) Math.toRadians(roll));
                         var bounds = bounds(baked, rotation, slot);
                         var center = bounds[0].lerp(bounds[1], .5f, new Vector3f());

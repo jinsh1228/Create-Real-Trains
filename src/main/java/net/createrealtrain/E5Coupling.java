@@ -29,14 +29,22 @@ import java.util.ArrayList;
 import java.util.WeakHashMap;
 
 /**
- * Optional E5 rescue / extension. One native Create train, at most two sets.
- * The join is always the rear-facing E514 of set A against the E523 of set B.
- * All information needed to restore it is already in the native bogeys and gap list.
+ * One native Create train, at most two sets of the same family, rear cab to front cab.
+ * J-series front couplers are for rescue. The two covers are removed by hand.
+ * https://www.jrck.co.jp/business/vehicle/ and https://www.youtube.com/watch?v=rDIz_tUiEVk&t=323s
+ * The 8 s preparation, 36 block pitch and 30 km/h rescue cap are gameplay estimates.
+ * Native bogeys and gaps identify a mating pair even when its entities are unloaded.
  */
 public final class E5Coupling {
     static final int UNIT = 10;
     public static final int PITCH = 36;
-    static final int COVER = 12;
+    public static final int J_UNIT = 16, J_PITCH = 36;
+    // The stripped shell ends between -24.50 and -24.90. Keep the head and its hitbox aligned.
+    public static final double J_FACE = J_PITCH * .5 / E235Layout.COMPACT_SCALE;
+    public static final double J_THROW = J_FACE - 24.98;
+    public static final int J_OPEN_TICKS = 160, J_CLOSE_TICKS = 160;
+    public static final int J_RESCUE_KMH = 30;
+    public static final int COVER = 12;
     // Time from the first visible seam movement to full stowage, near 88.3–94.5 s
     // in the opening clip. The return stroke spans about 145.0–149.5 s in the release clip.
     public static final int OPEN_TICKS = 124;
@@ -62,9 +70,13 @@ public final class E5Coupling {
 
     /** Preserve visible position if a closing command interrupts the opening sequence. */
     public static float coverProgress(boolean opening, float from, float elapsed) {
+        return coverProgress(opening, from, elapsed, false);
+    }
+
+    private static float coverProgress(boolean opening, float from, float elapsed, boolean j) {
         float end = opening ? 1 : 0;
         float portion = Math.abs(end - from);
-        float duration = (opening ? OPEN_TICKS : CLOSE_TICKS) * portion;
+        float duration = (j ? (opening ? J_OPEN_TICKS : J_CLOSE_TICKS) : (opening ? OPEN_TICKS : CLOSE_TICKS)) * portion;
         if (duration <= 0 || elapsed >= duration) return end;
         float u = Math.max(0, elapsed) / duration;
         return from + (end - from) * u * u * (3 - 2 * u);
@@ -83,27 +95,28 @@ public final class E5Coupling {
         var stroke = entity.level().isClientSide ? CLIENT.get(entity) : motion(entity);
         boolean opening = E235Layout.doorOpen(entity.getContraption(), COVER);
         if (stroke == null || stroke.opening() != opening) return opening ? 1 : 0;
-        return coverProgress(opening, stroke.from(), entity.level().getGameTime() - stroke.started() + partialTick);
+        return coverProgress(opening, stroke.from(), entity.level().getGameTime() - stroke.started() + partialTick,
+            N700S.number(entity.getContraption()) != 0);
     }
 
     static void track(CarriageContraptionEntity car, ServerPlayer player) {
-        int number = E5.number(car.getCarriage());
-        if (number != 1 && number != UNIT) return;
+        if (!Shinkansen.cab(Shinkansen.number(car.getCarriage()))) return;
         var stroke = motion(car);
         if (stroke != null) PacketDistributor.sendToPlayer(player, stroke);
     }
 
     static int closeOffline(Carriage member, int mask) {
-        if ((mask & (1 << COVER)) == 0 || linked(member) || E5.number(member) == 0) return 0;
+        if ((mask & (1 << COVER)) == 0 || linked(member) || Shinkansen.number(member) == 0) return 0;
         member.leadingBogey().bogeyData.remove(MOTION);
-        return CLOSE_TICKS;
+        return N700S.number(member) != 0 ? J_CLOSE_TICKS : CLOSE_TICKS;
     }
 
     static void command(CarriageContraptionEntity entity, boolean open) {
         long now = entity.level().getGameTime();
+        boolean j = N700S.number(entity.getCarriage()) != 0;
         var before = motion(entity);
         float from = before == null ? (open ? 0 : 1)
-            : coverProgress(before.opening(), before.from(), now - before.started());
+            : coverProgress(before.opening(), before.from(), now - before.started(), j);
         var data = new CompoundTag();
         data.putBoolean("Open", open);
         data.putFloat("From", from);
@@ -111,40 +124,59 @@ public final class E5Coupling {
         var member = entity.getCarriage();
         member.leadingBogey().bogeyData.put(MOTION, data);
         PacketDistributor.sendToPlayersTrackingEntity(entity, new Stroke(entity.getId(), open, from, now));
-        if (!open) E235Interaction.holdDepartureUntil(member.train, now + (long) Math.ceil(CLOSE_TICKS * from));
+        if (!open) E235Interaction.holdDepartureUntil(member.train, now + (long) Math.ceil((j ? J_CLOSE_TICKS : CLOSE_TICKS) * from));
     }
 
 
     private E5Coupling() {}
 
+    static int unit(Train train) {
+        return N700S.is(train) ? J_UNIT : UNIT;
+    }
+
+    static int pitch(Train train) {
+        return N700S.is(train) ? J_PITCH : PITCH;
+    }
+
     public static boolean linked(Carriage carriage) {
         if (carriage == null || carriage.train == null) return false;
         var cars = carriage.train.carriages;
-        if (cars.size() <= UNIT || (carriage != cars.get(UNIT - 1) && carriage != cars.get(UNIT))) return false;
-        return E5.number(cars.get(UNIT - 1)) == UNIT && E5.number(cars.get(UNIT)) == 1;
+        int span = unit(carriage.train);
+        if (cars.size() <= span || (carriage != cars.get(span - 1) && carriage != cars.get(span))) return false;
+        return span == J_UNIT
+            ? N700S.number(cars.get(span - 1)) == J_UNIT && N700S.number(cars.get(span)) == 1
+            : E5.number(cars.get(span - 1)) == UNIT && E5.number(cars.get(span)) == 1;
+    }
+
+    public static boolean jRescue(Train train) {
+        return N700S.is(train) && train.carriages.size() > J_UNIT && linked(train.carriages.get(J_UNIT));
     }
 
     static int nextNumber(Carriage previous) {
         if (previous == null) return 1;
-        int size = previous.train.carriages.size();
-        if (size < 1 || size >= 2 * UNIT || !ordered(previous.train)) return 0;
-        return size % UNIT + 1;
+        int size = previous.train.carriages.size(), span = unit(previous.train);
+        if (size < 1 || size >= 2 * span || !ordered(previous.train)) return 0;
+        return size % span + 1;
     }
 
     private static boolean ordered(Train train) {
+        int span = unit(train);
         for (int i = 0; i < train.carriages.size(); i++) {
-            if (E5.number(train.carriages.get(i)) != i % UNIT + 1) return false;
+            var car = train.carriages.get(i);
+            if ((span == J_UNIT ? N700S.number(car) : E5.number(car)) != i % span + 1) return false;
         }
         return true;
     }
 
     static boolean ready(Carriage last, ItemStack item) {
-        if (last == null || last.train == null || !E5.accepts(1, item)) return false;
+        if (last == null || last.train == null) return false;
         var train = last.train;
-        if (train.carriages.size() != UNIT || train.carriages.getLast() != last || !ordered(train)
+        int span = unit(train);
+        if (span == J_UNIT ? !N700S.accepts(1, item) : !E5.accepts(1, item)) return false;
+        if (train.carriages.size() != span || train.carriages.getLast() != last || !ordered(train)
                 || !stationary(train)) return false;
         var tail = last.anyAvailableEntity();
-        return tail != null && E235Layout.isReversed(tail.getContraption())
+        return tail != null && tail.getContraption() != null && E235Layout.isReversed(tail.getContraption())
             && E235Layout.doorOpen(tail.getContraption(), COVER) && cover(tail, 0) >= 1;
     }
 
@@ -161,51 +193,71 @@ public final class E5Coupling {
 
     static InteractionResult release(CarriageContraptionEntity target, Player owner) {
         var member = target.getCarriage();
+        boolean j = N700S.number(member) != 0;
+        int span = j ? J_UNIT : UNIT;
+        String message = j ? "n700s_" : "e5_";
         if (!(target.level() instanceof ServerLevel world) || !linked(member) || owner.isSpectator()
                 || !owner.mayBuild() || (!owner.isCreative() && !owner.getUUID().equals(member.train.owner))
-                || !stationary(member.train) || !ordered(member.train) || member.train.carriages.size() > 2 * UNIT) {
-            return E235CarItem.fail(owner, "e5_release");
+                || !stationary(member.train) || !ordered(member.train) || member.train.carriages.size() > 2 * span) {
+            return E235CarItem.fail(owner, message + "release");
         }
         var train = member.train;
-        var tail = train.carriages.get(UNIT - 1);
+        var tail = train.carriages.get(span - 1);
+        var tailEntity = tail.anyAvailableEntity();
+        if (tailEntity == null) {
+            var saved = ((E235CarriageAccess) tail).createrealtrain$savedEntity();
+            if (saved == null || !saved.getCompound("Contraption").getCompound("Blocks").contains("BlockList", Tag.TAG_LIST))
+                return E235CarItem.fail(owner, message + "release");
+        } else if (tailEntity.level() != world || tailEntity.isRemoved()
+                || Shinkansen.number(tailEntity.getContraption()) != Shinkansen.number(tail)) {
+            return E235CarItem.fail(owner, message + "release");
+        }
         // Preflight every saved rider and stock body before changing any entity or inventory.
-        // A 20-car train is longer than the normal simulation distance.
+        // A rescue train is longer than the normal simulation distance.
         var items = new ArrayList<ItemStack>();
         var entities = new ArrayList<CarriageContraptionEntity>();
-        for (int index = UNIT; index < train.carriages.size(); index++) {
+        for (int index = span; index < train.carriages.size(); index++) {
             var unit = train.carriages.get(index);
             var saved = (E235CarriageAccess) unit;
             var car = unit.anyAvailableEntity();
             if (!saved.createrealtrain$savedPassengers().isEmpty()
                     || car != null && (car.level() != world || car.isVehicle() || car.isRemoved()
-                    || E5.number(car.getContraption()) != E5.number(unit))) {
-                return E235CarItem.fail(owner, "e5_release");
+                    || Shinkansen.number(car.getContraption()) != Shinkansen.number(unit))) {
+                return E235CarItem.fail(owner, message + "release");
             }
             if (car != null) entities.add(car);
-            ItemStack item = car == null ? savedStock(unit, saved.createrealtrain$savedEntity(), world) : E235Recovery.stock(car);
-            if (item.isEmpty()) return E235CarItem.fail(owner, "e5_release");
-            items.add(item);
+            // A damaged item component must not produce a partial rescue or a detach.
+            try {
+                ItemStack item = car == null ? savedStock(unit, saved.createrealtrain$savedEntity(), world) : E235Recovery.stock(car);
+                if (item.isEmpty()) return E235CarItem.fail(owner, message + "release");
+                items.add(item);
+            } catch (RuntimeException malformed) {
+                com.mojang.logging.LogUtils.getLogger().warn("Cannot recover car {} from train {}", index + 1, train.id, malformed);
+                return E235CarItem.fail(owner, message + "release");
+            }
         }
-        var at = target.toGlobalVector(E235Layout.point(target.getContraption(), 0, 1.85, -24.2), 1);
+        var at = target.toGlobalVector(E235Layout.point(target.getContraption(), 0, 1.85, j ? -J_FACE : -24.2), 1);
         E235Formation.detachRescue(world, train);
         entities.forEach(CarriageContraptionEntity::discard);
-        var tailEntity = tail.anyAvailableEntity();
         if (tailEntity != null) E235Interaction.setDoor(tailEntity, COVER, false);
-        else closeSavedCover(tail);
-        world.playSound(null, at.x, at.y, at.z, E235Sounds.E5_COUPLE.get(), SoundSource.NEUTRAL, .8f, .86f);
+        else {
+            closeSavedCover(tail);
+            if (j) E235Interaction.holdDepartureUntil(train, world.getGameTime() + J_CLOSE_TICKS);
+        }
+        world.playSound(null, at.x, at.y, at.z, (j ? E235Sounds.N700S_UNCOUPLE : E235Sounds.E5_COUPLE).get(), SoundSource.NEUTRAL, .8f, j ? 1 : .86f);
         items.forEach(owner.getInventory()::placeItemBackInInventory);
-        owner.displayClientMessage(Component.translatable("message.create_real_trains.e5_detached", items.size()), true);
+        owner.displayClientMessage(Component.translatable("message.create_real_trains." + message + "detached", items.size()), true);
         return InteractionResult.CONSUME;
     }
 
-    // A player can stand at the E523 half of the coupler while the opposite
+    // A player can stand at the second cab while the opposite
     // cab is outside simulation range. Leave its other doors and riders alone.
     private static void closeSavedCover(Carriage tail) {
         var saved = ((E235CarriageAccess) tail).createrealtrain$savedEntity();
         var blocks = saved.getCompound("Contraption").getCompound("Blocks");
         var palette = blocks.getList("Palette", Tag.TAG_COMPOUND);
         var entries = blocks.getList("BlockList", Tag.TAG_COMPOUND);
-        var cells = E235Layout.e5(UNIT).doorCells.get(COVER);
+        var cells = E235Layout.e5(Shinkansen.number(tail)).doorCells.get(COVER);
         for (int i = 0; i < entries.size(); i++) {
             var entry = entries.getCompound(i);
             var pos = BlockPos.of(entry.getLong("Pos")).offset(0, 0, E5.BOGEY_SPACING);
@@ -225,7 +277,8 @@ public final class E5Coupling {
         flags.remove(MOTION);
     }
 
-    private static ItemStack savedStock(Carriage car, CompoundTag saved, ServerLevel world) {
+    static ItemStack savedStock(Carriage car, CompoundTag saved, ServerLevel world) {
+        if (saved == null) return ItemStack.EMPTY;
         var blocks = saved.getCompound("Contraption").getCompound("Blocks");
         var palette = blocks.getList("Palette", Tag.TAG_COMPOUND);
         var entries = blocks.getList("BlockList", Tag.TAG_COMPOUND);
@@ -233,11 +286,16 @@ public final class E5Coupling {
             var block = entries.getCompound(i);
             if (!palette.getCompound(block.getInt("State")).getString("Name").equals("create_real_trains:e235_body")) continue;
             var data = block.getCompound("Data");
-            if (E5.number(data) != E5.number(car)) return ItemStack.EMPTY;
-            var item = new ItemStack(E5.item(E5.number(car)));
+            int key = Shinkansen.number(car);
+            if (key == 0 || Shinkansen.number(data) != key) return ItemStack.EMPTY;
+            var item = new ItemStack(Shinkansen.item(key));
             MediaLink.copyToItem(MediaLink.displaySource(car.train, data), item);
             PosterAds.copyToItem(car.leadingBogey().bogeyData, item);
             E5Stripe.pack(car, item);
+            if (Shinkansen.n700(key)) {
+                N700SSeats.pack(car, item);
+                N700S.packCab(car, item, world.registryAccess());
+            }
             E5Baggage.pack(car, item, world.registryAccess());
             return item;
         }

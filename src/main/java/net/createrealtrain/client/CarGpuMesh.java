@@ -29,7 +29,8 @@ import org.lwjgl.opengl.GL11;
 @EventBusSubscriber(modid="create_real_trains", value=Dist.CLIENT, bus=EventBusSubscriber.Bus.MOD)
 public final class CarGpuMesh {
     private static final boolean ENABLED = !Boolean.getBoolean("createrealtrain.disableCarVbo");
-    private static final int BUDGET = 64 << 20;
+    // One 16-car J set can keep all high-detail sections in view during a fly-by.
+    private static final int BUDGET = 128 << 20;
     private static final IdentityHashMap<CarMesh.Batch,VertexBuffer> BUFFERS = new IdentityHashMap<>();
     private static ShaderInstance shader, e5Shader;
     private static int residentBytes;
@@ -103,6 +104,17 @@ public final class CarGpuMesh {
 
     static boolean draw(CarMesh.Batch batch, PoseStack.Pose pose, RenderType surface, Vec3 eye,
                         int light, int cabinLight, int finish, float[] snow) {
+        return draw(batch,pose,surface,eye,light,cabinLight,finish,snow,null);
+    }
+
+    static boolean draw(CarMesh.Batch batch, PoseStack.Pose pose, RenderType surface, Vec3 eye,
+                        int light, int cabinLight, int finish, float[] snow, N700SFinish probe) {
+        return draw(batch,pose,surface,eye,light,cabinLight,finish,snow,probe,0,0);
+    }
+
+    static boolean draw(CarMesh.Batch batch, PoseStack.Pose pose, RenderType surface, Vec3 eye,
+                        int light, int cabinLight, int finish, float[] snow, N700SFinish probe,
+                        float edge, float keepSide) {
         ShaderInstance shader = snow == null ? CarGpuMesh.shader : e5Shader;
         if (shader == null) return false;
         int layer = batch.layer();
@@ -124,8 +136,13 @@ public final class CarGpuMesh {
                 LightTexture.block(cabinLight),LightTexture.sky(cabinLight));
             shader.safeGetUniform("CarEye").set((float)eye.x,(float)eye.y,(float)eye.z,(float)layer);
             if (snow != null) {
+                shader.safeGetUniform("Pocket").set(edge,keepSide);
                 shader.safeGetUniform("CarSnow").set(snow[0],snow[1],snow[2],snow[3]);
                 shader.safeGetUniform("CarSnowEnd").set(snow[4]);
+                if (probe != null) {
+                    shader.safeGetUniform("Coat").set(1f,probe.day,probe.roof,probe.wet);
+                    shader.safeGetUniform("Wayside").set(probe.groundR,probe.groundG,probe.groundB,probe.phase);
+                } else shader.safeGetUniform("Coat").set(0f,0f,0f,0f);
             } else shader.safeGetUniform("CarPaint").set(((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,
                 finish==0 || paint==null ? 0f : (finish&E235Variant.RAPID)!=0 ? 2f : 1f);
             if (paint!=null) shader.safeGetUniform("CarWhite").set(paint.whiteU,paint.whiteV);

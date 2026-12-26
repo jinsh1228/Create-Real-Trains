@@ -52,7 +52,9 @@ public final class OnboardSystems {
     public static void register(IEventBus bus) {
         bus.addListener(OnboardSystems::packets);
         NeoForge.EVENT_BUS.addListener(E235PaLibrary::starting);
+        NeoForge.EVENT_BUS.addListener(E5PaLibrary::starting);
         NeoForge.EVENT_BUS.addListener(OnboardAnnouncements::commands);
+        NeoForge.EVENT_BUS.addListener(E5Announcements::commands);
         NeoForge.EVENT_BUS.addListener(AtosLibrary::starting);
         NeoForge.EVENT_BUS.addListener(AtosCommands::register);
         NeoForge.EVENT_BUS.addListener(StationVoices::start);
@@ -113,6 +115,7 @@ public final class OnboardSystems {
 
     private static void stopped(ServerStoppedEvent event) {
         StationVoices.stop();
+        E5Announcements.clear();
         ACTIVE.clear();
         DISPLAYS.clear();
     }
@@ -196,7 +199,8 @@ public final class OnboardSystems {
                     && ScheduleSigns.of(train.runtime).directionStations().isEmpty()) {
                 route=new DestinationNames.Route(route.current(),route.next(),info.stops().getLast().name());
             }
-            if (!seibu) OnboardAnnouncements.tick(event.getServer(),train,route,info,next);
+            if (net.createrealtrain.E5.is(train)) E5Announcements.tick(event.getServer(), train, route, info, next);
+            else if (!seibu) OnboardAnnouncements.tick(event.getServer(),train,route,info,next);
             var unitInfo = info;
             for (var carriage : train.carriages) {
                 if (net.createrealtrain.E5.number(carriage) == 1)
@@ -222,7 +226,7 @@ public final class OnboardSystems {
                         reading.flowerSince = level.getGameTime();
                         reading.flowerMonth = flowers;
                     }
-                    float velocity = (float) (net.createrealtrain.E5.number(carriage) != 0 && train.speed < 0 ? -speed : speed);
+                    float velocity = (float) (net.createrealtrain.Shinkansen.number(carriage) != 0 && train.speed < 0 ? -speed : speed);
                     var packet = new State(car.getId(), velocity, route,
                         net.createrealtrain.E235Power.collectorHeight(car),posters,flowers,reading.flowerSince,cabLights,unitInfo,
                         seibu || E235Layout.isCoach(car.getContraption()) ? null : CabReading.sample(train,car,cabLights),

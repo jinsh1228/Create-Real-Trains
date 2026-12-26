@@ -97,7 +97,7 @@ public final class MasconHud {
     /** Everything the panel shows, already rounded to what is visible, so equal frames reuse the texture. */
     private record Frame(int width, int height, double scale, String language, int speed, int limit, int allowed, int ats, int notch, int reverser,
             double voltage, double kilowatts, double regeneration, double fullScale, String device, boolean waiting, boolean tasc,
-            int mainReservoir, int brakeCylinder, boolean compressor) { }
+            int mainReservoir, int brakeCylinder, boolean compressor, boolean atc) { }
 
     /** The rows at the upper right; a missing figure is Integer.MIN_VALUE. The grade is in tenths per mille. */
     /** How far through its flash the next limit is, from 0 to 1, and when that was. */
@@ -230,7 +230,7 @@ public final class MasconHud {
             (int)Math.round(velocity * 10), (int)Math.round(limit), (int)Math.min(Math.round(limit), Math.floor(Math.max(0, pattern))), ats,
             notch, reverser, round(voltage, 10), round(watts, 1000) / 1000,
             round(recovered, 1000) / 1000, fullScale, device, waiting, MasconClientConfig.TASC.get(),
-            kpa(mainReservoir), kpa(brakeCylinder), compressor);
+            kpa(mainReservoir), kpa(brakeCylinder), compressor, atcCab(mc));
         long now = System.nanoTime();
         if (painted == null || !frame.equals(painted) && now - paintedAt >= 33_000_000L) {
             paint(frame);
@@ -247,10 +247,20 @@ public final class MasconHud {
     }
 
     /** Window pixels to a GUI unit of the HUD: the GUI scale times hudScale, or less where the panel would not fit. */
+    private static boolean atcCab(Minecraft mc) {
+        return mc.player != null && mc.player.getVehicle() instanceof
+            com.simibubi.create.content.trains.entity.CarriageContraptionEntity car
+            && car.getContraption() != null
+            && net.createrealtrain.Shinkansen.cab(net.createrealtrain.Shinkansen.number(car.getContraption()));
+    }
+
     private static double scale(GuiGraphics g) {
         // Stay left of the 182-wide hotbar and the hearts above it.
         double fit = Math.min(((g.guiWidth() - 182) / 2d - 12) / WIDTH, (g.guiHeight() - 16d) / HEIGHT);
-        return Minecraft.getInstance().getWindow().getGuiScale() * Math.max(.35, Math.min(MasconClientConfig.HUD_SCALE.get(), fit));
+        // Leave the in-world speed tape visible at the driver's normal viewing angle.
+        var mc = Minecraft.getInstance();
+        if (atcCab(mc) && mc.options.getCameraType().isFirstPerson()) fit = Math.min(fit, g.guiHeight() * .225 / HEIGHT);
+        return mc.getWindow().getGuiScale() * Math.max(.35, Math.min(MasconClientConfig.HUD_SCALE.get(), fit));
     }
 
     /**
@@ -433,7 +443,7 @@ public final class MasconHud {
         }
         // Speed and power change on most repaints while the train runs, so they are painted over a kept image of everything else.
         Frame still = new Frame(width, height, frame.scale(), frame.language(), 0, frame.limit(), frame.allowed(), frame.ats(), frame.notch(),
-            frame.reverser(), 0, 0, 0, 0, frame.device(), frame.waiting(), frame.tasc(), 0, 0, false);
+            frame.reverser(), 0, 0, 0, 0, frame.device(), frame.waiting(), frame.tasc(), 0, 0, false, frame.atc());
         if (!still.equals(backdropFor)) {
             Arrays.fill(pixels(backdrop), 0);
             Graphics2D g = pen(backdrop, frame.scale());
@@ -732,7 +742,7 @@ public final class MasconHud {
         g.setTransform(upright);
         lamp(g, "TASC", x + 40, y, frame.tasc() ? REGENERATION : DIM, 0);
         // In the free corner above the handle column: dim without a working unit, green standing by, red while it brakes, amber cut out.
-        lamp(g, "ATS", x, y - 91, frame.ats() == 3 ? LIMIT : frame.ats() == 2 ? EMERGENCY : frame.ats() == 1 ? REGENERATION : DIM, .5);
+        lamp(g, frame.atc() ? "ATC" : "ATS", x, y - 91, frame.ats() == 3 ? LIMIT : frame.ats() == 2 ? EMERGENCY : frame.ats() == 1 ? REGENERATION : DIM, .5);
         text(g, MasconClient.text(frame.waiting() ? "waiting" : frame.device()).getString(), x + 40, y + 13, 4.5, frame.waiting() ? LIMIT : MUTED, 0, false);
     }
 

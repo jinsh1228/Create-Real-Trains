@@ -31,13 +31,20 @@ class E5FieldAudioTest {
     }
 
     private static short[] render(double speed, double load, boolean brake, boolean inside, long pass) {
+        return render(speed, load, brake, inside, pass, 1);
+    }
+
+    private static short[] render(double speed, double load, boolean brake, boolean inside, long pass, double gain) {
+        return render(new Control(speed, load, load > 0, brake), inside, pass, gain);
+    }
+
+    private static short[] render(Control control, boolean inside, long pass, double gain) {
         var event = new E5PassBy();
         if (pass > 0) {
             event.track(26, 80, false);
             event.track(22, 80, false);
         }
-        var stream = new E5DriveStream(() -> new Control(speed, load, load > 0, brake),
-                () -> 1, () -> inside ? 1 : 0, event);
+        var stream = new E5DriveStream(() -> control, () -> gain, () -> inside ? 1 : 0, event);
         short[] out = new short[24000 * 2];
         for (int i = 0; i < out.length;) {
             var b = stream.read(Math.min(1274, (out.length - i) * 2)).asShortBuffer();
@@ -61,6 +68,79 @@ class E5FieldAudioTest {
     void stationaryIsSilentAndCoastingIsAudible() {
         assertEquals(0, power(render(0, 1, false, false, 0), 0, 48000));
         assertTrue(power(render(12, 0, false, false, 0), 5000, 48000) > 100);
+    }
+
+    @Test
+    void motorVolumeDoesNotMuteCoastingWind() {
+        var coast = render(83.33, 0, false, true, 0);
+        assertArrayEquals(coast, render(83.33, 0, false, true, 0, 0));
+        assertTrue(power(coast, 8000, 48000) > 4_000_000);
+        var powerOn = render(24, .85, false, true, 0);
+        var muted = render(24, .85, false, true, 0, 0);
+        assertTrue(power(powerOn, 8000, 48000) > power(muted, 8000, 48000));
+        for (short sample : render(88.89, 1, false, false, 1, 2)) {
+            assertTrue(Math.abs((int) sample) < 32200);
+        }
+    }
+
+    // Measure the motor alone after speed/load smoothing has settled. The paired
+    // render cancels rolling, wind and friction even at the highest test speed.
+    private static double line(short[] on, short[] off, double hz) {
+        double real = 0, imaginary = 0;
+        for (int i = 0; i < 24000; i++) {
+            double phase = Math.TAU * i / 24000;
+            double sample = (on[i + 24000] - off[i + 24000]) * (1 - Math.cos(phase));
+            real += sample * Math.cos(phase * hz);
+            imaginary += sample * Math.sin(phase * hz);
+        }
+        // Double the positive-frequency coefficient to recover the sinusoid's peak amplitude.
+        return 2 * Math.hypot(real, imaginary) / 24000;
+    }
+
+    private static void checkPeaks(double kmh, boolean brake, double... frequencies) {
+        var state = new Control(kmh / 3.6, 1, true, brake);
+        var on = render(state, true, 0, 1);
+        var off = render(state, true, 0, 0);
+        for (double hz : frequencies) {
+            double peak = line(on, off, hz);
+            assertTrue(peak > 300 && peak > 3 * Math.max(line(on, off, hz - 5), line(on, off, hz + 5)),
+                    kmh + " km/h, " + hz + " Hz: " + peak);
+        }
+    }
+
+    @Test
+    void u1LaunchAndRegenerativeDescentFollowDifferentCurves() {
+        checkPeaks(14, false, 130.08);
+        checkPeaks(23.35, false, 214.8);
+        checkPeaks(24, true, 215.55, 642.5);
+        checkPeaks(18, true, 177.47, 594.8);
+        checkPeaks(15, true, 144.14, 553.5);
+    }
+
+    @Test
+    void u19PairedBandsTrackSpeedAndElectricalSupply() {
+        checkPeaks(200, false, 738.72, 1884.74);
+        checkPeaks(215, false, 792.82);
+        checkPeaks(220, false, 2064.56);
+        checkPeaks(200, true, 738.72, 1884.74);
+        for (double kmh : new double[]{18, 200}) {
+            var noSupply = new Control(kmh / 3.6, 1, true, true, 0);
+            assertArrayEquals(render(noSupply, true, 0, 0), render(noSupply, true, 0, 1));
+        }
+    }
+
+    @Test
+    void exteriorCrewAndPartitionHaveSeparateRecordings() throws java.io.IOException {
+        var samples = new java.util.HashSet<Integer>();
+        for (String name : new String[]{"open", "close", "crew_open", "crew_close", "interior_open", "interior_close"}) {
+            try (var stream = getClass().getResourceAsStream("/assets/create_real_trains/sounds/e5/" + name + ".ogg")) {
+                assertNotNull(stream, name);
+                byte[] data = stream.readAllBytes();
+                assertTrue(data.length > 4096, name);
+                assertArrayEquals(new byte[] {'O', 'g', 'g', 'S'}, java.util.Arrays.copyOf(data, 4));
+                assertTrue(samples.add(java.util.Arrays.hashCode(data)), name);
+            }
+        }
     }
 
     @Test

@@ -65,7 +65,9 @@ final class TrainVisionCycle {
                            ServiceInformation.Screen bulletin) {
         int page = (int)(age / 240 % 4);
         // Forced service bulletins and interruptions still take precedence on final approach.
-        if (bulletin.visible(stage == Stage.ARRIVING ? 1 : page)) return Content.INFORMATION;
+        // Leave the first page of each leg for the route or transfer map. On
+        // short legs a recurring delay used to replace every departure page.
+        if (bulletin.visible(stage == Stage.ARRIVING || page == 0 ? 1 : page)) return Content.INFORMATION;
         if (stage == Stage.ARRIVING) {
             if (side == Side.UNKNOWN) return transfers ? Content.TRANSFER : stops ? (loop ? Content.CLOSE : Content.LINEAR) : Content.NOTICE;
             return transfers && page % 2 == 1 ? Content.PLATFORM : Content.DOORS;

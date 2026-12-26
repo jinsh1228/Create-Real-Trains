@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
@@ -41,7 +42,11 @@ import net.createtraincontrol.train.TrainTraction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -49,7 +54,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ChestMenu;
@@ -60,11 +69,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.LoggerFactory;
@@ -74,6 +84,64 @@ import org.slf4j.LoggerFactory;
 public final class E5GameTests {
     private static final int MASS = 453_500;
     private static final int WATTS = 9_600_000;
+
+    @GameTest(template = "test_empty")
+    public static void e5LegacyDoorsSurviveBothLoads(GameTestHelper h) {
+        for (int n : new int[]{1,2,10}) {
+            var layout = E235Layout.e5(n);
+            int shift = n == 10 ? -E5.BOGEY_SPACING : 0;
+            var fixture = new CarriageContraption(n == 10 ? Direction.NORTH : Direction.SOUTH);
+            fixture.anchor = BlockPos.ZERO;
+            var origin = E5.ORIGIN.offset(0,0,shift);
+            var tag = new CompoundTag();
+            tag.putInt(E5.CAR, n);
+            tag.putBoolean("MotorCoach", E5.motor(n));
+            fixture.bounds = new AABB(origin);
+            fixture.getBlocks().put(origin,new StructureBlockInfo(origin,E235Stock.BODY.get().defaultBlockState(),tag));
+            layout.previousDeckProfiles.forEach((key,profile) -> {
+                if (profile < 0) return;
+                var pos = key.offset(0,0,shift);
+                var state = E235Stock.CELL.get().defaultBlockState().setValue(E235CellBlock.PROFILE,profile);
+                fixture.getBlocks().put(pos,new StructureBlockInfo(pos,state,null));
+                fixture.bounds = fixture.bounds.minmax(new AABB(pos));
+            });
+            var world = h.getLevel();
+            Contraption read = fixture;
+            for (int pass = 0; pass < 2; pass++) {
+                read = Contraption.fromNBT(world,read.writeNBT(world.registryAccess(),false),false);
+                h.assertTrue(E5.number(read)==n, "Preserve car marker on car " + n);
+                for (var key : layout.previousDeckProfiles.keySet()) {
+                    var cell = layout.cells.get(key);
+                    var block = read.getBlocks().get(key.offset(0,0,shift));
+                    h.assertTrue(cell == null ? block == null : block != null
+                            && block.state().getValue(E235CellBlock.PROFILE) == cell.palette,
+                            "Upgraded E5 deck " + n + " at " + key + " after read " + pass);
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void e5InteriorDoorsAndExteriorSeparation(GameTestHelper h) {
+        for (int n = 1; n <= 10; n++) {
+            var plan = E235Layout.e5(n);
+            for (int id : new int[]{13, 14}) {
+                double x = E5InteriorLayout.aisle(n), z = E5InteriorLayout.divider(n, id);
+                h.assertTrue(!plan.doorCells.get(id).isEmpty() && E5AutomaticDoors.senses(n,id,x,2,z-2)
+                        && E5AutomaticDoors.senses(n,id,x,2,z+2)
+                        && !E5AutomaticDoors.senses(n,id,x+2.7,2,z)
+                        && !E5AutomaticDoors.senses(n,id,x,6,z), "Saloon approach on car " + n);
+            }
+            h.assertTrue(E5AutomaticDoors.automatic(n,10) == E5.motor(n)
+                    && E5AutomaticDoors.automatic(n,11) && !E5AutomaticDoors.automatic(n,12)
+                    && !E5AutomaticDoors.automatic(n,8) && !E5AutomaticDoors.automatic(n,9),
+                    "Sensors exclude crew access and the nose hatch on " + n);
+        }
+        h.assertTrue(E235DoorCycle.e5Position(false, 1, 25) == 1
+                && E235DoorCycle.e5Position(false, 1, 31) < 1, "PA finishes before the leaf starts closing");
+        h.succeed();
+    }
 
     @GameTest(template = "test_empty")
     public static void e5TractionCurveSurvivesReload(GameTestHelper h) {
@@ -695,10 +763,21 @@ public final class E5GameTests {
             h.assertTrue(wire()
                     && E235Power.setCar(train, driver, 7, true) && RailPower.voltage(train) > 24_000,
                     "Restore the dedicated overhead line");
+            for (int n = 1; n <= 10; n++) {
+                var c = entity(n);
+                int mask = E235Interaction.interiorDoorMask(c.getCarriage());
+                h.assertTrue((mask & 0x6c00) == 0x6c00 && (mask & 0x300) == 0,
+                        "Fitted gangways allow walking through the complete set on car " + n);
+                for (int id : new int[]{10,11,13,14}) {
+                    E235Interaction.setDoor(c, id, true);
+                    h.assertTrue(E235Layout.doorOpen(c.getContraption(), id), "Open cabin door " + id + " on car " + n);
+                    E235Interaction.setDoor(c, id, false);
+                }
+            }
             for (int n : new int[]{1, 5, 9, 10}) {
                 var car = entity(n);
                 E235Interaction.setPassengerDoors(car, 0xff);
-                h.assertTrue(E235Interaction.passengerMask(car) == (n == 5 ? 0x33 : 0x11),
+                h.assertTrue(E235Interaction.passengerMask(car) == (n == 1 || n == 5 ? 0x33 : 0x11),
                         "Only fitted passenger doors respond on car " + n);
             }
         }
@@ -722,17 +801,19 @@ public final class E5GameTests {
             initialZ = cab.getZ();
             desk = E235Layout.controlPosition(cab.getContraption());
             driver.setPos(cab.toGlobalVector(desk.getCenter(), 1));
+            h.assertTrue(E5Riding.sit(cab, driver, cab.getContraption().getSeats().size() - 1)
+                    && E5Riding.driver(cab, driver), "Take the E523 driver seat");
             h.assertTrue(cab.startControlling(desk, driver), "Engage E5 driving desk");
             cab.setControllingPlayer(driver.getUUID());
         }
 
         void keyOpen() {
-            driver.setPos(cab.toGlobalVector(desk.getCenter(), 1));
+            cab.positionRider(driver);
             TrainMascon.doors(driver, cab, desk);
         }
 
         void keyClose() {
-            h.assertTrue(E235Interaction.passengerMask(cab) == 0x11
+            h.assertTrue(E235Interaction.passengerMask(cab) == 0x33
                     && E235Interaction.passengerMask(entity(5)) == 0x33
                     && TrainTraction.state(train).release.keptOpen(), "Driver key opens E5 doors between stations");
             TrainMascon.doors(driver, cab, desk);
@@ -752,7 +833,8 @@ public final class E5GameTests {
                         "No repainting or dye consumption while driving");
             }
             charge();
-            driver.setPos(cab.toGlobalVector(desk.getCenter(), 1));
+            cab.positionRider(driver);
+            if (tick == 555) checkMovingSeats();
             int notch = tick == 423 ? 0 : tick < 605 ? 5 : -8;
             TrainMascon.receive(driver, new MasconInputPacket(cab.getId(), desk, notch, 1, false, tick, false));
             var session = TrainMascon.session(train);
@@ -765,6 +847,24 @@ public final class E5GameTests {
             }
         }
 
+        void checkMovingSeats() {
+            h.assertTrue(train.speed > 0 && E5Riding.driver(cab, driver), "Driver in motion");
+            var body = cab.getContraption();
+            var feet = E5Riding.feet(cab, driver, 1);
+            var roof = E235Layout.point(body, -.55, 5.59, -7.42);
+            h.assertTrue(feet != null && feet.distanceTo(driver.position()) < .001
+                    && cab.toLocalVector(feet, 1).add(0, driver.getBbHeight(), 0).y < roof.y - .1,
+                    "Driver model stays below the E523 ceiling");
+            var rider = h.makeMockPlayer(GameType.SURVIVAL);
+            var gran = entity(10);
+            h.assertTrue(!E5Riding.sit(cab, rider, body.getSeats().size() - 1), "Cannot displace an occupied driver");
+            h.assertTrue(E5Riding.sit(gran, rider, 0) && E5Riding.sit(gran, rider, 1)
+                    && gran.getContraption().getSeats().get(1).equals(gran.getContraption().getSeatOf(rider.getUUID()))
+                    && !E5Riding.driver(gran, rider) && rider.getVehicle() == gran,
+                    "Change GranClass seats while moving without a dismount");
+            rider.stopRiding();
+        }
+
         void schedule() {
             double distance = initialZ - cab.getZ();
             LoggerFactory.getLogger(E5GameTests.class).info("E5 PHYSICAL peak={} km/h, travel={} m, regenShare={}",
@@ -774,6 +874,7 @@ public final class E5GameTests {
             h.assertTrue(regenerated && maxRegenShare > 0 && E235Power.energized(train), "Regenerative service braking");
             TrainMascon.remove(train.id);
             cab.setControllingPlayer(null);
+            driver.stopRiding();
             autoZ = cab.getZ();
             // As in RailwayNavigationGameTests, install a station point in the forward edge direction.
             // Travel a copy to place it 32 m ahead even when a graph node splits the approach.
@@ -829,7 +930,7 @@ public final class E5GameTests {
                     && Math.abs(autoZ - cab.getZ() - 32) < .5
                     && TrainMascon.session(train) == null && !train.derailed,
                     "The real timetable and navigation stop the driverless E5 on target");
-            h.assertTrue(E235Interaction.passengerMask(cab) == 0x11 && E235Interaction.passengerMask(entity(5)) == 0x33,
+            h.assertTrue(E235Interaction.passengerMask(cab) == 0x33 && E235Interaction.passengerMask(entity(5)) == 0x33,
                     "The station opens the fitted passenger doors after arrival");
             LoggerFactory.getLogger(E5GameTests.class).info("E5 SCHEDULE arrived after {} ticks, travel={} m",
                     journeyTicks - dwellTicks + 1, autoZ - cab.getZ());
@@ -850,12 +951,20 @@ public final class E5GameTests {
         }
     }
 
-    private static final class Driver extends FakePlayer {
+    // NeoForge's FakePlayer refuses every startRiding call. Use the real player mount
+    // path with a disconnected client so both the seat map and vehicle must agree.
+    private static final class Driver extends ServerPlayer {
         String message = "";
         Driver(ServerLevel level) {
-            super(level, new GameProfile(UUID.randomUUID(), "E5-QA"));
+            super(level.getServer(), level, new GameProfile(UUID.randomUUID(), "E5-QA"), ClientInformation.createDefault());
+            connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND),
+                    this, CommonListenerCookie.createInitial(getGameProfile(), false)) {
+                @Override public void send(Packet<?> packet) {}
+                @Override public void send(Packet<?> packet, PacketSendListener listener) {}
+            };
         }
-        // FakePlayer normally declines menus. Run the actual server-side provider without a network client.
+        @Override public boolean isFakePlayer() { return true; }
+        // Run the actual server-side menu provider without a network client.
         @Override public OptionalInt openMenu(MenuProvider provider, Consumer<RegistryFriendlyByteBuf> extra) {
             var opened = provider.createMenu(1, getInventory(), this);
             if (opened == null) return OptionalInt.empty();

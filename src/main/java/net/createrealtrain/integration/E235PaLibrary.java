@@ -108,6 +108,11 @@ final class E235PaLibrary {
     }
 
     static Sequence compose(Program program, Map<String,String> slots, java.util.function.Function<String,AudioClip> lookup) {
+        return compose(program, slots, lookup, clips);
+    }
+
+    static Sequence compose(Program program, Map<String,String> slots, java.util.function.Function<String,AudioClip> lookup,
+                            Map<String,AudioClip> recordings) {
         List<Part> parts=new ArrayList<>();
         double seconds=0;
         for (Step step:program.steps) {
@@ -119,7 +124,7 @@ final class E235PaLibrary {
             if (key.startsWith("@")) {
                 var id=slots.getOrDefault(key,"");
                 clip=id.isEmpty()?null:lookup.apply(id);
-            } else clip=clips.get(key);
+            } else clip=recordings.get(key);
             if (clip==null) throw new IllegalArgumentException("CTCSの単語音声が未登録です　"+key);
             if (!parts.isEmpty() && step.gapMs>0) {
                 parts.add(Part.pause(step.gapMs));

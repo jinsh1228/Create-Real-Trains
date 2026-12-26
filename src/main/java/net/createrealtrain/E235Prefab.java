@@ -35,7 +35,7 @@ final class E235Prefab extends CarriageContraption {
         CompoundTag markerData = new CompoundTag();
         markerData.putInt("LayoutVersion", 5);
         if (car != 0) {
-            markerData.putInt(E5.CAR, car);
+            Shinkansen.write(markerData, car);
         }
         if (motor) markerData.putBoolean("MotorCoach", true);
         if (trailer) markerData.putBoolean(E235Layout.TRAILER_KEY, true);
@@ -50,6 +50,7 @@ final class E235Prefab extends CarriageContraption {
                 ? E235Stock.CONTROLS.get().defaultBlockState().setValue(ControlsBlock.FACING, Direction.SOUTH)
                     .setValue(ControlsBlock.OPEN,true).setValue(E235ControlsBlock.COMPACT,true).setValue(E235ControlsBlock.SCALED,true)
                     .setValue(E235ControlsBlock.SEIBU,number!=0).setValue(E235ControlsBlock.SHINKANSEN, car != 0)
+                    .setValue(E235ControlsBlock.J_SERIES, Shinkansen.n700(car))
                 : E235Stock.CELL.get().defaultBlockState().setValue(E235CellBlock.PROFILE, cell.palette);
             if (linked && cell.door == E5Coupling.COVER)
                 state = state.setValue(E235CellBlock.OPEN, true);

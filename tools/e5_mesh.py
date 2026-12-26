@@ -38,7 +38,8 @@ class Palette:
         self.rgb = {}
         self.rects = {}
         self.image = Image.new("RGBA", (self.SIZE, self.SIZE))
-        self.x, self.y, self.row = 0, 4, 0
+        self.shelves = []
+        self.y = 4
 
     @staticmethod
     @lru_cache(maxsize=64)
@@ -55,13 +56,16 @@ class Palette:
         if key in self.rects:
             return self.rects[key]
         w, h = bitmap.size
-        if self.x+w+2 > self.SIZE:
-            self.x, self.y, self.row = 0, self.y+self.row, 0
-        assert self.y+h+2 <= self.SIZE and w+2 <= self.SIZE, "E5 decal sheet full"
-        x, y = self.x+1, self.y+1
+        shelf = min((s for s in self.shelves if s[0]+w+2 <= self.SIZE and h+2 <= s[2]),
+                    key=lambda s:s[2], default=None)
+        if shelf is None:
+            assert self.y+h+2 <= self.SIZE and w+2 <= self.SIZE, "E5 decal sheet full"
+            shelf = [0,self.y,h+2]
+            self.shelves.append(shelf)
+            self.y += h+2
+        x, y = shelf[0]+1, shelf[1]+1
         self.image.paste(bitmap, (x, y))
-        self.x += w+2
-        self.row = max(self.row,h+2)
+        shelf[0] += w+2
         self.rects[key] = ((x+.5)/self.SIZE, (y+.5)/self.SIZE,
                            (x+w-.5)/self.SIZE, (y+h-.5)/self.SIZE)
         return self.rects[key]
@@ -71,7 +75,7 @@ class Palette:
             self.image.putpixel((i%self.SIZE, i//self.SIZE), (*paint.to_bytes(3,"big"),255))
         path.parent.mkdir(parents=True, exist_ok=True)
         self.image.save(path,compress_level=9)
-        print(f"{path.name}: {len(self.rgb)} paints, {len(self.rects)} decals, {self.y+self.row}px high")
+        print(f"{path.name}: {len(self.rgb)} paints, {len(self.rects)} decals, {self.y}px high")
 
 
 
@@ -132,7 +136,7 @@ class Mesh:
             for face, normal, rgb in faces:
                 out += struct.pack(">bbb", *(round(127*c) for c in normal))
                 for corner, (x, y, z) in enumerate(face):
-                    if layer == 1 and group == "windshield":
+                    if layer == 1 and group in ("windshield", "cabside"):
                         # Light tint in the forward field of view (66/255 opacity).
                         u, v = 200.5/256, 2.5/128
                     elif layer == 1:

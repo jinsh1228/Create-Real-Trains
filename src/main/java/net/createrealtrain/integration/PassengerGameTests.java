@@ -166,6 +166,10 @@ public final class PassengerGameTests {
         var names=net.createtraincontrol.lcd.train.StationNames.get(h.getLevel().getServer());
         var main=DestinationNames.line(names,"山手線");
         var transfer=DestinationNames.line(names,"中央線");
+        h.assertTrue(DestinationNames.station(names,"駒込（快速3）").equals(DestinationNames.station(names,"駒込"))
+            && DestinationNames.station(names,"西日暮里（快速6）").en().equals("Nishi-Nippori")
+            && DestinationNames.station(names,"星見台（快速3）").ja().equals("星見台（快速3）"),
+            "The trial's platform keys never replace passenger station names or affect custom stations");
         var custom=DestinationNames.line(names,"臨海線 | Waterfront Line");
         h.assertTrue(main.text(true).equals("Yamanote Line") && transfer.text(true).equals("Chuo Line")
             && custom.text(true).equals("Waterfront Line") && custom.text(false).equals("臨海線"),"Line language");
@@ -178,6 +182,13 @@ public final class PassengerGameTests {
         var state=new ServiceInformation();
         var report=new Bulletin(Kind.DELAY,"中央線",10,ServiceInformation.Cause.from("signal_malfunction"));
         var first=state.advance(10,Kind.NORMAL,true,report);
+        var arriving=state.forDisplay(first.screen(),true);
+        h.assertTrue(TrainVisionCycle.content(5,Stage.ARRIVING,Side.HERE,false,false,true,arriving)==Content.DOORS
+            && TrainVisionCycle.content(0,Stage.RUNNING,Side.UNKNOWN,true,false,true,arriving)==Content.WIDE
+            && TrainVisionCycle.content(480,Stage.RUNNING,Side.UNKNOWN,true,false,true,arriving)==Content.INFORMATION,
+            "A network delay cannot hide door guidance or starve the departure map");
+        h.assertTrue(state.forDisplay(first.screen(),false).phase()==Phase.JAPANESE,
+            "Keep the bilingual update clock outside the approach");
         var updated=new Bulletin(Kind.DELAY,"中央線",11,report.cause());
         var second=state.advance(90,Kind.NORMAL,true,updated);
         h.assertTrue(first.chime() && !second.chime() && second.screen().english(false)
@@ -201,6 +212,8 @@ public final class PassengerGameTests {
         state.receive(delay);
         h.assertTrue(state.advance(0,Kind.NORMAL,false).screen()==ServiceInformation.OFF,"Emergency/dark override");
         var first=state.advance(5,Kind.NORMAL,true);
+        h.assertTrue(state.forDisplay(first.screen(),true).phase()==Phase.JAPANESE,
+            "Operator bulletins still override an arriving page");
         h.assertTrue(first.chime() && first.screen().phase()==Phase.JAPANESE && first.screen().visible(1)
             && !first.screen().english(true) && delay.route("X",false).equals("中央線"),"Initial update and first page");
         for (int t=10;t<75;t+=5) {

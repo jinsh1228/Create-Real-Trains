@@ -1,0 +1,119 @@
+{
+  "guiScale": 2,
+  "e5Trial": false,
+  "e5Slab": true,
+  "setup": [
+    "gamerule doDaylightCycle false",
+    "time set noon",
+    "weather clear 1200",
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "e5-door",
+      "camera": [
+        13.48,
+        -58.85,
+        12.75,
+        90,
+        4
+      ],
+      "verticalFov": 65,
+      "wait": 96,
+      "commandWait": 1,
+      "openWait": 1,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-face",
+      "camera": [
+        13.48,
+        -57.67,
+        10.898,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 14,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 8
+    },
+    {
+      "name": "e5-second",
+      "camera": [
+        13.48,
+        -57.67,
+        10.898,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 49,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 6
+    },
+    {
+      "name": "e5-left",
+      "camera": [
+        14.5,
+        -57.67,
+        7.6979999999999995,
+        47,
+        0
+      ],
+      "verticalFov": 42,
+      "wait": 15,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 4
+    },
+    {
+      "name": "e5-right",
+      "camera": [
+        14.5,
+        -57.67,
+        14.097999999999999,
+        133,
+        0
+      ],
+      "verticalFov": 42,
+      "wait": 14,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 4
+    },
+    {
+      "name": "e5-far",
+      "camera": [
+        21.5,
+        -57.67,
+        10.898,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 15,
+      "commandWait": 1,
+      "openWait": 1,
+      "frames": 5
+    },
+    {
+      "name": "e5-last",
+      "camera": [
+        13.48,
+        -57.67,
+        10.898,
+        90,
+        0
+      ],
+      "verticalFov": 40,
+      "wait": 25,
+      "commandWait": 1,
+      "openWait": 1
+    }
+  ]
+}

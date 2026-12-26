@@ -11,12 +11,19 @@ public final class E235Horn {
     private static final class Shinkansen {
         static final short[][][] SAMPLES = load("e5/horn.bin");
     }
+    private static final class JSeries {
+        static final short[][][] SAMPLES = load("n700s/horn.bin");
+    }
     private final short[][][] bank;
 
     public E235Horn() { this(false); }
 
     public E235Horn(boolean e5) {
-        bank = e5 ? Shinkansen.SAMPLES : SAMPLES;
+        this(e5, false);
+    }
+
+    public E235Horn(boolean e5, boolean n700s) {
+        bank = n700s ? JSeries.SAMPLES : e5 ? Shinkansen.SAMPLES : SAMPLES;
     }
 
     private static short[][][] load(String resource) {

@@ -1378,6 +1378,18 @@ public final class TrainBroadcasts {
             // The train speakers run on the train's own electricity or its diesel.
             return;
         }
+        broadcastInterior(server, train, labels, target, rule);
+    }
+
+    /** The E5's battery can power a stopped train's outage message after the traction line goes dead. */
+    public static void playE5Outage(MinecraftServer server, Train train, BroadcastRule rule) {
+        if (net.createrealtrain.E5.is(train) && !train.derailed && Math.abs(train.speed) < .002
+                && net.createrealtrain.E235Auxiliary.supply(train) == net.createrealtrain.E235Auxiliary.Supply.RESERVE) {
+            broadcastInterior(server, train, labels(train), train.navigation.destination, rule);
+        }
+    }
+
+    private static void broadcastInterior(MinecraftServer server, Train train, String[] labels, GlobalStation target, BroadcastRule rule) {
         Script.Resolved script = resolve(server, rule, interiorValues(server, labels, target));
         if (script.isEmpty()) {
             return;

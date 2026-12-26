@@ -128,6 +128,9 @@ public class CarriageRailSoundMixin {
     @ModifyArg(method = "finalizeSharedVolume", at = @At(value = "INVOKE",
         target = "Lcom/simibubi/create/content/trains/entity/CarriageSounds$LoopingSound;setVolume(F)V", ordinal = 1))
     private float crt$insideVolume(float volume) {
+        // The dedicated E5 stream includes a separate interior mix. Don't layer the generic carriage loop over it.
+        var car = entity.getCarriage();
+        if (car != null && car.train != null && net.createtraincontrol.client.sound.VvvfAudio.e5Active(car.train.id)) return 0;
         // Inside, the floor and the car body carry the joints; the steady rush under them stays low.
         return crt$level() * seatCrossfade.getValue() * .5f;
     }

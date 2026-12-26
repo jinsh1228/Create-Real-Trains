@@ -8,16 +8,17 @@ from PIL import Image, ImageDraw
 from pathlib import Path
 
 from e5_mesh import Mesh, Palette, add
+import e5_door_fittings as fittings
 
 ROOT = Path(__file__).resolve().parents[1] / "src/main/resources/assets/create_real_trains"
-GREEN, PEARL, PINK = 0x087E85, 0xF4F7FC, 0xFF2186
+GREEN, PEARL, PINK = 0x07988F, 0xF0F2EE, 0xFF2186
 SEAL, JOINT, BRUSH, DARK, TRIM = 0x16232B, 0x77858D, 0xA9BAC0, 0x293A40, 0xD7E0DF
 INSIDE, REVEAL = 0xEEEAE1, 0xB2B6B7
 WINDOWS = {
     1: (5.60, 1.73, 6), 3: (-16, 1.73, 17), 5: (-13, 1.73, 12),
     7: (-16, 1.73, 17), 9: (-12.8, 1.98, 14), 10: (4.9, 2.29, 6)
 }
-DOORS = {1: (17.2,), 3: (-18.9, 14.4), 5: (-15.8, 13.75), 7: (-18.9, 14.4),
+DOORS = {1: (17.2,.62), 3: (-18.9, 14.4), 5: (-15.8, 13.75), 7: (-18.9, 14.4),
          9: (16.3,), 10: (.50,)}
 END, AXLE = 21.8, 15.4
 # z, half breadth, lower edge, belt centre, crown, cross-sectional fullness.
@@ -236,11 +237,12 @@ def nose(m):
                         0x6A7679 if i < 15 else 0x434D50 if z < -5.90 else 0xA5ABAB)
                     loft(m,[lining(a[i]),lining(a[i+1])],[lining(b[i]),lining(b[i+1])],
                          -side,colour,3,"dashboard")
-                if group == "windshield":
+                if group in ("windshield", "cabside"):
                     # The driver sees through lightly smoked glazing. The exterior observer
                     # also sees the reflected surface of the laminated outer pane.
                     def outer(p):
-                        return add(p,(side*.003,.005,-.003))
+                        # Share the centreline exactly, including after millimetre quantization.
+                        return add(p,(p[0]*.002,.005,-.003))
                     loft(m,[outer(a[i]),outer(a[i+1])],[outer(b[i]),outer(b[i+1])],side,SEAL,1,"visor")
         # Glazing gaskets share the edge vertices of the opening. The
         # inner wall has the same cut-out, leaving the side view unobstructed.
@@ -249,10 +251,27 @@ def nose(m):
             if z0 < -10.15 or z1 > -6.30:
                 continue
             j = 14 if -10.04 <= z0 and z1 <= -6.7 else 15
-            m.rod(by_z[z0][j], by_z[z1][j], .019, SEAL, 0, "shell", 6)
+            p, q = by_z[z0][j], by_z[z1][j]
+            m.rod(p, q, .019, SEAL, 0, "shell", 6)
+            # Return from the quarter-light gasket to the cockpit liner.
+            def sill(v):
+                return (v[0]*.927, v[1]-.061, v[2]+.023)
+            m.quad(p, q, sill(q), sill(p), 0x263136, 3, "dashboard")
+            # Close the depth of the A pillar where it meets the headliner.
+            def reveal(v):
+                return v[0]*.972, v[1]-.016-.015*max(0,v[1]-3.2), v[2]+.028
+            for k in ((16,17) if z1<=-7.40 else (17,)):
+                a,b=by_z[z0][k],by_z[z1][k]
+                m.quad(a,b,reveal(b),reveal(a),0x263136,3,"dashboard")
+            m.quad(sill(p), sill(q), (sill(q)[0],1.94,z1), (sill(p)[0],1.94,z0),
+                   0x424d50,3,"dashboard")
             if z0 >= -7.40:
                 m.rod(by_z[z0][17], by_z[z1][17], .025, SEAL, 0, "shell", 6)
         m.rod(by_z[-6.3][15], by_z[-6.3][17], .023, SEAL, 0, "shell", 6)
+        for z,first,last in ((-7.4,17,22),(-10.15,15,22),(-6.30,15,17)):
+            for k in range(first,last):
+                a,b=by_z[z][k:k+2]
+                m.quad(a,b,reveal(b),reveal(a),0x263136,3,"dashboard")
         tip = rings[0]
         centre = (0,1.909,tip[0][2])
         for a,b in zip(tip,tip[1:]):
@@ -309,10 +328,18 @@ def nose(m):
                 loft(m,last,nxt,-side,rgb,0)
                 last=nxt
         fairing(m,side)
+        # Tapered inner tray closes the footwell up to the wheel arch on either side.
+        for a, b in zip(rings, rings[1:]):
+            z0, z1 = a[0][2], b[0][2]
+            if z0 < -11 or z1 > -5.90:
+                continue
+            m.quad((0,1.806,z0), (a[6][0]*.985,1.806,z0),
+                   (b[6][0]*.985,1.806,z1), (0,1.806,z1), 0x282f32,3,"dashboard")
         # Fill the cowl behind the lower edge of the windscreen, above the equipment bay.
-        for j in range(15,22):
+        for j in range(14,22):
             p,q = by_z[-10.27][j:j+2]
             m.quad(p,q,(q[0],3.87,-9.32),(p[0],3.87,-9.32),0x273A40,3,"dashboard")
+        m.box(0,1.81,-10.22,side*1.74,3.838,-9.30,0x242e32,3,"dashboard")
         # Two nearly upright blades, arms and pivots. Fit each shoe to the curved glass.
         def point(z, ix, f):
             p,q = by_z[z][ix:ix+2]
@@ -422,8 +449,9 @@ def lights(m):
                 return [(sign*x,5.094-x*x*.07,-11.93+x*x*.061),
                         (sign*x,y-.28,z-4.50),(sign*x,y-.18,-9.78)]
             r,s = at(a),at(b)
-            m.quad(r[0],r[1],s[1],s[0],0x112331,0,"shell")
-            m.quad(r[1],r[2],s[2],s[1],0x005B60,7,"shell")
+            for i, color, layer in ((0,0x112331,0),(1,0x005B60,7)):
+                face = (r[i],r[i+1],s[i+1],s[i])
+                m.quad(*(face if sign > 0 else face[::-1]),color,layer,"shell")
         for i,x in enumerate((.185,.521,.839)):
             y,z = 5.361-x*x*.138,-11.687-x*x*.068
             r = .139 if i<2 else .091
@@ -449,7 +477,8 @@ def skin(m, side, z0, z1, y0, y1, outer, inner, group="shell"):
         if y1 > a and y0 < b:
             panel(m, side, outer, z0, z1, max(y0,a), min(y1,b),
                   0xFFFFFF if paint == PINK else paint, 11 if paint == PINK else 7, group)
-    panel(m, side, inner, z1, z0, y0, y1, INSIDE, 3, group)
+    lining = (0xc8cccb if group in ("door_8_a","door_9_a") else fittings.lining(m)) if group.startswith("door_") else INSIDE
+    panel(m, side, inner, z1, z0, y0, y1, lining, 3, group)
 
 
 def window(m, side, z, width=.98, base=3.405, height=.968, outer=3, inner=2.86, group="shell", blank=False):
@@ -490,6 +519,7 @@ def window(m, side, z, width=.98, base=3.405, height=.968, outer=3, inner=2.86, 
     gasket = ring(outer-.019, .064)
     backing = ring(inner, .059)
     liner = ring(inner, 0)
+    trim = fittings.lining(m) if group.startswith("door_") and group.split("_")[1] not in ("8","9") else INSIDE
     for i, a in enumerate(border):
         j = (i+1) % len(border)
         if j % 4:
@@ -497,8 +527,8 @@ def window(m, side, z, width=.98, base=3.405, height=.968, outer=3, inner=2.86, 
             corner = (side*outer, base if k < 2 else top, l if k in (0,3) else r)
             m.quad(a, border[j], corner, corner, GREEN, 7, group)
             edge = (side*inner, corner[1], corner[2])
-            m.quad(liner[j], liner[i], edge, edge, INSIDE, 3, group)
-        m.quad(liner[i], liner[j], backing[j], backing[i], INSIDE, 3, group)
+            m.quad(liner[j], liner[i], edge, edge, trim, 3, group)
+        m.quad(liner[i], liner[j], backing[j], backing[i], trim, 3, group)
         m.quad(a, border[j], bevel[j], bevel[i], 0x07685D, 7, group)
         m.quad(bevel[i], bevel[j], gasket[j], gasket[i], SEAL, 0, group)
         m.quad(gasket[i], gasket[j], backing[j], backing[i], REVEAL, 3, group)
@@ -515,8 +545,8 @@ def entrance(m, n, side, z, half, ident, toward_front):
         m.box(side*2.866, 2.025, edge-sign*.013, side*2.994, 5.30, edge-sign*.022, BRUSH, 0, group)
     m.box(side*2.85, 1.982, z-half, side*3.014, 2.017, z+half, BRUSH, 0, "shell")
     m.box(side*2.854, 5.285, z-half, side*3, 5.32, z+half, SEAL, 0, "shell")
-    width = .625 if crew else .55
-    window(m, side, z, width, 3.662 if crew else 3.58, 1.16, 2.991, 2.888, group)
+    width = .625 if crew else .818
+    window(m, side, z, width, 3.662 if crew else 3.687, 1.16, 2.991, 2.888, group)
     for sign in (-1, 1):
         skin(m, side, min(z+sign*(half-.022), z+sign*width*.5),
              max(z+sign*(half-.022), z+sign*width*.5), 2, 5.32, 2.991, 2.888, group)
@@ -526,33 +556,13 @@ def entrance(m, n, side, z, half, ident, toward_front):
         m.box(side*2.836, 3.12, z-.424, side*2.891, 3.21, z-.187, DARK, 3, group)
         return
     # Exterior car number plate, interior lock cover and door warning lens.
-    plate = z + (1 if z < 0 or n == 10 else -1)*(half+.382)
-    m.box(side*2.991,4.172,plate-.317,side*3.02,4.779,plate+.317,0x143138,0,"shell")
+    m.box(side*2.745,2.011,z-half,side*2.855,2.023,z+half,0xe3b742,3,"shell")
+    panel(m,side,2.883,z+half-.024,z-half+.024,2.024,2.168,0x9a9b97,3,group)
+    panel(m,side,2.881,z+half-.024,z-half+.024,2.163,2.176,0xd5dbda,3,group)
+    plate = z + (1 if z < 0 or n == 10 or n == 1 and z < 3 else -1)*(half+.382)
+    m.box(side*2.991,4.668,plate-.152,side*3.02,4.934,plate+.152,0x788086,0,"shell")
     passenger_labels(m, n, side, z, plate, group)
-    # Passive bezel and smoked lenses remain visible with the auxiliary bus disconnected.
-    # Emission groups are fixed to the jamb, independent of plug motion.
-    m.box(side*2.834,5.215,z-.256,side*2.9,5.309,z+.256,0x525D63,3,"shell")
-    for i in range(7):
-        left = z-.214+i*.062
-        for depth, color, layer, name in ((2.827,0x643434,3,"shell"),
-                                          (2.824,0xFF3722,6,f"doorlight_{ident}")):
-            panel(m,side,depth,left,left+.054,5.226,5.293,color,layer,name)
-            m.quad((side*depth,5.211 if layer == 3 else 5.207,left),(side*depth,5.211 if layer == 3 else 5.207,left+.054),
-                   (side*2.887,5.211 if layer == 3 else 5.207,left+.054),(side*2.887,5.211 if layer == 3 else 5.207,left),color,layer,name)
-    position = z-half-.117
-    m.box(side*2.983,4.973,position-.079,side*3.038,5.247,position+.079,0x405359,0,"shell")
-    for i in range(6):
-        for r, color, layer, name in ((.060, 0x682632, 0, "shell"), (.064, 0xFF192A, 6, f"locklight_{ident}")):
-            def lens(k, y):
-                a = math.pi*k/6
-                return (side*(3.038+r*math.sin(a)), 5.11+y*(.087+.024*math.sin(a)), position+r*math.cos(a))
-            m.quad(lens(i,-1),lens(i,1),lens(i+1,1),lens(i+1,-1),color,layer,name)
-    for y in (5.0,5.22):
-        m.rod((side*3.035,y,position),(side*3.047,y,position),.013,BRUSH,0,"shell",6)
-
-    for sign in (-1,1):
-        m.box(side*2.865,2.83,z+sign*(half+.15),side*2.743,4.40,z+sign*(half+.103),
-              BRUSH,3,"shell")
+    fittings.portal(m,side,z,half,ident,group)
     strip = z+(.29 if n == 10 else -.29)
     panel(m, side, 2.995, strip-.03, strip+.03, 2.32, 2.47, JOINT, 0, group)
 
@@ -597,11 +607,12 @@ def straight(m, n):
             cursor = z+span
         skin(m,side,cursor,END,2,5.32,3,2.86)
         # LED and separate raised stainless rim. The face receives the live route.
-        z = doors[-1]-2.643 if n!=10 else 4.90
+        z = max(doors)-2.643 if n!=10 else 4.90
         # E514-9: 33 x 10 px above a window, versus an 86 px high passenger door.
         m.box(side*2.981,4.842,z-.655,side*3.014,5.252,z+.655,0x0A6357,5,"shell")
         m.box(side*3.014,4.855,z-.63,side*3.028,5.239,z+.63,SEAL,0,"shell")
         m.screen((side*3.031,5.047,z),(0,0,-side*1.196),(0,.33,0),10)
+        fittings.side_lens(m, side, first if n != 10 else 14.06)
         stock_labels(m, n, side)
         equipment_labels(m,n,side)
         for end in ([END] if cab else [-END, END]):
@@ -692,18 +703,21 @@ def pictogram(m, name):
 
 def passenger_labels(m, n, side, z, plate, group):
     direction = 1 if plate > z else -1
-    label(m,side,plate,4.472,.44 if n == 10 else .276,.398,n,lettering(m,str(n),55,"white"),x=3.031)
-    label(m,side,plate+direction*.588,4.386 if n==10 else 4.47,.286,.286,"smoke",pictogram(m,"smoke"))
+    label(m,side,plate,4.80,.255 if n == 10 else .153,.217,n,lettering(m,str(n),55,"white"),x=3.031)
+    label(m,side,plate+direction*.286,4.807,.172,.172,"smoke",pictogram(m,"smoke"))
     if n in (5,9):
         label(m,side,plate,3.925,.375,.375,"access",pictogram(m,"access"))
     if n in (9,10):
         kind = "green" if n == 9 else "gran"
         if n == 10:
-            label(m,side,plate+direction*.588,4.908,.502,.502,kind,pictogram(m,kind))
+            label(m,side,plate+direction*.695,4.798,.42,.42,kind,pictogram(m,kind))
         else:
             label(m,side,plate+direction*.82,3.912,.768,.768,kind,pictogram(m,kind))
     # Small jamb-side pictogram only on the inner face of the moving leaf.
-    label(m,side,z-.48,3.865,.122,.122,"hand",pictogram(m,"hand"),group,True)
+    if n == 10:
+        label(m,side,z-side*.485,4.458,.075,.086,"hand",pictogram(m,"hand"),group,True)
+    else:
+        label(m,side,z-.48,3.865,.122,.122,"hand",pictogram(m,"hand"),group,True)
 
 
 def stock_labels(m, n, side):
@@ -712,7 +726,7 @@ def stock_labels(m, n, side):
     label(m,side,9.3 if n in (1,10) else 1.45,2.47,1.666,.272,"unit"+str(n),
           lettering(m,"E"+data[n-1],32,"#465968"))
     if n in (1,10):
-        label(m,side,2.64 if n==10 else 2.87,3.729,1.75,.90,"tohoku",pictogram(m,"tohoku"))
+        label(m,side,2.64 if n==10 else 3.12,3.729,1.75,.90,"tohoku",pictogram(m,"tohoku"))
         falcon(m,side,n)
 
 
@@ -853,7 +867,12 @@ def skirt_panels(m, n, side):
 def equipment_labels(m,n,side):
     cab = n in (1,10)
     skirt_panels(m,n,side)
-    for center in ((-8.05,-4.27,6.24,15.66) if cab else (-16.6,-4.37,5.39,12.77)):
+    # The wide accessible doors on E525-400 occupy part of the standard
+    # inspection panel locations. Keep both hatch rims and studs on the body.
+    centers = (-8.05,-4.27,6.24,15.66) if cab else (-16.6,-4.37,5.39,12.77)
+    if n == 5:
+        centers = (-17.32,-4.37,5.39,12.23)
+    for center in centers:
         width = .935 if center != -4.27 else 1.387
         x = 3.005 if center >= -2 else 2.99
         for edge in (-1,1):
@@ -864,16 +883,6 @@ def equipment_labels(m,n,side):
                 v = y+.048 if y<2.3 else y-.037
                 panel(m,side,x+.005,center+dz-.013,center+dz+.013,v,v+.019,JOINT,0,"skirt")
         panel(m,side,x+.006,center+.187,center+.254,2.311,2.332,JOINT,0,"skirt")
-    if n == 1:
-        # Separate service entrance ahead of the equipment room on the E523.
-        # As in the E523-38 side view there is no passenger car number here.
-        for edge in (-.15,1.17):
-            panel(m,side,3.007,edge-.009,edge+.009,2.03,5.26,JOINT,0)
-        for y in (2.04,5.241):
-            panel(m,side,3.008,-.15,1.17,y,y+.018,JOINT,0)
-        panel(m,side,3.011,.214,.806,3.81,4.865,SEAL,0)
-        panel(m,side,3.017,.25,.77,3.85,4.825,DARK,0)
-        panel(m,side,3.013,-.12,1.14,2.025,2.06,BRUSH,0)
     if n == 10:
         # A narrow galley hatch behind the GranClass saloon is not a passenger entrance.
         for edge in (17.78,18.71):
@@ -885,28 +894,181 @@ def equipment_labels(m,n,side):
         panel(m,side,3.013,17.846,18.61,2.026,2.08,0x627483,0)
 
 
-def falcon(m,side,n):
-    # White gyrfalcon with swept upper wing and three folded tail feathers.
-    emblem = Image.new("RGBA",(320,248))
-    d = ImageDraw.Draw(emblem)
-    def arc(a,b,c):
-        return [(int(a[0]*(1-t)**2+2*b[0]*(1-t)*t+c[0]*t*t),
-                 int(a[1]*(1-t)**2+2*b[1]*(1-t)*t+c[1]*t*t)) for t in [i/24 for i in range(25)]]
-    silver,shadow = "#f2faff","#aecddd"
-    d.polygon(arc((44,142),(82,10),(208,8))+arc((208,8),(105,26),(64,148)),shadow)
-    d.polygon(arc((40,150),(109,29),(259,10))+arc((259,10),(135,50),(123,116))
-              +arc((123,116),(171,160),(207,191))+[(125,179),(72,196),(48,157)],silver)
-    for j in range(3):
-        h=100+j*22
-        d.polygon(arc((128+j*16,h),(178+j*15,h+54),(295,h-25))
-                  +arc((295,h-8),(189+j*15,h+71),(128+j*16,h+12)),silver)
-    d.polygon([(98,183),(188,196),(126,201),(106,228),(105,202),(74,207)],shadow)
-    d.polygon([(46,152),(73,155),(60,161)],"#34536b")
-    d.polygon([(90,196),(129,178),(221,206),(144,196),(128,216)],silver)
-    # Both cab meshes face -Z. The falcon sits at the gangway end on both
-    # E523 and E514, clear of the tourism plate and the passenger door.
-    label(m,side,19.82 if n==1 else 19.84,4.47,3.82 if n==1 else 3.61,1.62,"falcon",emblem)
+def emblem_art(hokkaido):
+    """Metal inlays and lettering in front-view coordinates. The mesh sets the reading direction."""
+    size, aa = (596, 236), 3
+    image = Image.new("RGBA", tuple(k * aa for k in size))
+    draw = ImageDraw.Draw(image)
+    # Each badge has its own drawing grid. Leave a gutter for point sampling in the train atlas.
+    left, top, w, h = (110, 246, 1340, 580) if hokkaido else (49, 42, 598, 227)
+    sx, sy = image.width / w, image.height / h
 
+    def point(x, y):
+        return round((x - left) * sx), round((y - top) * sy)
+
+    def path(start, *segments):
+        """A list of straight endpoints or cubic controls followed by an endpoint."""
+        out = [start]
+        for segment in segments:
+            if len(segment) == 2:
+                out.append(segment)
+                continue
+            x, y = out[-1]
+            a, b, c, d, u, v = segment
+            for i in range(1, 37):
+                t = i / 36
+                s = 1 - t
+                out.append((s**3*x + 3*s*t*(s*a + t*c) + t**3*u,
+                            s**3*y + 3*s*t*(s*b + t*d) + t**3*v))
+        return out
+
+    def paint(points, colour):
+        draw.polygon([point(*p) for p in points], colour)
+
+    def edge(points, colour, width=1):
+        draw.line([point(*p) for p in points], colour, round(width * aa), joint="curve")
+
+    def metal(points, stops):
+        # A reflection across the pressed metal. Restrict each ramp to its own silhouette.
+        mask = Image.new("L", image.size)
+        ImageDraw.Draw(mask).polygon([point(*p) for p in points], 255)
+        ramp = Image.new("RGB", image.size)
+        lines = ImageDraw.Draw(ramp)
+        for (y0, c0), (y1, c1) in zip(stops, stops[1:]):
+            y0, y1 = point(0, y0)[1], point(0, y1)[1]
+            for y in range(max(0, y0), min(y1, image.height)):
+                t = (y - y0) / (y1 - y0)
+                rgb = tuple(round((1-t)*a + t*b) for a, b in zip(c0, c1))
+                lines.line((0, y, image.width, y), fill=rgb)
+        image.paste(ramp, mask=mask)
+
+    def title(x, y, width, height, name, box, shadow):
+        # Separate joined JR monogram. Using ordinary type for J and R breaks the top crossbar.
+        jr = path((0, 10), (6, 10), (6, 17), (6, 23, 19, 23, 19, 17), (19, 0),
+                  (40, 0), (50, 0, 51, 15, 40, 15), (49, 26), (40, 26),
+                  (30, 12), (30, 10), (39, 10), (43, 10, 43, 6, 39, 6),
+                  (25, 6), (25, 18), (25, 30, 0, 30, 0, 18))
+        shape = [(x+a*width/49, y+b*height/27) for a, b in jr]
+        paint([(a+aa/sx, b+aa/sy) for a, b in shape], shadow)
+        paint(shape, "#f5f4f2")
+        font = Palette.font(68)
+        a, b, c, d = font.getbbox(name)
+        glyphs = Image.new("L", (c-a, d-b))
+        ImageDraw.Draw(glyphs).text((-a, -b), name, fill=255, font=font)
+        x0, y0 = point(*box[:2])
+        x1, y1 = point(*box[2:])
+        mask = glyphs.resize((x1-x0, y1-y0), Image.Resampling.LANCZOS)
+        image.paste(shadow, (x0+aa, y0+aa, x1+aa, y1+aa), mask)
+        image.paste("#f0eff0", (x0, y0, x1, y1), mask)
+
+    if hokkaido:
+        shade, rim, light = "#50354e", "#96839f", "#f3eff6"
+        # The elliptical frame is interrupted at both wings.
+        arc = path((178, 696), (3, 451, 464, 248, 849, 285), (840, 298),
+                   (479, 275, 23, 456, 178, 696))
+        paint(arc, "#5d516b")
+        paint(path((178, 696), (3, 451, 464, 248, 849, 285), (840, 292),
+                   (458, 264, 12, 452, 178, 696)), "#b8bbd3")
+        paint(path((934, 304), (939, 294), (1111, 315, 1348, 403, 1387, 533),
+                   (1334, 409, 1127, 332, 934, 304)), shade)
+        paint(path((935, 301), (939, 294), (1111, 315, 1348, 403, 1387, 533),
+                   (1332, 400, 1128, 328, 935, 301)), "#dad6e1")
+
+        # Two ridges on the upper wing with a deep, rounded saddle between them.
+        wing = path((397, 572), (402, 565), (461, 542, 546, 526, 608, 443), (650, 436),
+                    (569, 577, 747, 448, 868, 274), (941, 261),
+                    (918, 310, 862, 409, 908, 459), (966, 530, 1169, 555, 1318, 554),
+                    (1298, 576))
+        paint([(x+4, y+5) for x, y in wing], "#443547")
+        metal(wing, [(250,(72,54,74)), (359,(94,77,99)), (444,(174,153,175)),
+                     (495,(226,214,230)), (582,(169,163,183))])
+        face = path((397, 572), (402, 565), (461, 542, 546, 526, 608, 443), (626, 448),
+                    (544, 606, 766, 478, 894, 286), (897, 286),
+                    (861, 361, 823, 433, 883, 479), (962, 541, 1162, 558, 1304, 561),
+                    (1293, 575))
+        metal(face, [(250,(183,207,232)), (366,(137,167,204)), (454,(189,192,218)),
+                     (524,(221,211,232)), (584,(242,237,245))])
+        paint(path((402, 565), (461, 542, 546, 526, 608, 443), (621, 450),
+                   (581, 521, 489, 547, 402, 565)), "#d3d3e4")
+        paint(path((650, 436), (569, 577, 747, 448, 868, 274), (893, 285),
+                   (756, 482, 544, 606, 626, 448)), "#d2d5e8")
+        edge(path((621, 449), (554, 604, 757, 483, 894, 286)), light, 1.2)
+        paint([(609,443),(650,436),(625,450)], light)
+        paint([(868,274),(941,261),(894,286)], light)
+        paint([(1293,575),(1304,561),(1318,554),(1298,576)], rim)
+
+        def ribbon(outline, colour="#e3e1ef"):
+            paint([(x+4, y+6) for x, y in outline], shade)
+            paint(outline, colour)
+        # Short beak, paired streamlines and the three tapering lower feathers.
+        ribbon(path((231,660),(235,614),(244,606),(259,602),(271,585),(480,587),
+                    (424,595,339,615,287,653),(255,647)), "#c9c2d8")
+        paint([(231,660),(244,606),(271,585),(276,601),(257,621)], light)
+        paint(path((231,660),(255,622),(332,623),(287,653),(255,647)), "#86718d")
+        ribbon(path((152,752), (354,621,429,585,649,585), (1289,588), (1277,599),
+                    (636,599), (443,598,350,658,206,740)))
+        ribbon(path((195,765), (407,648,465,609,655,611), (1268,613), (1254,625),
+                    (641,625), (470,625,394,676,246,755)))
+        ribbon(path((229,780), (455,642,497,637,681,636), (1250,632), (1237,647),
+                    (1066,666,810,718,661,808), (647,789), (804,699,960,672,1124,649),
+                    (980,664,780,707,641,775), (616,741), (719,690,894,658,1047,646),
+                    (870,653,748,675,607,728), (564,681,565,661,490,677),
+                    (438,690,411,708,375,721), (450,735)), "#d5cfe2")
+        for x,y,dx,dy in [(607,728,-29,-33),(641,775,-25,-34),(661,808,-14,-19)]:
+            paint([(x,y),(x+6,y-9),(x+dx+7,y+dy-7),(x+dx,y+dy)],light)
+        for row, (x,y,span,depth) in enumerate(((1329,556,28,20),(1302,588,27,12),
+                                                 (1282,612,27,12),(1262,631,26,11))):
+            for j in range(3):
+                a = x + (0, 41, 79)[j]
+                b = a + span - 4*j
+                k = depth * .82
+                ribbon([(a,y),(b,y),(b-k,y+depth),(a-k,y+depth)])
+                paint([(a,y),(b,y),(b-6,y+5),(a-4,y+5)], "#aba2bc")
+        title(789,786,48,27,"HOKKAIDO RAILWAY COMPANY",(885,781,1408,812),shade)
+    else:
+        blue, rim = "#064e84", "#a5b5ce"
+        paint(path((67,191),(31,98,240,49,391,68),(360,70),
+                   (216,60,50,121,76,183)), blue)
+        paint(path((64,185),(33,99,235,49,391,68),(356,67),
+                   (214,58,42,117,72,182)), rim)
+        paint(path((424,73),(479,82,546,107,577,131),(565,130),
+                   (539,106,475,85,424,73)), blue)
+        paint(path((432,73),(476,80,535,99,577,131),(570,129),
+                   (536,101,477,81,432,73)), "#d4d6df")
+        wing = path((62,194), (95,174,129,164,157,157), (243,87,321,87,472,57),
+                    (464,63), (379,88,298,113,275,126), (239,166),
+                    (325,145,358,204,599,126), (608,139),
+                    (377,210,328,155,245,173), (255,181),
+                    (322,162,394,218,598,152), (622,167),
+                    (406,228,320,173,265,188), (282,195),
+                    (348,181,424,231,610,178), (635,195),
+                    (432,231,371,199,287,203), (328,224), (171,222,104,211,62,194))
+        paint(wing,blue)
+        blade = path((65,193),(93,176,125,166,157,157),(244,88,320,86,472,57),
+                     (367,83,295,105,257,121),(219,166),(317,145,355,206,588,126),
+                     (599,138),(390,206,312,149,223,172),(241,181),
+                     (308,163,385,213,598,152),(612,165),
+                     (393,223,321,169,248,185),(266,194),
+                     (324,182,402,227,610,178),(626,192),
+                     (426,225,359,193,273,198),(322,219),(158,217,109,203,65,193))
+        metal(blade, [(52,(218,228,235)), (107,(173,188,210)), (159,(228,225,229)),
+                      (191,(197,201,211)),(222,(160,178,202))])
+        paint(path((65,193),(125,184),(210,169),(254,198),(311,218),
+                   (199,215,117,205,65,193)),"#aab9d0")
+        paint([(133,179),(150,162),(158,158)],blue)
+        edge(path((67,193),(95,175,130,164,152,162)), "#e6eef4",1)
+        paint([(162,223),(326,227),(275,256),(283,243)],blue)
+        paint([(162,223),(325,227),(276,254),(289,240)],"#bec8d9")
+        title(332,212,20,12,"EAST JAPAN RAILWAY COMPANY",(356,211,585,224),blue)
+    return image.resize(size, Image.Resampling.LANCZOS)
+
+
+def falcon(m,side,n):
+    for purple,key in ((False,"east"),(True,"hokkaido")):
+        # Keep the entire badge between the rearmost movable door and the fairing.
+        # E514 has a further service hatch ending at 18.71.
+        label(m,side,19.86 if n==1 else 20.21,4.32,3.62 if n==1 else 2.83,1.51 if n==1 else 1.18,
+              key,emblem_art(purple),group="emblem_"+key)
 
 
 def trucks(m):
@@ -963,6 +1125,7 @@ def collector(m):
 def model(n, atlas):
     from e5_interior import interior
     m = Mesh(atlas)
+    m.car_number = n
     if n in (1,10):
         nose(m)
     straight(m,n)

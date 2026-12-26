@@ -45,6 +45,7 @@ public final class E235Layout {
     private static final E235Layout SHORT_CAB, SHORT_MOTOR;
     static final E235Layout CAB, MOTOR;
     private static final E235Layout SEIBU_CAB, SEIBU_MOTOR;
+    private static final E235Layout[] J_SERIES = new E235Layout[17];
     private static final E235Layout[] SHINKANSEN = new E235Layout[11];
     static final E235Layout TRAILER;
     private static final E235Layout LEGACY_COMPACT_CAB, LEGACY_COMPACT_MOTOR;
@@ -80,8 +81,24 @@ public final class E235Layout {
                 LEGACY_COMPACT_MOTOR,CAB,MOTOR,TRAILER)) plan.sealRoof();
         // Only append profile IDs after every original body has been initialized.
         for (int n = 1; n <= 10; n++) {
-            SHINKANSEN[n] = new E235Layout(n);
+            SHINKANSEN[n] = new E235Layout(n, true);
         }
+        // All existing profile numbers are persistent. Append after the original ten cars.
+        for (int n = 1; n <= 10; n++) {
+            var prior = SHINKANSEN[n];
+            if (n == 1) SHINKANSEN[n] = new E235Layout(n, false);
+            SHINKANSEN[n].finishE5(n, prior);
+        }
+        // Append profiles so every existing block state retains its palette index.
+        for (int n = 1; n <= 16; n++) {
+            int key = Shinkansen.J + n;
+            var plan = new E235Layout(key, false);
+            plan.finishE5(key, plan);
+            J_SERIES[n] = plan;
+        }
+        // Preserve all existing profiles, including J-series interiors and partitions.
+        J_SERIES[1].rescueNose();
+        J_SERIES[16].rescueNose();
     }
     // Kept for single-cab consumers and for testing the original car.
     static final Map<BlockPos,Cell> CELLS = CAB.cells;
@@ -266,32 +283,34 @@ public final class E235Layout {
     }
 
     static E235Layout e5(int number) {
-        return SHINKANSEN[number];
+        return Shinkansen.n700(number) ? J_SERIES[Shinkansen.car(number)] : SHINKANSEN[number];
     }
 
-    private E235Layout(int number) {
-        boolean cab = !E5.motor(number);
+    private E235Layout(int number, boolean legacyDeck) {
+        boolean cab = !Shinkansen.motor(number);
+        boolean j = Shinkansen.n700(number);
         scaleY = scaleXZ = COMPACT_SCALE;
         origin = Vec3.atBottomCenterOf(E5.ORIGIN).add(0, RAIL_HEAD, 0);
-        separatePartition = false;
-        passengerDoors = E5.doors(number);
-        desk = box(-2.16, 2.25, -9.46, 2.16, 4.06, -8.05);
-        controls = BlockPos.containing(designPoint(-.55, 3.48, -8.29));
+        separatePartition = j && cab;
+        passengerDoors = number == 1 && legacyDeck ? new double[]{17.2} : Shinkansen.doors(number);
+        desk = j ? box(-1.68, 2.26, -17.35, 1.68, 4.08, -16.05) : box(-2.16, 2.25, -9.46, 2.16, 4.06, -8.05);
+        controls = BlockPos.containing(j ? designPoint(-.56, 3.51, -16.22) : designPoint(-.55, 3.48, -8.29));
         for (int i = 0; i < (cab ? 13 : DOORS); i++) {
             doorCells.add(new ArrayList<>());
             doorClosed.add(null);
             doorOpenTargets.add(new ArrayList<>());
         }
-        double front = cab ? -9.72 : -21.8;
+        double front = cab ? (j ? -17.35 : -9.72) : -21.8;
         solid(box(-2.93, 1.58, front, 2.93, 2, 21.8));
-        solid(box(-2.76, 5.8, cab ? -9.30 : front, 2.76, 6.48, 21.8));
+        solid(box(-2.76, 5.8, cab && !j ? -9.30 : front, 2.76, j ? 6.15 : 6.48, 21.8));
         for (int side : new int[]{-1, 1}) {
             double wall = side * 2.93;
             double start = front;
-            for (int n = cab ? -1 : 0; n < passengerDoors.length; n++) {
+            for (int slot = cab ? -1 : 0; slot < passengerDoors.length; slot++) {
+                int n = number == 1 && !legacyDeck && slot >= 0 ? 1 - slot : slot;
                 boolean crew = n < 0;
-                double z = crew ? -1.55 : passengerDoors[n];
-                double half = crew ? .55 : E5.doorHalf(number);
+                double z = crew ? Shinkansen.crew(number) : passengerDoors[n];
+                double half = crew ? .55 : Shinkansen.doorHalf(number);
                 int id = crew ? (side < 0 ? 8 : 9) : n + (side < 0 ? 0 : 4);
                 solid(box(wall - .07, 2, start, wall + .07, 5.8, z - half));
                 solid(box(wall - .07, 5.32, z - half, wall + .07, 5.8, z + half));
@@ -309,10 +328,11 @@ public final class E235Layout {
             solid(box(side * 2.76, 5.7, front, side * 2.99, 6.12, 21.8));
         }
         if (cab) {
-            e5Nose();
+            if (j) n700sNose();
+            else e5Nose();
         }
         for (int sign : new int[]{-1, 1}) {
-            double z = cab && sign == -1 ? -.4 : sign * 21.72;
+            double z = cab && sign == -1 ? Shinkansen.partition(number) : sign * 21.72;
             endWall(z, sign < 0 ? 10 : 11, .76, 0);
             for (int side : new int[]{-1, 1}) {
                 solid(box(side * 2.53, 2, z - .07, side * 2.91, 5.82, z + .07));
@@ -326,8 +346,97 @@ public final class E235Layout {
                 solid(box(side * .76, 2.04, z, side * .93, 5.42, end));
             }
         }
-        E5InteriorLayout.install(this, number);
+        if (j) N700SInteriorLayout.install(this, Shinkansen.car(number));
+        else E5InteriorLayout.install(this, number, legacyDeck);
         indexCells();
+    }
+
+    private void finishE5(int number, E235Layout prior) {
+        Map<BlockPos,Integer> old = new LinkedHashMap<>();
+        prior.cells.forEach((key, cell) -> old.put(key, cell.palette));
+        while (doorCells.size() < 15) {
+            doorCells.add(new ArrayList<>());
+            doorClosed.add(null);
+            doorOpenTargets.add(new ArrayList<>());
+        }
+        double aisle = Shinkansen.aisle(number);
+        for (int id = 13; id <= 14; id++) {
+            double z = Shinkansen.divider(number, id);
+            moving(id, box(aisle - .75, 2.02, z - .037, aisle + .75, 4.99, z + .037), false);
+            target(id, box(aisle + .70, 2.02, z - .09, aisle + .84, 4.99, z + .09));
+        }
+        // Each end contributes half of the outer bellows. Leave the central passage open.
+        for (int end : new int[]{-1, 1}) {
+            if (end < 0 && !Shinkansen.motor(number)) continue;
+            double mid = end * E5.PITCH / (2 * scaleXZ);
+            for (int side : new int[]{-1, 1}) {
+                solid(box(side*.93, 1.57, end*21.78, side*2.91, 5.78, mid));
+                solid(box(side*2.33, .33, end*21.78, side*2.87, 1.57, mid));
+            }
+            solid(box(-2.33, .33, end*21.78, 2.33, 1.84, mid));
+            solid(box(-2.73, 5.78, end*21.78, 2.73, 6.26, mid));
+        }
+        for (int side : new int[]{-1, 1}) {
+            solid(box(side*2.42, .32, Shinkansen.motor(number) ? -21.78 : Shinkansen.n700(number) ? -17.35 : -9.72, side*2.85, 1.58, 21.78));
+        }
+        indexCells();
+        if (separatePartition) indexPartition();
+        cells.forEach((key, cell) -> {
+            int previous = old.getOrDefault(key, -1);
+            if (previous != cell.palette) previousDeckProfiles.put(key, previous);
+        });
+        old.forEach((key, palette) -> {
+            if (!cells.containsKey(key)) previousDeckProfiles.put(key, palette);
+        });
+    }
+
+    private void n700sNose() {
+        // Original closed envelope. Append the removable surfaces after the old palette.
+        double[][] sections = {
+            {-25.94,0,1.53,1.53}, {-25.85,.638,1.105,2.088}, {-25.56,1.435,.766,2.527},
+            {-25.32,1.737,.644,2.636}, {-24.96,1.996,.538,2.829}, {-24.44,2.205,.451,2.974},
+            {-23.78,2.384,.389,3.134}, {-22.94,2.524,.344,3.31}, {-21.69,2.681,.295,3.527},
+            {-20.28,2.805,.251,3.789}, {-19.25,2.861,.232,4.19}, {-18.42,2.898,.239,4.516},
+            {-17.35,2.936,.262,4.94}
+        };
+        for (int i = 1; i < sections.length; i++) {
+            double[] a = sections[i - 1], b = sections[i];
+            double w = (a[1] + b[1]) * .5;
+            solid(box(-w, (a[2] + b[2]) * .5, a[0], w, (a[3] + b[3]) * .5, b[0]));
+        }
+    }
+
+    private void rescueNose() {
+        // Reuse the original five rounded slices as the two removable covers.
+        // With the covers off, only the short tight-lock head protrudes past the lip.
+        int id = E5Coupling.COVER;
+        double seam = origin.z - 24.44 * scaleXZ;
+        Map<BlockPos, Integer> old = new LinkedHashMap<>();
+        cells.forEach((pos, cell) -> {
+            old.put(pos, cell.palette);
+            if (pos.getZ() > seam) return;
+            var pieces = cell.fixed.iterator();
+            while (pieces.hasNext()) {
+                var piece = pieces.next();
+                if (pos.getZ() + piece.maxZ > seam + 1e-7) continue;
+                cell.door = id;
+                cell.closed.add(piece);
+                pieces.remove();
+            }
+        });
+        doorClosed.set(id, box(-2.11, .49, -25.96, 2.11, 2.91, -24.44));
+        // Three bands follow the curved opening. Avoid a full-height invisible
+        // slice across the wider gap at the centre of the two mated cabs.
+        moving(id, box(-2.08, .50, -24.73, 2.08, 1.10, -24.44), true);
+        moving(id, box(-2.10, 1.10, -24.51, 2.10, 2.06, -24.44), true);
+        moving(id, box(-2.00, 2.06, -24.83, 2.00, 2.90, -24.44), true);
+        moving(id, box(-.34, 1.33, -E5Coupling.J_FACE, .34, 2.02, -24.51), true);
+        target(id, box(-2.06, .59, -24.90, 2.06, 2.87, -24.50));
+        cells.forEach((pos, cell) -> {
+            if (cell.door != id) return;
+            indexCell(pos, cell);
+            previousDeckProfiles.put(pos, old.getOrDefault(pos, -1));
+        });
     }
 
     private void e5Nose() {
@@ -357,16 +466,18 @@ public final class E235Layout {
 
     private void indexCells() {
         doorCells.forEach(List::clear);
-        cells.forEach((pos, c) -> {
-            var key = List.of(List.copyOf(c.fixed), List.copyOf(c.closed), List.copyOf(c.open), List.copyOf(c.targets));
-            c.palette = paletteIds.computeIfAbsent(key, unused -> {
-                VoxelShape base = shape(c.fixed);
-                VoxelShape opened = Shapes.or(base, shape(c.open));
-                PALETTE.add(new Surfaces(Shapes.or(base, shape(c.closed)), opened, Shapes.or(opened, shape(c.targets))));
-                return PALETTE.size() - 1;
-            });
-            if (c.door >= 0) doorCells.get(c.door).add(pos);
+        cells.forEach(this::indexCell);
+    }
+
+    private void indexCell(BlockPos pos, Cell c) {
+        var key = List.of(List.copyOf(c.fixed), List.copyOf(c.closed), List.copyOf(c.open), List.copyOf(c.targets));
+        c.palette = paletteIds.computeIfAbsent(key, unused -> {
+            VoxelShape base = shape(c.fixed);
+            VoxelShape opened = Shapes.or(base, shape(c.open));
+            PALETTE.add(new Surfaces(Shapes.or(base, shape(c.closed)), opened, Shapes.or(opened, shape(c.targets))));
+            return PALETTE.size() - 1;
         });
+        if (c.door >= 0) doorCells.get(c.door).add(pos);
     }
 
     private void hingedPartition() {
@@ -377,25 +488,29 @@ public final class E235Layout {
         hingedPartition(box(hinge-.055,2,z-1.20,hinge+.055,top,z));
     }
 
+    private void indexPartition() {
+        cells.forEach((pos,cell) -> {
+            if (cell.overlayDoor != 10) return;
+            // The cab partition and crew door can occupy different parts of the same block.
+            var base = PALETTE.get(cell.palette);
+            var closed = shape(cell.partitionClosed);
+            var opened = shape(cell.partitionOpen);
+            var target = Shapes.or(opened, shape(cell.partitionTargets));
+            cell.palette = PALETTE.size();
+            PALETTE.add(addOverlay(base,closed,closed));
+            cell.overlayPalette = PALETTE.size();
+            PALETTE.add(addOverlay(base,opened,target));
+            closedProfiles.put(cell.overlayPalette,cell.palette);
+            doorCells.get(10).add(pos);
+        });
+    }
+
     private void hingedPartition(AABB leaf) {
         doorOpenTargets.get(10).add(leaf);
         if (separatePartition) {
             slice(leaf,10,Part.OPEN);
             indexCells();
-            cells.forEach((pos,cell) -> {
-                if (cell.overlayDoor != 10) return;
-                // The cab partition and crew door can occupy different parts of the same block.
-                var base = PALETTE.get(cell.palette);
-                var closed = shape(cell.partitionClosed);
-                var opened = shape(cell.partitionOpen);
-                var target = Shapes.or(opened, shape(cell.partitionTargets));
-                cell.palette = PALETTE.size();
-                PALETTE.add(addOverlay(base,closed,closed));
-                cell.overlayPalette = PALETTE.size();
-                PALETTE.add(addOverlay(base,opened,target));
-                closedProfiles.put(cell.overlayPalette,cell.palette);
-                doorCells.get(10).add(pos);
-            });
+            indexPartition();
             return;
         }
         BlockPos from = BlockPos.containing(leaf.minX,leaf.minY,leaf.minZ);
@@ -473,8 +588,19 @@ public final class E235Layout {
             var key = entry.getKey();
             var pos = key.offset(0,0,shift);
             var info = car.getBlocks().get(pos);
+            if (info == null && entry.getValue() == -1) {
+                var added = E235Stock.CELL.get().defaultBlockState().setValue(E235CellBlock.PROFILE, layout.cells.get(key).palette);
+                car.getBlocks().put(pos, new StructureBlockInfo(pos, added, null));
+                changed = true;
+                continue;
+            }
             if (info == null || !info.state().hasProperty(E235CellBlock.PROFILE)
                     || !entry.getValue().equals(info.state().getValue(E235CellBlock.PROFILE))) continue;
+            if (!layout.cells.containsKey(key)) {
+                car.getBlocks().remove(pos);
+                changed = true;
+                continue;
+            }
             var state = info.state().setValue(E235CellBlock.PROFILE,layout.cells.get(key).palette);
             car.getBlocks().put(pos,new StructureBlockInfo(pos,state,info.nbt()));
             changed = true;
@@ -547,7 +673,7 @@ public final class E235Layout {
                 continue;
             }
             if (door >= 0) {
-                if (cell.door >= 0 && cell.door != door) throw new IllegalStateException("Overlapping E235 door controls at " + pos);
+                if (cell.door >= 0 && cell.door != door) throw new IllegalStateException("Overlapping door controls " + cell.door + "/" + door + " at " + pos);
                 cell.door = door;
             }
             switch (part) {
@@ -585,7 +711,7 @@ public final class E235Layout {
         var body = bodyInfo(c);
         return body != null && body.pos().getZ() < 0;
     }
-    static int offset(Contraption c) { return isReversed(c) ? -(E5.number(c) != 0 ? E5.BOGEY_SPACING : isUniform(c) ? BOGEY_SPACING : OLD_BOGEY_SPACING) : 0; }
+    static int offset(Contraption c) { return isReversed(c) ? -(Shinkansen.number(c) != 0 ? E5.BOGEY_SPACING : isUniform(c) ? BOGEY_SPACING : OLD_BOGEY_SPACING) : 0; }
     public static Vec3 center(Contraption c) { return plan(c).origin.add(0,0,offset(c)); }
     public static boolean isUniform(Contraption c) { return horizontalScale(c) != 1; }
     public static double horizontalScale(Contraption c) { return plan(c).scaleXZ; }
@@ -600,7 +726,7 @@ public final class E235Layout {
     }
     static E235Layout layout(net.minecraft.nbt.CompoundTag data) {
         if (data == null) return LEGACY_CAB;
-        int e5 = E5.number(data);
+        int e5 = Shinkansen.number(data);
         if (e5 != 0) {
             return e5(e5);
         }
@@ -677,7 +803,7 @@ public final class E235Layout {
     }
 
     public static Vec3 driverSeatExit(Contraption c, BlockPos key) {
-        int n = E5.number(c);
+        int n = Shinkansen.number(c);
         if (key != null && n != 0) {
             var plan = plan(c);
             int i = key.getY() - 9;
@@ -685,10 +811,10 @@ public final class E235Layout {
                 return null;
             }
             if (!isCoach(c) && i == plan.seats.size() - 1) {
-                return point(c, 1.25, 2.01, -3.55);
+                return Shinkansen.n700(n) ? point(c,.80,2.27,-14.93) : point(c, 1.25, 2.01, -3.55);
             }
             double z = (plan.seats.get(i).cushion.z - plan.origin.z) / plan.scaleXZ;
-            return point(c, n == 10 ? .55 : n == 9 ? 0 : .45, 2.01, z);
+            return point(c, Shinkansen.n700(n) ? Shinkansen.aisle(n) : n == 10 ? .55 : n == 9 ? 0 : .45, 2.01, z);
         }
         if (key == null || !isCar(c) || isCoach(c)) return null;
         var driverSeat = plan(c).seats.getLast();

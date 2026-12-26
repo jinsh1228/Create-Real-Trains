@@ -365,6 +365,36 @@ public class MasconGameTests {
     }
 
     @GameTest(template = "test_empty")
+    public static void retakeMovingCabInNeutralWithoutReversing(GameTestHelper h) {
+        Driver driver = driver(h);
+        try {
+            var train = driver.rig.train();
+            var car = driver.rig.entities().getFirst();
+            driver.input(0, -1, 2);
+            driver.input(5, -1, 3);
+            for (int i = 0; i < 20; i++) TrainMascon.control(train);
+            h.assertTrue(TrainMascon.power(train) > .9, "Start with real traction effort at P5");
+            train.speed = -.3;
+            TrainMascon.receive(driver.player, new MasconInputPacket(car.getId(), driver.controls, -8, -1, true, 4, false));
+            car.setControllingPlayer(null);
+            TrainMascon.control(train);
+            h.assertTrue(TrainMascon.power(train) == 0 && Math.abs(train.speed) < .3
+                    && TrainMascon.session(train).failsafe(), "No residual drive while the desk is empty");
+            car.setControllingPlayer(driver.player.getUUID());
+            driver.input(5, 1, 5);
+            h.assertTrue(TrainMascon.session(train).failsafe(), "Power alone cannot take back the train");
+            driver.input(0, 1, 6);
+            h.assertTrue(!TrainMascon.session(train).failsafe() && TrainMascon.session(train).notch() == 0
+                    && TrainMascon.facing(train) == -1, "Reacquire N without reversing a moving train");
+            driver.input(1, -1, 7);
+            h.assertTrue(TrainMascon.session(train).notch() == 1, "Power is available after taking N");
+        } finally {
+            driver.close();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
     public static void neutralCoastsWithoutRegenerationAndAutomaticControlReleasesTheHandle(GameTestHelper h) {
         Driver driver = driver(h);
         try {

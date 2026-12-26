@@ -115,11 +115,20 @@ public final class ServiceInformation {
         if (bulletin.kind == Kind.NORMAL) lastManual = NONE;
     }
 
-    static Screen tick(Train train, long tick, Kind local, boolean available, Bulletin network, StationNames names) {
-        var update = of(train).advance(tick, local, available,network);
+    static Screen tick(Train train, long tick, Kind local, boolean available, Bulletin network, StationNames names,
+                       boolean arriving) {
+        var state=of(train);
+        var update = state.advance(tick, local, available,network);
         if (update.chime) E235Sounds.playInside(train, E235Sounds.INFO_UPDATE, .68f);
-        var screen=update.screen;
+        var screen=state.forDisplay(update.screen,arriving);
         return screen.bulletin.line.isBlank() ? screen : new Screen(screen.bulletin.localized(names),screen.phase);
+    }
+
+    // A timetable delay discovered on approach (including when reloading a save)
+    // must not take the entire door animation. Keep the original notification clock.
+    Screen forDisplay(Screen screen, boolean arriving) {
+        return arriving && automatic && screen.bulletin.kind == Kind.DELAY && screen.phase != Phase.ROTATE
+            ? new Screen(screen.bulletin,Phase.ROTATE) : screen;
     }
 
     Update advance(long tick, Kind local, boolean available) {

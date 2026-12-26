@@ -19,7 +19,8 @@ public final class E5 {
     public static final int MOTOR_WATTS = 300_000;
     static final BlockPos ORIGIN = new BlockPos(0, -1, BOGEY_SPACING / 2);
     private static final double[][] DOORS = {
-        {}, {17.2}, {-19.45,19.45}, {-18.9,14.4}, {-19.45,19.45}, {-15.8,13.75},
+        // The original E523 gangway-end pair keeps IDs 0 and 4 in existing worlds.
+        {}, {17.2,.62}, {-19.45,19.45}, {-18.9,14.4}, {-19.45,19.45}, {-15.8,13.75},
         {-19.45,19.45}, {-18.9,14.4}, {-19.45,19.45}, {16.3}, {.50}
     };
 
@@ -45,7 +46,7 @@ public final class E5 {
 
     /** Create keeps the bogey anchors updated even while the car's entity is outside ticking chunks. */
     public static Vec3 stripFromBogeys(Carriage car) {
-        if (!collector(number(car)) || car.presentInMultipleDimensions() || car.trailingBogey() == null) return null;
+        if (!Shinkansen.collector(Shinkansen.number(car)) || car.presentInMultipleDimensions() || car.trailingBogey() == null) return null;
         Vec3 a = car.leadingBogey().getAnchorPosition(), b = car.trailingBogey().getAnchorPosition();
         if (a == null || b == null || a.distanceToSqr(b) < 1e-6) return null;
         // Match toGlobalVector's half-block pivot and pitch, even on a gradient. On level track

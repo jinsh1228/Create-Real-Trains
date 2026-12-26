@@ -97,6 +97,15 @@ public final class TrainMascon {
         public boolean failsafe() {
             return failsafe;
         }
+
+        private void loseControl() {
+            failsafe = true;
+            cutOut = false;
+            // Dump traction immediately. Ramping a positive P5 down over twenty ticks
+            // would still accelerate a train after its driver left.
+            effort = Math.min(0, effort);
+            if (notch != MasconNotch.EMERGENCY) notch = -8;
+        }
     }
 
     private TrainMascon() { }
@@ -107,6 +116,7 @@ public final class TrainMascon {
             || net.createrealtrain.E5Coupling.linked(entity.getCarriage())
             || !TrainTraction.managed(entity.getCarriage().train)
             || !entity.getControllingPlayer().filter(player.getUUID()::equals).isPresent()
+            || net.createrealtrain.Shinkansen.is(entity.getCarriage().train) && !net.createrealtrain.E5Riding.driver(entity, player)
             || !entity.canInteractWithBlock(player, controls, 8)) {
             return false;
         }
@@ -132,10 +142,7 @@ public final class TrainMascon {
         if (packet.release()) {
             if (session != null && session.player.get() == player && packet.sequence() > session.sequence) {
                 session.sequence = packet.sequence();
-                session.failsafe = true;
-                if (session.notch != MasconNotch.EMERGENCY) {
-                    session.notch = -8;
-                }
+                session.loseControl();
                 acknowledge(train, session, false);
             }
             return;
@@ -180,11 +187,14 @@ public final class TrainMascon {
             acknowledge(train, session, true);
             return;
         }
-        if (!emergencyRelease && packet.reverser() != session.reverser && (packet.notch() != 0 || Math.abs(train.speed) > 1e-4)) {
+        // A reopened desk starts with its default reverser. N acknowledges the hold;
+        // retain the actual direction while moving and report it back to that desk.
+        boolean resumeMoving = session.failsafe && packet.notch() == 0 && Math.abs(train.speed) > 1e-4;
+        if (!emergencyRelease && !resumeMoving && packet.reverser() != session.reverser && (packet.notch() != 0 || Math.abs(train.speed) > 1e-4)) {
             acknowledge(train, session, true);
             return;
         }
-        if (!emergencyRelease) {
+        if (!emergencyRelease && !resumeMoving) {
             session.reverser = packet.reverser();
         }
         TrainBrakeRelease.manual(train, session.notch, packet.notch());
@@ -275,10 +285,7 @@ public final class TrainMascon {
         var player = session.player.get();
         if (TrainTraction.currentTick() - session.received > TIMEOUT || player == null || entity == null
             || player.hasDisconnected() || !authorized(player, entity, session.controls)) {
-            session.failsafe = true;
-            if (session.notch != MasconNotch.EMERGENCY) {
-                session.notch = -8;
-            }
+            session.loseControl();
         }
         if (session.failsafe && Math.abs(train.speed) < 1e-4 && session.notch != MasconNotch.EMERGENCY) {
             SESSIONS.remove(train.id);
@@ -393,7 +400,9 @@ public final class TrainMascon {
     private static double speedLimit(Train train, int reverser) {
         if (session(train) != null && net.createrealtrain.E235Formation.isStock(train)) {
             double available = Math.max(0, train.maxSpeed());
-            if (net.createrealtrain.E235Variant.rapid(train)) {
+            if (net.createrealtrain.N700S.batteryRunning(train)) {
+                available = net.createrealtrain.N700S.batteryCap(available);
+            } else if (net.createrealtrain.E235Variant.rapid(train)) {
                 available = net.createrealtrain.E235Variant.cap(train, available, 0);
             }
             return reverser < 0 ? available / 4 : available;

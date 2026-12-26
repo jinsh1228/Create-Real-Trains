@@ -5,6 +5,7 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import java.util.Objects;
 import net.createrealtrain.E235Layout;
 import net.createrealtrain.E5;
+import net.createrealtrain.Shinkansen;
 import net.createrealtrain.E5InteriorLayout;
 import net.createrealtrain.Seibu2071;
 import net.minecraft.client.Minecraft;
@@ -41,7 +42,7 @@ public final class E235CabinGlow {
         CarMesh.invalidate();
     }
 
-    private static float skyDarkening(Level level,float partial) {
+    static float skyDarkening(Level level,float partial) {
         // The client's integer sky-darkening cache can stay at zero at night.
         float daylight = Mth.clamp(.5f+2*Mth.cos(level.getTimeOfDay(partial)*Mth.TWO_PI),0,1);
         daylight *= (1-level.getRainLevel(partial)*.3125f)*(1-level.getThunderLevel(partial)*.3125f);
@@ -86,11 +87,16 @@ public final class E235CabinGlow {
         var car = entity.getContraption();
         var center = entity.toGlobalVector(E235Layout.center(car),partial);
         if (center.distanceToSqr(view)>45*45) return;
-        int number = E5.number(car);
-        int doors = E5.doorPairs(number);
-        int count = number == 0 ? APERTURES_PER_SIDE : doors + (E5InteriorLayout.rows(number) + 3) / 4;
+        int number = Shinkansen.number(car);
+        int doors = Shinkansen.doorPairs(number);
+        boolean j = Shinkansen.n700(number);
+        int n = Shinkansen.car(number);
+        int rows = j ? net.createrealtrain.N700SInteriorLayout.rows(n) : E5InteriorLayout.rows(number);
+        double first = j ? net.createrealtrain.N700SInteriorLayout.first(n) : E5InteriorLayout.first(number);
+        double pitch = j ? net.createrealtrain.N700SInteriorLayout.pitch(n) : E5InteriorLayout.pitch(number);
+        int count = number == 0 ? APERTURES_PER_SIDE : doors + (rows + 3) / 4;
         for (int side=-1;side<=1;side+=2) {
-            var outward = entity.applyRotation(new Vec3(.78*side,-.626,0),partial).normalize();
+            var outward = entity.applyRotation(new Vec3((j ? .465 : .78)*side,j ? -.885 : -.626,0),partial).normalize();
             for (int index=0;index<count;index++) {
                 int door = (side<0 ? 0 : 4)+(number == 0 ? index/2 : index);
                 boolean doorway = number == 0 ? (index&1)==0 : index < doors;
@@ -98,7 +104,7 @@ public final class E235CabinGlow {
                 double z;
                 if (number != 0) {
                     z = doorway ? E235Layout.passengerDoorZ(car,door) :
-                        E5InteriorLayout.first(number) + Math.min(E5InteriorLayout.rows(number)-1, (index-doors)*4+1) * E5InteriorLayout.pitch(number);
+                        first + Math.min(rows-1, (index-doors)*4+1) * pitch;
                 } else {
                     double doorZ = E235Layout.passengerDoorZ(car,door);
                     z = doorway ? doorZ+.54*(1-opening)
@@ -115,7 +121,9 @@ public final class E235CabinGlow {
                 float range = (float)(6.2+opening*1.4);
                 float strength = (float)((doorway ? .37+.49*opening : .46)*dark*(supply==net.createrealtrain.E235Auxiliary.Supply.RESERVE ? .16 : 1)
                         *Mth.clamp((RANGE_FROM_CAMERA-distance)/9,0,1));
-                int color = doorway && opening>.4 ? 0xfff2db : 0xe3f0e4;
+                // J windows are small, tinted apertures. The open doorway is the dominant light on a platform.
+                if (j) strength *= doorway ? .045f + .91f*(float)opening : .20f;
+                int color = doorway && opening>.4 || j && net.createrealtrain.N700S.green(n) ? 0xfff2db : 0xe3f0e4;
                 target.draw(level,view,model,buffers,origin,outward,range,strength,color);
                 if (target == CarWindowLight.INSTANCE) VeilLighting.window(origin,outward,color,range,strength);
             }

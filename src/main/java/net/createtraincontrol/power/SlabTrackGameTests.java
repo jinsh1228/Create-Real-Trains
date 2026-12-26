@@ -13,6 +13,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
@@ -26,6 +27,34 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CreateTrainControl.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class SlabTrackGameTests {
+    @GameTest(template = "test_substations")
+    public static void slabJointsAndEndCaps(GameTestHelper h) {
+        var base = SlabTrack.BLOCK.get().defaultBlockState();
+        for (var shape : new TrackShape[]{TrackShape.XO, TrackShape.ZO, TrackShape.PD, TrackShape.ND}) {
+            var state = base.setValue(TrackBlock.SHAPE, shape);
+            int pitch = shape == TrackShape.XO || shape == TrackShape.ZO ? 7 : 5;
+            int variants = 0;
+            for (int n = -32; n <= 32; ++n) {
+                var pos = new BlockPos(shape == TrackShape.ZO ? 5 : n, 3,
+                    shape == TrackShape.XO ? -11 : shape == TrackShape.ND ? -n : n);
+                int slot = Math.abs((int) RandomSource.create(state.getSeed(pos)).nextLong()) % pitch;
+                int along = shape == TrackShape.XO ? pos.getX() : pos.getZ();
+                h.assertTrue((slot == pitch - 1) == (Math.floorMod(along, pitch) == 2),
+                    "Continuous concrete slabs across negative coordinates and chunk boundaries");
+                variants |= 1 << (slot / (pitch / 2));
+            }
+            h.assertTrue(variants == 7, "Both weathering finishes and a concrete stopper appear");
+            for (Direction side : Direction.values()) {
+                boolean along = shape == TrackShape.XO && side.getAxis() == Direction.Axis.X
+                    || shape == TrackShape.ZO && side.getAxis() == Direction.Axis.Z;
+                h.assertTrue(state.skipRendering(state, side) == along, "Only matching straight end faces disappear");
+                h.assertTrue(!state.skipRendering(AllBlocks.TRACK.get().defaultBlockState(), side),
+                    "Keep exposed slab ends where ordinary track starts");
+            }
+        }
+        h.succeed();
+    }
+
     @GameTest(template = "test_substations")
     public static void slabUsesCreatePlacementAndKeepsItsOwnMaterial(GameTestHelper h) {
         var level = h.getLevel();

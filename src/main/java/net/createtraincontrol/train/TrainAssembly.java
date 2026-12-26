@@ -1,5 +1,6 @@
 package net.createtraincontrol.train;
 
+import net.createrealtrain.N700S;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -119,6 +120,15 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
         TrainAssembly assembly = new TrainAssembly(List.copyOf(cars), TrainPerformance.assemble(mass, valid ? diesel * UnderfloorKind.DIESEL.watts + electric : 0),
             valid ? electric : 0, efficiency, valid, TrainMass.source());
         if (net.createrealtrain.E235Formation.isStock(train) && assembly.valid() && assembly.ratedElectric() > 0) {
+            if (N700S.is(train)) {
+                // A rescue train tows the full mass, with only the first unit supplying traction.
+                boolean rescue = net.createrealtrain.E5Coupling.jRescue(train);
+                int motors = rescue ? cars.stream().limit(net.createrealtrain.E5Coupling.J_UNIT).mapToInt(Car::motors).sum() : motor;
+                double watts = (double) motors * N700S.MOTOR_WATTS;
+                int limit = rescue ? net.createrealtrain.E5Coupling.J_RESCUE_KMH : N700S.limit(train);
+                var table = TrainPerformance.assemble(mass, watts, cars.size(), limit, N700S.START * 400);
+                return new TrainAssembly(assembly.cars(), table, watts, efficiency, true, "N700S");
+            }
             if (net.createrealtrain.E5.is(train)) {
                 double watts = (double) motor * net.createrealtrain.E5.MOTOR_WATTS;
                 return new TrainAssembly(assembly.cars(), TrainPerformance.assemble(mass, watts, cars.size()),
@@ -187,6 +197,12 @@ public record TrainAssembly(List<Car> cars, TrainPerformance performance, double
             return new Car(28_000, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "");
         }
         boolean isMotor = marker.nbt() != null && marker.nbt().getBoolean("MotorCoach");
+        int j = N700S.number(marker.nbt());
+        if (j != 0) {
+            // H-set gross figure used for J13. Axle loading, compressor allocation estimated.
+            return new Car(isMotor ? 44_000 : 42_000, 0, 0, isMotor ? 4 : 0, 0, 0, isMotor ? 2 : 0,
+                isMotor ? 0 : 1, j == 2 || j == 6 || j == 11 || j == 15 ? 1 : 0, 0, isMotor ? "sic" : "", "");
+        }
         int e5 = net.createrealtrain.E5.number(marker.nbt());
         if (e5 != 0) {
             // 453.5 tonnes for the ten-car set. Distribution between cars is estimated.

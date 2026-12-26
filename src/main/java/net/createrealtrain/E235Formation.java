@@ -48,9 +48,10 @@ public final class E235Formation {
             || !(item.getItem() instanceof E235CarItem stock)) return InteractionResult.FAIL;
         var previous = car.getCarriage();
         var train = previous.train;
-        boolean joining = stock.e5 && E5.number(previous) == 10 && E5Coupling.ready(previous, item);
-        if (stock.e5 && E5.number(previous) == 10 && !joining)
-            return E235CarItem.fail(owner, "e5_nose");
+        boolean joining = stock.e5 && E5.number(previous) == E5Coupling.UNIT
+            || stock.n700s && N700S.number(previous) == E5Coupling.J_UNIT;
+        if (joining && !E5Coupling.ready(previous, item))
+            return E235CarItem.fail(owner, stock.n700s ? "n700s_nose" : "e5_nose");
         if (!owner.mayBuild() || (!owner.isCreative() && !owner.getUUID().equals(train.owner))
             || train.graph == null || train.derailed || Math.abs(train.speed) > .00001 || !isStock(train)
             || !Create.RAILWAYS.trains.containsKey(train.id) || previous != train.carriages.getLast()
@@ -58,9 +59,11 @@ public final class E235Formation {
             return E235CarItem.fail(owner,"couple_end");
         if (!E235Layout.isUniform(car.getContraption()))
             return E235CarItem.fail(owner,"couple_height");
-        if (stock.e5 != E5.is(train)) {
+        if (stock.e5 != E5.is(train) || stock.n700s != N700S.is(train)) {
             return E235CarItem.fail(owner, "couple_stock");
         }
+        if (stock.n700s && !N700S.accepts(E5Coupling.nextNumber(previous), item))
+            return E235CarItem.fail(owner, "n700s_order");
         if (stock.e5 && !E5.accepts(E5Coupling.nextNumber(previous), item)) {
             return E235CarItem.fail(owner, "e5_order");
         }
@@ -76,7 +79,7 @@ public final class E235Formation {
         Vec3 forward = Vec3.atLowerCornerOf(front.getNormal());
         if (!front.getAxis().isHorizontal() || direction.dot(forward) < .99999)
             return E235CarItem.fail(owner,"straight");
-        Vec3 center = tail.subtract(forward.scale(stock.e5 ? (joining ? E5Coupling.PITCH : E5.PITCH) - E5.BOGEY_SPACING / 2. : GAP + E235Layout.BOGEY_SPACING / 2.)).add(0,-1,0);
+        Vec3 center = tail.subtract(forward.scale(stock.e5 || stock.n700s ? (joining ? E5Coupling.pitch(train) : E5.PITCH) - E5.BOGEY_SPACING / 2. : GAP + E235Layout.BOGEY_SPACING / 2.)).add(0,-1,0);
         BlockPos track = BlockPos.containing(center.add(0,.01,0));
         Vec3 residual = center.subtract(Vec3.atBottomCenterOf(track));
         double drift = residual.dot(forward);
@@ -84,22 +87,23 @@ public final class E235Formation {
             return E235CarItem.fail(owner,"straight");
         var result = E235CarItem.place(world, track, front, owner, item, previous, drift);
         if (joining && result.consumesAction())
-            owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.create_real_trains.e5_attached"), true);
+            owner.displayClientMessage(net.minecraft.network.chat.Component.translatable(stock.n700s
+                ? "message.create_real_trains.n700s_attached" : "message.create_real_trains.e5_attached"), true);
         return result;
     }
 
     static void append(ServerLevel world, Train train, Carriage added, ItemStack item) {
-        boolean joining = E5.number(added) == 1;
+        boolean joining = E5.number(added) == 1 || N700S.number(added) == 1;
         boolean coach = E235CarItem.isIntermediate(item);
         boolean reversed = !joining && !coach;
-        var prefab = new E235Prefab(world, item, coach, reversed, Seibu2071.number(added), E5.number(added), joining);
+        var prefab = new E235Prefab(world, item, coach, reversed, Seibu2071.number(added), Shinkansen.number(added), joining);
         if (joining) added.leadingBogey().bogeyData.putInt(CabDoors.MASK, 1 << E5Coupling.COVER);
         var priorCars = train.carriages;
         var priorGaps = train.carriageSpacing;
         var cars = new ArrayList<>(priorCars);
         var gaps = new ArrayList<>(priorGaps);
         cars.add(added);
-        gaps.add(E5.is(train) ? (joining ? E5Coupling.PITCH : E5.PITCH) - E5.BOGEY_SPACING : GAP);
+        gaps.add(Shinkansen.is(train) ? (joining ? E5Coupling.pitch(train) : E5.PITCH) - E5.BOGEY_SPACING : GAP);
         added.setTrain(train);
         resize(train,cars,gaps);
         try {
@@ -109,10 +113,14 @@ public final class E235Formation {
             throw failure;
         }
         train.doubleEnded = reversed;
-        if (E5.is(train)) {
+        if (E5.is(train) || joining && N700S.is(train)) {
             var at = added.leadingBogey().getAnchorPosition();
+            if (N700S.is(train) && at != null) {
+                var opposite = priorCars.getLast().trailingBogey().getAnchorPosition();
+                if (opposite != null) at = at.lerp(opposite, .5);
+            }
             if (at != null) {
-                world.playSound(null, at.x, at.y, at.z, E235Sounds.E5_COUPLE.get(),
+                world.playSound(null, at.x, at.y, at.z, (N700S.is(train) ? E235Sounds.N700S_COUPLE : E235Sounds.E5_COUPLE).get(),
                     net.minecraft.sounds.SoundSource.NEUTRAL, .8f, 1);
             }
         }
@@ -125,12 +133,12 @@ public final class E235Formation {
         cars.removeLast();
         gaps.removeLast();
         resize(train,cars,gaps);
-        train.doubleEnded = E5.number(cars.getLast()) == 10;
+        train.doubleEnded = Shinkansen.last(Shinkansen.number(cars.getLast()));
         refresh(world,train);
     }
 
     static void detachRescue(ServerLevel world, Train train) {
-        int kept = E5Coupling.UNIT;
+        int kept = E5Coupling.unit(train);
         resize(train, new ArrayList<>(train.carriages.subList(0, kept)),
             new ArrayList<>(train.carriageSpacing.subList(0, kept - 1)));
         train.doubleEnded = true;
@@ -143,7 +151,7 @@ public final class E235Formation {
         ((E235StressAccess)train).createrealtrain$setCouplingStress(new double[gaps.size()]);
     }
 
-    private static void refresh(ServerLevel world, Train train) {
+    static void refresh(ServerLevel world, Train train) {
         E235Variant.stop(train);
         var data = TrainAssemblyData.get(world);
         data.trains().remove(train.id);
@@ -180,6 +188,10 @@ public final class E235Formation {
             }
             resize(existing,cars,new ArrayList<>(incoming.carriageSpacing));
             existing.doubleEnded = incoming.doubleEnded;
+            if (N700S.is(incoming) && N700S.is(existing)) {
+                existing.carriages.getFirst().leadingBogey().bogeyData.putBoolean(N700S.SANYO,
+                    N700S.limit(incoming) == N700S.SANYO_KMH);
+            }
         });
     }
     private E235Formation() {}

@@ -1,0 +1,466 @@
+{
+  "guiScale": 2,
+  "e5Trial": false,
+  "e5Slab": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "fixedView": true,
+  "shots": [
+    {
+      "name": "e5-light-day",
+      "camera": [
+        14.17,
+        -57.38,
+        -26,
+        19.8,
+        5.5
+      ],
+      "verticalFov": 21,
+      "wait": 58,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "e5-light-lamp",
+      "camera": [
+        8.5,
+        -56.85,
+        -18,
+        0,
+        5.3
+      ],
+      "verticalFov": 14,
+      "wait": 32
+    },
+    {
+      "name": "e5-doors-1-closed",
+      "camera": [
+        13.2,
+        -58.8,
+        0.72,
+        90,
+        2.5
+      ],
+      "verticalFov": 65,
+      "wait": 80,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-1-opening",
+      "camera": [
+        13.2,
+        -58.8,
+        0.72,
+        90,
+        2.5
+      ],
+      "verticalFov": 65,
+      "wait": 19,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-doors-1-open",
+      "camera": [
+        13.2,
+        -58.8,
+        0.72,
+        90,
+        2.5
+      ],
+      "verticalFov": 65,
+      "wait": 44,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-doors-1-closing",
+      "camera": [
+        13.2,
+        -58.8,
+        0.72,
+        90,
+        2.5
+      ],
+      "verticalFov": 65,
+      "wait": 33,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-1-sealed",
+      "camera": [
+        13.2,
+        -58.8,
+        0.72,
+        90,
+        2.5
+      ],
+      "verticalFov": 65,
+      "wait": 47,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-doors-inside-closed",
+      "camera": [
+        9.24,
+        -58.82,
+        0.94,
+        -90,
+        2
+      ],
+      "verticalFov": 75,
+      "wait": 80,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-inside-opening",
+      "camera": [
+        9.24,
+        -58.82,
+        0.94,
+        -90,
+        2
+      ],
+      "verticalFov": 75,
+      "wait": 19,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-doors-inside-open",
+      "camera": [
+        9.24,
+        -58.82,
+        0.94,
+        -90,
+        2
+      ],
+      "verticalFov": 75,
+      "wait": 44,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-doors-inside-closing",
+      "camera": [
+        9.24,
+        -58.82,
+        0.94,
+        -90,
+        2
+      ],
+      "verticalFov": 75,
+      "wait": 33,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-inside-sealed",
+      "camera": [
+        9.24,
+        -58.82,
+        0.94,
+        -90,
+        2
+      ],
+      "verticalFov": 75,
+      "wait": 47,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-doors-2-closed",
+      "camera": [
+        13.35,
+        -58.7,
+        18.64,
+        90,
+        3
+      ],
+      "verticalFov": 64,
+      "wait": 80,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-2-opening",
+      "camera": [
+        13.35,
+        -58.7,
+        18.64,
+        90,
+        3
+      ],
+      "verticalFov": 64,
+      "wait": 19,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-doors-2-open",
+      "camera": [
+        13.35,
+        -58.7,
+        18.64,
+        90,
+        3
+      ],
+      "verticalFov": 64,
+      "wait": 44,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-doors-2-closing",
+      "camera": [
+        13.35,
+        -58.7,
+        18.64,
+        90,
+        3
+      ],
+      "verticalFov": 64,
+      "wait": 33,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-2-sealed",
+      "camera": [
+        13.35,
+        -58.7,
+        18.64,
+        90,
+        3
+      ],
+      "verticalFov": 64,
+      "wait": 47,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-doors-10-closed",
+      "camera": [
+        3.81,
+        -58.8,
+        288.15,
+        -90,
+        2
+      ],
+      "verticalFov": 64,
+      "wait": 80,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-10-opening",
+      "camera": [
+        3.81,
+        -58.8,
+        288.15,
+        -90,
+        2
+      ],
+      "verticalFov": 64,
+      "wait": 19,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "e5-doors-10-open",
+      "camera": [
+        3.81,
+        -58.8,
+        288.15,
+        -90,
+        2
+      ],
+      "verticalFov": 64,
+      "wait": 44,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-doors-10-closing",
+      "camera": [
+        3.81,
+        -58.8,
+        288.15,
+        -90,
+        2
+      ],
+      "verticalFov": 64,
+      "wait": 33,
+      "commandWait": 1,
+      "openWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "e5-doors-10-sealed",
+      "camera": [
+        3.81,
+        -58.8,
+        288.15,
+        -90,
+        2
+      ],
+      "verticalFov": 64,
+      "wait": 47,
+      "commandWait": 1,
+      "openWait": 1
+    },
+    {
+      "name": "e5-light-night",
+      "camera": [
+        14.17,
+        -57.38,
+        -26,
+        19.8,
+        5.5
+      ],
+      "verticalFov": 21,
+      "wait": 65,
+      "commands": [
+        "time set midnight"
+      ]
+    },
+    {
+      "name": "e5-light-night-head",
+      "camera": [
+        8.5,
+        -56.85,
+        -18,
+        0,
+        5.3
+      ],
+      "verticalFov": 13,
+      "wait": 32
+    },
+    {
+      "name": "e5-light-beam",
+      "camera": [
+        8.5,
+        -35,
+        -41,
+        0,
+        89
+      ],
+      "verticalFov": 96,
+      "wait": 32
+    },
+    {
+      "name": "e5-light-side",
+      "camera": [
+        22,
+        -51.5,
+        -6,
+        155,
+        18
+      ],
+      "verticalFov": 41,
+      "wait": 32
+    },
+    {
+      "name": "e5-light-driver-0",
+      "camera": [
+        8.11,
+        -58.21,
+        -4.8,
+        180,
+        5.5
+      ],
+      "verticalFov": 68,
+      "wait": 32
+    },
+    {
+      "name": "e5-light-driver-1",
+      "camera": [
+        8.11,
+        -57.96,
+        -4.8,
+        180,
+        5.5
+      ],
+      "verticalFov": 68,
+      "wait": 32
+    },
+    {
+      "name": "e5-light-driver",
+      "camera": [
+        8.11,
+        -58.08,
+        -4.8,
+        180,
+        5.5
+      ],
+      "verticalFov": 68,
+      "wait": 32
+    },
+    {
+      "name": "e5-light-tail",
+      "camera": [
+        14.17,
+        -57.38,
+        -26,
+        19.8,
+        5.5
+      ],
+      "verticalFov": 22,
+      "wait": 52,
+      "e5Reverse": true
+    },
+    {
+      "name": "e5-light-tail-beam",
+      "camera": [
+        8.5,
+        -35,
+        -41,
+        0,
+        89
+      ],
+      "verticalFov": 96,
+      "wait": 32
+    },
+    {
+      "name": "e5-light-rear",
+      "camera": [
+        2.83,
+        -57.38,
+        315,
+        -160,
+        6
+      ],
+      "verticalFov": 21,
+      "wait": 66
+    },
+    {
+      "name": "e5-light-rear-beam",
+      "camera": [
+        8.5,
+        -35,
+        328,
+        180,
+        89
+      ],
+      "verticalFov": 96,
+      "wait": 50
+    }
+  ]
+}

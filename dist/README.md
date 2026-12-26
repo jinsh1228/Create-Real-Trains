@@ -1,8 +1,16 @@
-# Create: Real Trains 0.2.12
+# Create: Real Trains 0.2.17
 
-**[最新の配布JAR（0.2.12）をダウンロード](create-real-trains-0.2.12.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
+**[最新の配布JAR（0.2.17）をダウンロード](create-real-trains-0.2.17.jar)** · [SHA-256](SHA256SUMS) · [変更履歴](../.agents/skills/create-real-trains/references/changelog.md) · [文書案内](../docs/README.md)
 
 クライアントとサーバーの両方に同じ版を入れ、旧版（`create-train-controlling-systems-*.jar` を含む）のJARをmodsから取り除いてください。0.2.2から、Create: Frontier Science（CFS）とCreate: Refinery 'n' Reactors（RnR）は不要です。以前の版から移るときは[移行の説明](../README.md#以前の版から移るとき)を参照してください。
+
+## 0.2.17の新幹線と車内案内
+
+試験版の0.2.17を使用していた場合も、同名のJARを入れ替えてください。配布版は上のSHA-256で確認できます。
+
+- [N700Sの16両編成](../docs/n700s.md)と[新幹線ホームドア](../docs/shinkansen-gates.md)を追加しました。E5系の[日英の車内放送](../docs/e5-announcements.md)にも対応します。
+- E5系とN700Sの側面行先表示は、文字と背景をまとめて描き、文字のちらつきや縞模様を抑えました。
+- E235系の車体帯色が切り替わる不具合を修正し、車内LCDの開扉案内と発車後の路線図を見直しました。
 
 ## 0.2.12のE5系の音
 

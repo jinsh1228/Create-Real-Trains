@@ -21,6 +21,8 @@ public class RailwayPonderPlugin implements PonderPlugin {
                     entry -> entry.orderBefore("create", "track_placement").orderBefore("e5_formation"))
                 .addStoryBoard("overhead_line", RailwayEquipmentScenes::e5)
                 .addStoryBoard("traction_substation", RailwayEquipmentScenes::feed);
+        helper.forComponents(ids("n700s_cab", "n700s_motor", "n700s_green", "n700s_rear", "shinkansen_catenary", "shinkansen_slab_track"))
+                .addStoryBoard("overhead_line", RailwayEquipmentScenes::n700s);
         helper.forComponents(ids("e5_cab", "e5_motor", "e5_green", "e5_granclass", "shinkansen_catenary"))
                 .addStoryBoard("overhead_line", RailwayEquipmentScenes::e5);
         helper.forComponents(ids("electrified_track", "high_capacity_wire_spool", "catenary_mast"))

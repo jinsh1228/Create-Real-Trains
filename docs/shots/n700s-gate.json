@@ -1,0 +1,421 @@
+{
+  "guiScale": 2,
+  "e5Trial": false,
+  "e5Slab": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "fixedView": true,
+  "shots": [
+    {
+      "name": "n700s-gate-kit",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 46,
+      "wait": 60,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false,
+      "shinkansenGate": 1
+    },
+    {
+      "name": "n700s-gate-closed",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 32,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "n700s-gate-opening",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 81,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": true
+    },
+    {
+      "name": "n700s-gate-open",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 138,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-pass",
+      "camera": [
+        13.1,
+        -58.44,
+        -6.93,
+        81,
+        5
+      ],
+      "verticalFov": 58,
+      "wait": 29,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-angle",
+      "camera": [
+        13.65,
+        -58.15,
+        -3.35,
+        136,
+        10
+      ],
+      "verticalFov": 42,
+      "wait": 28,
+      "openWait": 1,
+      "commandWait": 1
+    },
+    {
+      "name": "n700s-gate-closing",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 45,
+      "openWait": 1,
+      "commandWait": 1,
+      "e5Doors": false
+    },
+    {
+      "name": "n700s-gate-closing2",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 68,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-sealed",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 105,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-gate-check",
+      "camera": [
+        14.61,
+        -58.4,
+        -6.5,
+        90,
+        7
+      ],
+      "verticalFov": 45,
+      "wait": 20,
+      "openWait": 1,
+      "commandWait": 1,
+      "shinkansenGate": -1
+    },
+    {
+      "name": "n700s-front",
+      "camera": [
+        15.95,
+        -58.77,
+        -28.61,
+        22,
+        2.96
+      ],
+      "wait": 80,
+      "commands": [
+        "gamemode spectator @a"
+      ],
+      "verticalFov": 28,
+      "e5Doors": false
+    },
+    {
+      "name": "n700s-tele",
+      "camera": [
+        15.937,
+        -55.704,
+        -58.989,
+        6.301,
+        3.437
+      ],
+      "verticalFov": 9.234,
+      "wait": 34
+    },
+    {
+      "name": "n700s-long",
+      "camera": [
+        23.42,
+        -56.5,
+        -61.4,
+        14.28,
+        2.98
+      ],
+      "verticalFov": 8.45,
+      "wait": 40
+    },
+    {
+      "name": "n700s-sun",
+      "camera": [
+        0.53,
+        -59.01,
+        -26.65,
+        -26.5,
+        2.8
+      ],
+      "wait": 28,
+      "verticalFov": 26
+    },
+    {
+      "name": "n700s-head-on",
+      "camera": [
+        8.5,
+        -58.46,
+        -33.55,
+        0,
+        2.8
+      ],
+      "wait": 28,
+      "verticalFov": 14
+    },
+    {
+      "name": "n700s-lamp",
+      "camera": [
+        12.8,
+        -58,
+        -22.1,
+        27.8,
+        11.7
+      ],
+      "verticalFov": 12,
+      "wait": 32
+    },
+    {
+      "name": "n700s-rear",
+      "camera": [
+        1.87,
+        -58.8,
+        509,
+        -159,
+        3.5
+      ],
+      "wait": 60,
+      "verticalFov": 22
+    },
+    {
+      "name": "n700s-rescue-closed",
+      "camera": [
+        4.53,
+        -59.51,
+        504.1,
+        -147,
+        5.4
+      ],
+      "verticalFov": 25,
+      "commandWait": 1,
+      "openWait": 1,
+      "wait": 36
+    },
+    {
+      "name": "n700s-rescue-cap",
+      "camera": [
+        4.53,
+        -59.51,
+        504.1,
+        -147,
+        5.4
+      ],
+      "verticalFov": 25,
+      "commandWait": 1,
+      "openWait": 1,
+      "wait": 60,
+      "e5Cover": true
+    },
+    {
+      "name": "n700s-rescue-collar",
+      "camera": [
+        4.53,
+        -59.51,
+        504.1,
+        -147,
+        5.4
+      ],
+      "verticalFov": 25,
+      "commandWait": 1,
+      "openWait": 1,
+      "wait": 30
+    },
+    {
+      "name": "n700s-rescue-ready",
+      "camera": [
+        4.53,
+        -59.51,
+        504.1,
+        -147,
+        5.4
+      ],
+      "verticalFov": 25,
+      "commandWait": 1,
+      "openWait": 1,
+      "wait": 70
+    },
+    {
+      "name": "n700s-rescue-linked",
+      "camera": [
+        15.06,
+        -59.53,
+        498.53,
+        90,
+        1.5
+      ],
+      "verticalFov": 26,
+      "wait": 45,
+      "openWait": 1,
+      "commandWait": 2,
+      "commands": [
+        "gamemode creative @a"
+      ],
+      "n700sRescue": true
+    },
+    {
+      "name": "n700s-rescue-pair",
+      "camera": [
+        22.47,
+        -57.36,
+        498.51,
+        90,
+        6
+      ],
+      "verticalFov": 35,
+      "wait": 25,
+      "openWait": 1,
+      "commandWait": 2,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "n700s-rescue-angle",
+      "camera": [
+        16.43,
+        -59.06,
+        493.195,
+        54,
+        5.5
+      ],
+      "verticalFov": 36,
+      "wait": 34
+    },
+    {
+      "name": "n700s-rescue-release",
+      "camera": [
+        4.53,
+        -59.51,
+        504.1,
+        -147,
+        5.4
+      ],
+      "verticalFov": 25,
+      "wait": 32,
+      "openWait": 1,
+      "commandWait": 2,
+      "commands": [
+        "gamemode creative @a"
+      ],
+      "n700sRescue": false
+    },
+    {
+      "name": "n700s-rescue-stored",
+      "camera": [
+        4.53,
+        -59.51,
+        504.1,
+        -147,
+        5.4
+      ],
+      "verticalFov": 25,
+      "commandWait": 1,
+      "openWait": 1,
+      "wait": 138,
+      "commands": [
+        "gamemode spectator @a"
+      ]
+    },
+    {
+      "name": "n700s-night",
+      "camera": [
+        15.6,
+        -58.68,
+        -29.15,
+        20,
+        3.5
+      ],
+      "wait": 74,
+      "commands": [
+        "time set midnight"
+      ],
+      "e5Doors": false,
+      "verticalFov": 24
+    },
+    {
+      "name": "n700s-night-head",
+      "camera": [
+        9.21,
+        -58.9,
+        -31,
+        2.55,
+        2.5
+      ],
+      "verticalFov": 19,
+      "wait": 32
+    }
+  ],
+  "n700sTrial": true,
+  "platformSideOnly": true
+}

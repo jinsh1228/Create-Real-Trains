@@ -543,6 +543,30 @@
     "E5 doors close",
     "E5系のドアが閉まる"
   ],
+  "subtitle.create_real_trains.e5_interior_open": [
+    "E5 interior partition opens",
+    "E5系の車内自動扉が開く"
+  ],
+  "subtitle.create_real_trains.e5_interior_close": [
+    "E5 interior partition closes",
+    "E5系の車内自動扉が閉まる"
+  ],
+  "subtitle.create_real_trains.e5_crew_open": [
+    "E5 crew door opens",
+    "E5系の乗務員扉が開く"
+  ],
+  "subtitle.create_real_trains.e5_crew_close": [
+    "E5 crew door closes",
+    "E5系の乗務員扉が閉まる"
+  ],
+  "subtitle.create_real_trains.e5_door_opening_pa": [
+    "E5 door opening announcement",
+    "E5系のドアが開く案内放送"
+  ],
+  "subtitle.create_real_trains.e5_door_closing_pa": [
+    "E5 door closing announcement",
+    "E5系のドアが閉まる案内放送"
+  ],
   "subtitle.create_real_trains.e5_release": [
     "E5 brakes release",
     "E5系のブレーキが緩む"
@@ -551,9 +575,13 @@
     "E5 coupler moves",
     "E5系の連結器が作動する"
   ],
+  "subtitle.create_real_trains.e5_power_restore": [
+    "E5 auxiliary equipment starts up",
+    "E5系の補機が起動する"
+  ],
   "power.create_real_trains.shinkansen_hint": [
-    "Use on two tracks to install dedicated 25 kV AC, 50 Hz overhead wire.",
-    "線路の両端を選んで交流25 kV・50 Hz専用の架線を張ります。"
+    "Select both track ends. Use 25 kV AC at 50 Hz for E5 or 60 Hz for N700S.",
+    "線路の両端を選んで新幹線用架線を張ります。交流25 kVでE5系は50 Hz、N700Sは60 Hzです。"
   ],
   "message.create_real_trains.e5_order": [
     "Add car 1, seven standard cars, the Green Car, then GranClass.",
@@ -654,5 +682,213 @@
   "create_real_trains.ponder.shinkansen_slab_track.text_5": [
     "For the E5, supply 25 kV AC at 50 Hz from a substation. The pantograph touches the lowest wire.",
     "E5系には変電所から交流25 kV・50 Hzで給電します。パンタグラフは最も低いトロリ線に触れます。"
+  ],
+  "item.create_real_trains.n700s_cab": [
+    "N700S Shinkansen · Hakata cab (car 1)",
+    "N700S新幹線 博多方先頭車（1号車）"
+  ],
+  "item.create_real_trains.n700s_motor": [
+    "N700S Shinkansen · Ordinary (2–7, 11–15)",
+    "N700S新幹線 普通車（2～7・11～15号車）"
+  ],
+  "item.create_real_trains.n700s_green": [
+    "N700S Shinkansen · Green Car (8–10)",
+    "N700S新幹線 グリーン車（8～10号車）"
+  ],
+  "item.create_real_trains.n700s_rear": [
+    "N700S Shinkansen · Tokyo cab (car 16)",
+    "N700S新幹線 東京方先頭車（16号車）"
+  ],
+  "subtitle.create_real_trains.n700s_open": [
+    "N700S doors open",
+    "N700Sのドアが開く"
+  ],
+  "subtitle.create_real_trains.n700s_close": [
+    "N700S doors close",
+    "N700Sのドアが閉まる"
+  ],
+  "subtitle.create_real_trains.n700s_interior_open": [
+    "N700S interior partition opens",
+    "N700Sの車内自動扉が開く"
+  ],
+  "subtitle.create_real_trains.n700s_interior_close": [
+    "N700S interior partition closes",
+    "N700Sの車内自動扉が閉まる"
+  ],
+  "subtitle.create_real_trains.n700s_crew_open": [
+    "N700S crew door opens",
+    "N700Sの乗務員扉が開く"
+  ],
+  "subtitle.create_real_trains.n700s_crew_close": [
+    "N700S crew door closes",
+    "N700Sの乗務員扉が閉まる"
+  ],
+  "subtitle.create_real_trains.n700s_release": [
+    "N700S brakes release",
+    "N700Sのブレーキが緩む"
+  ],
+  "subtitle.create_real_trains.n700s_power_restore": [
+    "N700S auxiliary equipment starts up",
+    "N700Sの補機が起動する"
+  ],
+  "message.create_real_trains.n700s_order": [
+    "Build from the Hakata end. Add six ordinary cars, three Green Cars, five ordinary cars and the Tokyo cab.",
+    "1号車、普通車6両、グリーン車3両、普通車5両、16号車の順に連結してください。"
+  ],
+  "message.create_real_trains.n700s_near": [
+    "Stand beside or board the N700S to configure it.",
+    "設定するN700Sに乗るか、車体のそばに立ってください。"
+  ],
+  "message.create_real_trains.n700s_sanyo": [
+    "N700S · Sanyo Shinkansen · %s km/h",
+    "N700S　山陽新幹線　最高速度 %s km/h"
+  ],
+  "message.create_real_trains.n700s_tokaido": [
+    "N700S · Tokaido Shinkansen · %s km/h",
+    "N700S　東海道新幹線　最高速度 %s km/h"
+  ],
+  "create_real_trains.ponder.n700s_formation.header": [
+    "Assembling a 16-car N700S",
+    "N700Sの16両編成と給電"
+  ],
+  "create_real_trains.ponder.n700s_formation.text_1": [
+    "Install Shinkansen catenary. Cycle the substation four times from its default to 25 kV AC, 60 Hz.",
+    "新幹線用架線を張ります。変電所は初期状態から4回切り替えて交流25 kV・60 Hzにします。"
+  ],
+  "create_real_trains.ponder.n700s_formation.text_2": [
+    "Place car 1 facing Hakata on straight track. Leave at least 500 blocks behind it.",
+    "博多方の1号車を直線に置きます。後ろに500ブロック以上の空間を確保してください。"
+  ],
+  "create_real_trains.ponder.n700s_formation.text_3": [
+    "Add six ordinary cars. Car 5 carries the first pantograph and car 7 has S Work P seats.",
+    "普通車を6両つなぎます。5号車はパンタグラフ付き、7号車にはS Work Pシートがあります。"
+  ],
+  "create_real_trains.ponder.n700s_formation.text_4": [
+    "Fit three Green Cars in positions 8, 9 and 10.",
+    "8～10号車はグリーン車を3両つなぎます。"
+  ],
+  "create_real_trains.ponder.n700s_formation.text_5": [
+    "Add five ordinary cars, then car 16. The second pantograph is on car 12.",
+    "普通車を5両、最後に東京方の16号車をつなぎます。もう1台のパンタグラフは12号車です。"
+  ],
+  "create_real_trains.ponder.n700s_formation.text_6": [
+    "The Tokaido limit is 285 km/h. While stopped, use /n700s line sanyo for 300 km/h or /n700s line tokaido to switch back.",
+    "東海道は285 km/hです。停車中に /n700s line sanyo で山陽の300 km/h、/n700s line tokaido で東海道に切り替えます。"
+  ],
+  "message.create_real_trains.n700s_battery_owner": [
+    "Only the owner of this N700S can operate the traction battery.",
+    "N700Sのバッテリー自走は編成の所有者が操作できます。"
+  ],
+  "message.create_real_trains.n700s_battery_stop": [
+    "Stop the N700S on the track first.",
+    "線路上でN700Sを停車させてください。"
+  ],
+  "message.create_real_trains.n700s_battery_live": [
+    "Battery operation is unavailable while overhead power is connected.",
+    "架線から給電中のためバッテリー自走には切り替えられません。"
+  ],
+  "message.create_real_trains.n700s_battery_motor": [
+    "Couple motor car 2 before using the traction battery.",
+    "バッテリー自走には2号車の電動車が必要です。"
+  ],
+  "message.create_real_trains.n700s_battery_empty": [
+    "Traction battery depleted. Connect to a live overhead line to recharge.",
+    "自走用バッテリーが空です。架線から充電してください。"
+  ],
+  "message.create_real_trains.n700s_battery_on": [
+    "N700S battery mode on   Charge %s%%   Limit %s km/h",
+    "N700S バッテリー自走中　残量 %s%%　上限 %s km/h"
+  ],
+  "message.create_real_trains.n700s_battery_off": [
+    "N700S battery mode off   Charge %s%%",
+    "N700S バッテリー自走解除　残量 %s%%"
+  ],
+  "message.create_real_trains.n700s_seat": [
+    "N700S recline %s/3",
+    "N700S リクライニング  %s/3"
+  ],
+  "message.create_real_trains.n700s_nose": [
+    "Stop the 16-car N700S and expose the rescue coupler on car 16.",
+    "16両編成を停車させ、16号車の先頭覆いを外して連結器を引き出してください。"
+  ],
+  "message.create_real_trains.n700s_release": [
+    "Stop, release the controls and clear passengers from the rear set before uncoupling.",
+    "停車して運転を終了し、後ろの編成から全員降車してから解放してください。"
+  ],
+  "message.create_real_trains.n700s_attached": [
+    "N700S rescue couplers connected. Speed limited to 30 km/h.",
+    "N700Sの救援連結が完了しました。最高速度は30 km/hです。"
+  ],
+  "message.create_real_trains.n700s_detached": [
+    "Rescue couplers released. Returned %s cars.",
+    "救援連結を解放し、後ろの%s両を返却しました。"
+  ],
+  "message.create_real_trains.n700s_linked": [
+    "Use an outer cab during rescue operation.",
+    "救援連結中は編成のいちばん端の運転台を使用してください。"
+  ],
+  "message.create_real_trains.n700s_rack_only": [
+    "A car carrying baggage requires a position with a luggage rack.",
+    "荷物入りの車両は荷物棚のある号車に連結してください。"
+  ],
+  "subtitle.create_real_trains.n700s_couple": [
+    "N700S rescue couplers connect",
+    "N700Sの救援連結器がつながる"
+  ],
+  "subtitle.create_real_trains.n700s_uncouple": [
+    "N700S rescue couplers release",
+    "N700Sの救援連結器が外れる"
+  ],
+  "block.create_real_trains.n700s_platform_gate": [
+    "Tokaido Shinkansen platform gate (N700S)",
+    "東海道新幹線の可動柵（N700S用）"
+  ],
+  "block.create_real_trains.e5_platform_gate": [
+    "Tohoku Shinkansen platform gate (E5)",
+    "東北新幹線のホームドア（E5系用）"
+  ],
+  "message.create_real_trains.shinkansen_gate_clear": [
+    "Clear a four-block span, two blocks high, with a solid platform below",
+    "高さ2・幅4ブロック分の空間と足元の床が必要です"
+  ],
+  "message.create_real_trains.shinkansen_gate_no_train": [
+    "No matching train stopped at this opening",
+    "この開口に合う車両が停車していません"
+  ],
+  "message.create_real_trains.shinkansen_gate_kit": [
+    "Provide one gate for each passenger door",
+    "客扉の数だけホームドアが必要です"
+  ],
+  "message.create_real_trains.shinkansen_gate_align": [
+    "Stand alongside a matching stopped car, three blocks from the track centre",
+    "停車中の対応車両の横、線路中心から3ブロックの位置で操作してください"
+  ],
+  "subtitle.create_real_trains.e5_atc": [
+    "E5 cab signal changes",
+    "E5系のATC信号音が鳴る"
+  ],
+  "subtitle.create_real_trains.n700s_atc": [
+    "N700S cab signal changes",
+    "N700SのATC信号音が鳴る"
+  ],
+  "subtitle.create_real_trains.n700s_approach": [
+    "N700S approaches the braking curve",
+    "N700Sのパターン接近音が鳴る"
+  ],
+  "message.create_real_trains.shinkansen_gate_style_0": [
+    "Glass double doors with yellow warnings",
+    "ガラス両引き・黄色注意札"
+  ],
+  "message.create_real_trains.shinkansen_gate_style_1": [
+    "Single wide window with grey cabinets",
+    "灰色戸袋・大窓片引き"
+  ],
+  "message.create_real_trains.shinkansen_gate_style_2": [
+    "Stainless steel with four windows",
+    "ステンレス・4枚窓"
+  ],
+  "message.create_real_trains.shinkansen_gate_style_busy": [
+    "Fully close the platform doors before changing the design.",
+    "全閉時にホームドアの形を変更できます。"
   ]
 }

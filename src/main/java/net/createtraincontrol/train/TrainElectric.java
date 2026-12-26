@@ -18,6 +18,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.createrealtrain.E235Variant;
+import net.createrealtrain.N700S;
 import net.createtraincontrol.power.RailPower;
 
 /** Per-train traction bus. Mounted storage and bogey NBT remain the persistent owners. */
@@ -38,7 +39,7 @@ public final class TrainElectric {
     /** Synthetic supply for isolated test rigs that have no physical track. Never serialized. */
     public double voltageOverride = Double.NaN;
     public double nominalOverride = Double.NaN;
-    private boolean eps;
+    private int reserveUnits;
     private List<TrainBatteryStorage> mounted = List.of();
 
     private TrainElectric(Train train) {
@@ -126,28 +127,30 @@ public final class TrainElectric {
 
     void mount(List<TrainBatteryStorage> batteries) {
         if (mounted.equals(batteries)) return;
-        double reserve = eps && accumulators > 0 ? Math.clamp(accumulatorCharge / accumulators, 0, 1) : 0;
+        double reserve = reserveUnits > 0 && accumulators > 0 ? reserveUnits * Math.clamp(accumulatorCharge / accumulators, 0, 1) : 0;
         mounted = List.copyOf(batteries);
-        accumulators = mounted.size() + (eps ? 1 : 0);
+        accumulators = mounted.size() + reserveUnits;
         accumulatorCharge = mounted.stream().mapToDouble(TrainBatteryStorage::charge).sum() + reserve;
     }
 
-    void updateReserve(Train train) {
-        boolean running = E235Variant.running(train);
-        if (running == eps) return;
-        if (running) {
-            ++accumulators;
-            accumulatorCharge += E235Variant.charge(train);
-        } else {
+    public void updateReserve(Train train) {
+        int requested = N700S.batteryRunning(train) ? N700S.BATTERY_UNITS : E235Variant.running(train) ? 1 : 0;
+        if (requested == reserveUnits) return;
+        if (reserveUnits > 0) {
             double fraction = TrainBatteryStorage.fraction(train);
-            accumulators = Math.max(0, accumulators - 1);
+            accumulators = Math.max(0, accumulators - reserveUnits);
             accumulatorCharge = fraction * accumulators;
         }
-        eps = running;
+        if (requested > 0) {
+            accumulators += requested;
+            accumulatorCharge += requested * (requested == 1 ? E235Variant.charge(train) : N700S.batteryCharge(train));
+        }
+        reserveUnits = requested;
     }
 
     void saveReserve(Train train, double fraction) {
-        if (eps) E235Variant.charge(train, fraction);
+        if (reserveUnits == 1) E235Variant.charge(train, fraction);
+        else if (reserveUnits == N700S.BATTERY_UNITS) N700S.saveBattery(train, fraction);
     }
 
     public static double nominal(Train train) {

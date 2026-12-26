@@ -13,7 +13,9 @@ Createの列車に、電車らしい動力・運転・保安・案内・運行�
 
 必須の前提はCreateだけです。材料は、CRTが追加するシリコン鉱石とCreateの工程で作れます。
 
-- [配布案内](dist/README.md)：最新JAR（0.2.12）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
+- [配布案内](dist/README.md)　最新JAR（0.2.17）のダウンロードと必要なMOD。クライアントとサーバーの両方に入れる
+- [新幹線ホームドア](docs/shinkansen-gates.md)　東海道と東北の可動柵、停車位置と車両扉の連動
+- [N700S J13編成](docs/n700s.md)　16両の組み方、東海道・山陽の速度設定、停電時の操作
 - [文書案内](docs/README.md)：機能別の操作・製法・設定値
 - [変更履歴](.agents/skills/create-real-trains/references/changelog.md)
 - [開発スキル（規約）](.agents/skills/create-real-trains/SKILL.md) · [デザイン指針](.agents/skills/create-real-trains/references/design.md)

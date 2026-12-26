@@ -24,7 +24,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 
 /**
- * Rail joint and turnout sounds. Joints are virtual, every 25 blocks along the train's own odometer, so their spacing
+ * Conventional rail joints recur every 25 blocks on the odometer. Welded slab only sounds at actual track events.
+ * Conventional joint spacing
  * does not depend on where Create puts track nodes; every wheel point strikes each joint in turn, giving the two-axle
  * double beat of each bogie. Turnouts are real: a graph node with three or more connections. A crossing found in a
  * tick is played one tick later at the moment it happened inside that tick, which keeps the rhythm at speed.
@@ -56,6 +57,7 @@ public final class RailSounds {
         private final TrackNode[] to = new TrackNode[4];
         private final double[] behind = new double[4];
         private final double[] last = new double[4];
+        private final boolean[] slab = new boolean[4];
         private final boolean[] known = new boolean[4];
     }
 
@@ -136,11 +138,12 @@ public final class RailSounds {
             wheels.known[index] = true;
         }
         double position = odometer - wheels.behind[index];
+        boolean slab = point.edge.getTrackMaterial() == net.createtraincontrol.power.SlabTrack.MATERIAL;
         if (moved >= MIN_MOVE) {
             Integer e235Car = E235_CAR_INDEX.get(wheels);
             double advance = 0;
             double[] crossings;
-            if (e235Car != null && wheels.last[index] != position) {
+            if (!slab && e235Car != null && wheels.last[index] != position) {
                 double step = position - wheels.last[index];
                 double direction = Math.signum(step);
                 double pos = odometer - net.createrealtrain.audio.spatial.JointRhythm.behind(e235Car, index);
@@ -156,7 +159,7 @@ public final class RailSounds {
                         net.createrealtrain.audio.spatial.JointRhythm.coordinate(pos));
                 }
             } else {
-                crossings = RailJoints.crossed(wheels.last[index], position);
+                crossings = RailJoints.crossed(wheels.last[index], position, slab);
             }
             java.util.UUID e235Train = E235_WHEELS.get(wheels);
             for (double past : crossings) {
@@ -177,6 +180,8 @@ public final class RailSounds {
         }
         wheels.last[index] = position;
 
+        boolean transition = wheels.slab[index] != slab;
+        wheels.slab[index] = slab;
         TrackNode lastFrom = wheels.from[index];
         TrackNode lastTo = wheels.to[index];
         wheels.from[index] = point.node1;
@@ -188,11 +193,17 @@ public final class RailSounds {
         }
         TrackNode entry = point.node1 == lastFrom || point.node1 == lastTo ? point.node1
             : point.node2 == lastFrom || point.node2 == lastTo ? point.node2 : null;
-        if (entry == null || graph.getConnectionsFrom(entry).size() <= 2) {
+        if (entry == null) {
             return;
         }
         double past = Math.abs(point.position - (entry == point.node1 ? 0 : point.edge.getLength()));
         Vec3 heading = motion.normalize();
+        if (graph.getConnectionsFrom(entry).size() <= 2) {
+            if (transition) {
+                queue(at.subtract(heading.scale(past)), motion, CTTrains.RAIL_JOINT.get(), past, inside, inside ? .19f : .31f);
+            }
+            return;
+        }
         queue(at, motion, CTTrains.RAIL_SWITCH.get(), past, inside, 1.1f);
         queue(at.add(heading.scale(HEEL - past)), motion, CTTrains.RAIL_JOINT.get(), past - HEEL, inside, 1);
         queue(at.add(heading.scale(FROG - past)), motion, CTTrains.RAIL_FROG.get(), past - FROG, inside, 1);

@@ -10,7 +10,7 @@ import net.createtraincontrol.client.sound.VvvfAudio;
 import net.createtraincontrol.train.sound.VvvfSynth;
 import net.minecraft.client.sounds.AudioStream;
 
-/** CC BY field recordings plus load-dependent resynthesis of a U12 departure spectrum.
+/** CC BY field recordings and U12 equipment texture with speed-dependent U1/U19 spectral peaks.
  * The mixer reads immutable samples and volatile controls only. See docs/e5.md. */
 public final class E5DriveStream implements AudioStream {
     private static final int RATE = 24_000;
@@ -23,13 +23,20 @@ public final class E5DriveStream implements AudioStream {
     private static final short[] BRAKING = samples("braking");
     private static final short[] NOSE = samples("nose");
     private static final short[] EXCITATION = samples("excitation");
+    private static final short[] MOTOR = samples("motor");
+    private static final short[] RUSH = samples("rush");
+    private static final AudioFormat STEREO = new AudioFormat(RATE, 16, 2, true, false);
     private final E5PassBy encounter;
+    private final Supplier<E5CabinMix> listener;
+    private double floor, floorPan, traction, air, minus, plus, across, frontPan, oppositeLow;
     private double departureRead, rollingRead, brakingRead, brake, enclosure;
+    private double motorRead, rushRead, motorGain, windLow;
     private final ByteBuffer pcm = ByteBuffer.allocateDirect(3072).order(ByteOrder.LITTLE_ENDIAN);
     private final Supplier<VvvfSynth.Control> controls;
     private final DoubleSupplier gain;
     private final DoubleSupplier cabin;
     private double wheelPhase, carrier, platformRead, openRead, filtered, drive, speed, level;
+    private double regenMix, lowerPhase, upperPhase;
     private boolean closed;
     private int jitterTime, seed = 514;
     private double deviation, deviationTarget;
@@ -60,12 +67,52 @@ public final class E5DriveStream implements AudioStream {
         return (1 - synchronous) * ((1 - unipolar) * dipole + unipolar * unipole) + synchronous * pulses;
     }
 
+    private static double fade(double x) {
+        double t = Math.clamp(x, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    // Only peak frequencies and elapsed times were measured in the cabins. Speeds,
+    // relative levels and which peaks are load-dependent are listening estimates.
+    private double runningBands(double kmh, double equipment) {
+        if (kmh < 53) {
+            // U1: 130 -> 215 Hz in 5.5 s at the game's 1.7 km/h/s starting acceleration.
+            // The descent changes slope near 177 Hz. Round the knee over 1 km/h.
+            double launch = 130.08 + (kmh - 14) * (84.72 / 9.35);
+            double descent = 177.47 + (kmh - 18) * (11.11 - 4.763 * fade(kmh - 17.5));
+            double lower = launch + (descent - launch) * regenMix;
+            double upper = 373 + 1.25 * descent;
+            lowerPhase = (lowerPhase + Math.TAU * lower / RATE) % Math.TAU;
+            upperPhase = (upperPhase + Math.TAU * upper / RATE) % Math.TAU;
+            return fade((kmh - 2) / 7) * fade((53 - kmh) / 26)
+                    * (.054 * tone(lowerPhase) + .031 * regenMix * tone(upperPhase));
+        }
+        if (kmh < 90) return 0;
+        // U19: paired lines rose by 54.1 Hz in 18 s and 179.8 Hz in 24 s.
+        // Reuse the phase accumulators only beyond the silent gap. Keep the upper
+        // line sinusoidal to avoid folding the U12 fifth harmonic above Nyquist.
+        double offset = Math.min(kmh, 320) - 200;
+        double lower = 738.72 + offset * (54.1 / 15);
+        double upper = 1884.74 + offset * (179.82 / 20);
+        lowerPhase = (lowerPhase + Math.TAU * lower / RATE) % Math.TAU;
+        upperPhase = (upperPhase + Math.TAU * upper / RATE) % Math.TAU;
+        return fade((kmh - 90) / 60) * (1 + .48 * equipment)
+                * (.034 * tone(lowerPhase) + (.025 - .009 * regenMix) * Math.sin(upperPhase));
+    }
+
     public E5DriveStream(Supplier<VvvfSynth.Control> controls, DoubleSupplier gain, DoubleSupplier cabin) {
         this(controls, gain, cabin, new E5PassBy());
     }
 
     public E5DriveStream(Supplier<VvvfSynth.Control> controls, DoubleSupplier gain, DoubleSupplier cabin,
                          E5PassBy encounter) {
+        this(controls, gain, cabin, encounter, null);
+    }
+
+    /** Stereo buffers in the passenger's frame avoid world-source lag at high speed. */
+    public E5DriveStream(Supplier<VvvfSynth.Control> controls, DoubleSupplier gain, DoubleSupplier cabin,
+                         E5PassBy encounter, Supplier<E5CabinMix> listener) {
+        this.listener = listener;
         this.encounter = encounter;
         this.controls = controls;
         this.gain = gain;
@@ -92,7 +139,7 @@ public final class E5DriveStream implements AudioStream {
         return (data[i] + (data[j] - data[i]) * (cursor - i)) / 32768.0;
     }
 
-    @Override public AudioFormat getFormat() { return FORMAT; }
+    @Override public AudioFormat getFormat() { return listener == null ? FORMAT : STEREO; }
 
     @Override public synchronized ByteBuffer read(int bytes) {
         if (closed) {
@@ -100,10 +147,12 @@ public final class E5DriveStream implements AudioStream {
         }
         pcm.clear();
         var control = controls.get();
-        int count = Math.clamp(bytes / 2, 0, pcm.capacity() / 2);
+        var room = listener == null ? null : listener.get();
+        int count = room == null ? Math.clamp(bytes / 2, 0, pcm.capacity() / 2)
+                : Math.clamp(bytes / 4, 0, 640); // four queued stereo buffers span at most 107 ms
         double requested = control.powered() ? control.load() * control.supplyRatio() : 0;
         double target = control.speedMps();
-        boolean inside = cabin.getAsDouble() > .5;
+        boolean inside = room != null || cabin.getAsDouble() > .5;
         int noseStart = encounter.reserve(count, NOSE.length, inside);
         int noseRead = noseStart;
         if (TRIAL && noseStart == 0 && count > 0) com.mojang.logging.LogUtils.getLogger().info(
@@ -113,7 +162,10 @@ public final class E5DriveStream implements AudioStream {
         for (int i = 0; i < count; i++) {
             speed += (target - speed) * .001;
             drive += (requested - drive) * .0007;
-            level += ((target > .02 ? volume : 0) - level) * .002;
+            regenMix += ((control.braking() ? 1 : 0) - regenMix) * .0007;
+            level += ((target > .02 ? 1 : 0) - level) * .002;
+            // The motor slider must not turn off the independent pass, wind or rolling layers.
+            motorGain += (volume - motorGain) * .001;
             double fraction = Math.clamp(speed / (320 / 3.6), 0, 1);
             double cross = Math.clamp((speed - 40) / 34, 0, 1);
             double roll = sample(PLATFORM, platformRead) * (1 - cross) + .56 * sample(OPEN, openRead) * cross;
@@ -133,18 +185,51 @@ public final class E5DriveStream implements AudioStream {
             rollingRead = (rollingRead + Math.clamp(.46 + speed / 33, .46, 1.32)) % ROLLING.length;
             brakingRead = (brakingRead + .991 + .015 * brake) % BRAKING.length;
             double blast = noseRead < NOSE.length ? NOSE[noseRead++] / 32768.0 : 0;
-            double wind = roll * (.18 * Math.sqrt(fraction) + .92 * fraction * fraction);
+            // Two distinct recorded passes, with unsynchronised loops. Air turbulence builds up
+            // at line speed and continues during coasting, even after the nose has gone by.
+            double rush = sample(RUSH, rushRead);
+            rushRead = (rushRead + .72 + .29 * fraction) % RUSH.length;
+            double wind = roll * (.16 * Math.sqrt(fraction) + .67 * fraction * fraction);
             double exterior = wind * (1 - .74 * slow) + bed * moving * slow
                     + blast * .86 * fraction;
-            filtered += (exterior - filtered) * (.85 - .785 * enclosure);
+            filtered += (exterior - filtered) * (.85 - .67 * enclosure);
+            windLow += (rush - windLow) * .21;
+            double turbulence = (rush + (windLow - rush) * .62 * enclosure)
+                    * fraction * (.26 + .64 * fraction);
             // 860 mm wheel and 82:31 gear. Slip, PWM bands and cabin attenuation are approximations.
             double shaft = speed * (82. / 31) / (.86 * Math.PI);
-            double hz = Math.max(0, 2 * shaft + (control.braking() ? -2 : 2) * drive);
+            double hz = Math.max(0, 2 * shaft + (2 - 4 * regenMix) * drive);
             wheelPhase = (wheelPhase + Math.TAU * hz / RATE) % Math.TAU;
-            double motor = (.068 * tone(wheelPhase * 2) + .03 * tone(wheelPhase * 6)
-                + .043 * pulse(hz)) * drive * (1 - .62 * fraction);
-            double value = level * (filtered * (1 - .20 * enclosure) + motor * (1 - .44 * enclosure));
-            pcm.putShort((short) (Math.clamp(value, -.99, .99) * 32767));
+            // U12 field recording for the equipment texture, with measured harmonics following
+            // shaft speed under traction and regeneration. No powered whine in neutral.
+            double equipment = sample(MOTOR, motorRead);
+            motorRead = (motorRead + .91 + fraction * .23 + drive * .025) % MOTOR.length;
+            double motor = (.42 * equipment + .056 * tone(wheelPhase * 2)
+                + .038 * tone(wheelPhase * 6) + .056 * pulse(hz) + runningBands(speed * 3.6, equipment))
+                * drive * moving * (1 - .24 * fraction) * motorGain;
+            if (room == null) {
+                put(level * (filtered * (1 - .28 * enclosure) + turbulence + motor * (1 - .16 * enclosure)));
+                continue;
+            }
+            // Smooth walking past the partitions and rotations of the listener independently of train speed.
+            floor += (room.floor() - floor) * .0012;
+            floorPan += (room.floorPan() - floorPan) * .0012;
+            traction += (room.drive() - traction) * .0012;
+            air += (room.air() - air) * .0012;
+            minus += (room.minusWindow() - minus) * .0012;
+            plus += (room.plusWindow() - plus) * .0012;
+            across += (room.across() - across) * .0012;
+            frontPan += (room.frontPan() - frontPan) * .0012;
+            double opposite = sample(RUSH, (rushRead + RUSH.length * .413) % RUSH.length);
+            oppositeLow += (opposite - oppositeLow) * .21;
+            double otherAir = (opposite * .38 + oppositeLow * .62) * fraction * (.26 + .64 * fraction);
+            double underfloor = filtered * .72 * floor + motor * .84 * traction;
+            // Decorrelated sides of the vehicle. Rotate the field into the listener's left and right ears.
+            double leftAir = turbulence * minus, rightAir = otherAir * plus;
+            double common = .61 * air * (leftAir + rightAir);
+            double side = .35 * air * across * (rightAir - leftAir) + common * frontPan;
+            put(level * (underfloor * (1 - floorPan) + common - side));
+            put(level * (underfloor * (1 + floorPan) + common + side));
         }
         if (TRIAL && noseStart < NOSE.length && noseRead == NOSE.length) {
             com.mojang.logging.LogUtils.getLogger().info("E5 audio: end of nose sample {}", encounter.sequence());
@@ -155,6 +240,12 @@ public final class E5DriveStream implements AudioStream {
             VvvfAudio.BRAKE_FRAMES.addAndGet(count);
         }
         return pcm.flip();
+    }
+
+    private void put(double value) {
+        double peak = Math.abs(value);
+        if (peak > .77) value = Math.copySign(.77 + .21 * Math.tanh((peak - .77) / .21), value);
+        pcm.putShort((short) (value * 32767));
     }
 
     @Override public synchronized void close() { closed = true; }

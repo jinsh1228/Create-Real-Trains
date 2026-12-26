@@ -2,8 +2,19 @@ package net.createrealtrain.integration;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
+
+import net.createrealtrain.E235Formation;
+import net.createrealtrain.E235Variant;
 
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
+import net.createrealtrain.E235Auxiliary;
+import net.createrealtrain.E5;
+import net.createrealtrain.E5Coupling;
+import net.createrealtrain.N700S;
+import net.createrealtrain.Shinkansen;
+import net.createtraincontrol.client.mascon.MasconClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.api.distmarker.Dist;
@@ -16,6 +27,9 @@ import net.neoforged.neoforge.common.NeoForge;
 @EventBusSubscriber(modid = "create_real_trains", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class OnboardClient {
     private static final Map<Integer, Car> CARS = new HashMap<>();
+    // Create keeps the train ID alive while car entities leave and re-enter tracking range.
+    // E5 liveries can differ between coupled units, so only E235 uses a consist-wide fallback.
+    private static final Map<UUID, Integer> E235_FINISH = new WeakHashMap<>();
     private static ClientLevel world;
 
     private OnboardClient() {}
@@ -72,8 +86,13 @@ public final class OnboardClient {
     }
 
     public static int finish(CarriageContraptionEntity entity) {
-        var c=car(entity);
-        return c==null || c.state==null ? 0 : c.state.info().finish();
+        var c = car(entity);
+        if (c != null && c.state != null) return c.state.info().finish();
+        var carriage = entity == null ? null : entity.getCarriage();
+        if (carriage == null || !E235Formation.isE235(carriage.train)) return 0;
+        var train = carriage.train;
+        var previous = E235_FINISH.get(train.id);
+        return previous != null ? previous : E235Variant.finish(train);
     }
 
     /** Five six-bit depths, in local Z order from -16 (least significant) to +16. */
@@ -119,17 +138,43 @@ public final class OnboardClient {
         var car = receive(state.vehicle());
         if (car == null) return;
         long now = car.entity.level().getGameTime();
-        if (car.state != null && net.createrealtrain.E5.number(car.entity.getCarriage()) != 0) {
+        if (car.state != null && net.createrealtrain.Shinkansen.number(car.entity.getCarriage()) != 0) {
             car.baggageAcceleration = net.createrealtrain.client.BaggageMotion.acceleration(
                     car.state.velocity(), state.velocity(), now - car.lastState);
         }
         car.lastState = now;
         car.state = state;
+        var carriage = car.entity.getCarriage();
+        if (carriage != null && E235Formation.isE235(carriage.train)) {
+            E235_FINISH.put(carriage.train.id, state.info().finish());
+        }
+        // Other cabs are also tracked. Only the local rider's car may advance the bell state.
+        var player = Minecraft.getInstance().player;
+        var cab = state.cab();
+        if (cab != null && player != null && player.getVehicle() == car.entity && car.entity.getContraption() != null) {
+            int key = Shinkansen.number(car.entity.getContraption());
+            if (!Shinkansen.cab(key)) return;
+            boolean enabled = cab.has(CabReading.ACTIVE) && cab.has(CabReading.ATO) && cab.has(CabReading.GUARD)
+                && !cab.has(CabReading.CUT) && !cab.has(CabReading.DERAILED)
+                && state.info().supply() != E235Auxiliary.Supply.DARK;
+            int maximum = E5.MAX_KMH;
+            if (Shinkansen.n700(key)) {
+                maximum = cab.has(CabReading.SANYO) ? N700S.SANYO_KMH : N700S.TOKAIDO_KMH;
+                if (cab.has(CabReading.LOW_SPEED)) {
+                    var member = car.entity.getCarriage();
+                    maximum = member != null && member.train != null && member.train.carriages.size() > E5Coupling.J_UNIT
+                        ? E5Coupling.J_RESCUE_KMH : N700S.BATTERY_KMH;
+                }
+            }
+            MasconClient.automaticAtc(car.entity, key, enabled, cab.has(CabReading.STOP),
+                cab.has(CabReading.BRAKING), cab.pattern(), maximum);
+        }
     }
 
     private static void changeWorld(ClientLevel level) {
         if (world == level) return;
         CARS.clear();
+        E235_FINISH.clear();
         TrainVision.clear();
         world = level;
     }
@@ -138,7 +183,8 @@ public final class OnboardClient {
         var mc = Minecraft.getInstance();
         changeWorld(mc.level);
         if (world == null || mc.player == null || mc.isPaused()) return;
-        long tick = world.getGameTime();
-        CARS.values().removeIf(car -> !car.entity.isAlive() || tick - car.lastState >= 40);
+        // Five server ticks can exceed forty client ticks during generation. A late packet
+        // must not repaint a visible car, blank its LCD, or reset its lights and pantograph.
+        CARS.values().removeIf(car -> !car.entity.isAlive() || world.getEntity(car.entity.getId()) != car.entity);
     }
 }

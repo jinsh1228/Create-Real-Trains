@@ -127,6 +127,7 @@ final class GateBank extends BlockEntity {
         var axis = Vec3.atLowerCornerOf(rear().getNormal());
         for (var car : server.getEntitiesOfClass(CarriageContraptionEntity.class, new AABB(worldPosition).inflate(20,6,20),
             e -> e.isAlive() && E235Layout.isCar(e.getContraption()) && e.getCarriage()!=null && e.getCarriage().train != null
+                && net.createrealtrain.Shinkansen.number(e.getContraption()) == 0
                 && !e.getCarriage().train.derailed && Math.abs(e.getCarriage().train.speed) <= .001)) {
             Vec3 mid = PlatformDoors.carPoint(car,0,2,0);
             if (E235Layout.isUniform(car.getContraption()) != compact) continue;

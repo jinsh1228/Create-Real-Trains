@@ -46,6 +46,33 @@ final class RailwayEquipmentScenes {
         s.idle(12);
     }
 
+    static void n700s(SceneBuilder s, SceneBuildingUtil u) {
+        s.title("n700s_formation", "Assembling a 16-car N700S");
+        base(s, 11, .60f);
+        s.world().showSection(u.select().fromTo(0, 1, 4, 10, 1, 4), Direction.DOWN);
+        s.world().showSection(u.select().fromTo(1, 1, 6, 9, 8, 6), Direction.DOWN);
+        s.overlay().showLine(PonderPalette.GREEN, u.vector().of(1.5, 7, 4.5), u.vector().of(9.5, 7, 4.5), 850);
+        click(s, u.vector().topOf(5, 1, 4), new ItemStack(CTItems.SHINKANSEN_SPOOL.get()));
+        explain(s, u.vector().centerOf(5, 1, 4),
+            "Install Shinkansen catenary. Cycle the substation four times from its default to 25 kV AC, 60 Hz.");
+        click(s, u.vector().topOf(1, 1, 4), new ItemStack(E235Stock.N700S_CAB.get()));
+        explain(s, u.vector().centerOf(1, 1, 4),
+            "Place car 1 facing Hakata on straight track. Leave at least 500 blocks behind it.");
+        click(s, u.vector().topOf(4, 1, 4), new ItemStack(E235Stock.N700S_MOTOR.get()));
+        explain(s, u.vector().centerOf(4, 1, 4),
+            "Add six ordinary cars. Car 5 carries the first pantograph and car 7 has S Work P seats.");
+        click(s, u.vector().topOf(7, 1, 4), new ItemStack(E235Stock.N700S_GREEN.get()));
+        explain(s, u.vector().centerOf(7, 1, 4),
+            "Fit three Green Cars in positions 8, 9 and 10.");
+        click(s, u.vector().topOf(8, 1, 4), new ItemStack(E235Stock.N700S_MOTOR.get()));
+        explain(s, u.vector().centerOf(8, 1, 4),
+            "Add five ordinary cars, then car 16. The second pantograph is on car 12.");
+        click(s, u.vector().topOf(9, 1, 4), new ItemStack(E235Stock.N700S_REAR.get()));
+        explain(s, u.vector().centerOf(9, 1, 4),
+            "The Tokaido limit is 285 km/h. While stopped, use /n700s line sanyo for 300 km/h or /n700s line tokaido to switch back.");
+        s.markAsFinished();
+    }
+
     static void e5(SceneBuilder s, SceneBuildingUtil u) {
         s.title("e5_formation", "Assembling and powering the E5 Shinkansen");
         base(s, 11, .60f);

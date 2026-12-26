@@ -76,17 +76,24 @@ public final class E5InteriorLayout {
         return -1;
     }
 
-    static void install(E235Layout plan, int number) {
+    public static double aisle(int number) {
+        return number == 10 ? .55 : number == 9 ? 0 : .45;
+    }
+
+    public static double divider(int number, int id) {
+        return id == 13 ? first(number) - (number == 10 ? 1.22 : 1.13)
+            : first(number) + (rows(number) - 1) * pitch(number) + (number == 10 ? 1.24 : 1.13);
+    }
+
+    static void install(E235Layout plan, int number, boolean legacyDeck) {
         double[] columns = number == 10 ? GRAN : number == 9 ? GREEN : STANDARD;
         double half = number == 10 ? .64 : number == 9 ? .52 : .44;
         double reach = number == 10 ? .56 : .42;
         int direction = number == 10 ? -1 : 1;
         int count = rows(number);
         double start = first(number);
-        double end = start + (count - 1) * pitch(number);
-        double aisle = number == 10 ? .55 : number == 9 ? 0 : .45;
-        partition(plan, start - (number == 10 ? 1.22 : 1.13), aisle);
-        partition(plan, end + (number == 10 ? 1.24 : 1.13), aisle);
+        partition(plan, divider(number, 13), aisle(number));
+        partition(plan, divider(number, 14), aisle(number));
 
         for (int i = 0; i < count; i++) {
             double z = start + i * pitch(number);
@@ -112,7 +119,7 @@ public final class E5InteriorLayout {
         }
         switch (number) {
             case 1 -> {
-                sideRooms(plan, .09, 4.02);
+                sideRooms(plan, legacyDeck ? .09 : 1.91, 4.02);
                 facilities(plan, 18.45, 21.45, false);
             }
             case 3, 7 -> facilities(plan, 15.7, 21.45, false);
@@ -143,7 +150,7 @@ public final class E5InteriorLayout {
     }
 
     private static void partition(E235Layout plan, double z, double aisle) {
-        // Keep a continuous through route with the inner sliding doors recessed.
+        // Moving leaves are appended after the original surface profiles.
         plan.solid(plan.box(-2.86, 2, z - .075, aisle - .75, 5.8, z + .075));
         plan.solid(plan.box(aisle + .75, 2, z - .075, 2.86, 5.8, z + .075));
         plan.solid(plan.box(aisle - .75, 4.99, z - .075, aisle + .75, 5.8, z + .075));

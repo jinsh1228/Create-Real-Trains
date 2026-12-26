@@ -38,16 +38,18 @@ public final class E5Trial implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger("CRT-E5-Trial");
     // Leave room for the P1 → P5 ramp, top speed dwell and service braking.
     private static final int NORTH = 3840;
-    private static final int SOUTH = 336;
+    private final boolean j;
+    private final int cars;
+    private final int south;
     private static final int SPACING = 40;
-    private static final int MAX_TICKS = 1800;
+    private static final int MAX_TICKS = 2400;
     private final ServerLevel level;
     private final ServerPlayer owner;
     private final boolean slab;
     private final BlockPos first, tap, substation;
     private final List<ChunkPos> forced = new ArrayList<>();
     private final long[] tickNanos = new long[MAX_TICKS];
-    private int nextRail = -SOUTH, nextWire = -SOUTH + 1, nextCar = 1;
+    private int nextRail, nextWire, nextCar = 1;
     private int buildTicks, driveTicks;
     private long waitUntil;
     private boolean ready, closed, fed;
@@ -55,7 +57,7 @@ public final class E5Trial implements AutoCloseable {
     private CarriageContraptionEntity cab;
     private BlockPos desk;
     private long sequence;
-    private enum Stage { PARK, BOARD, RELEASE, START, APPROACH, CRUISE, WEAK, FAST, BRAKE, STOP, DONE }
+    private enum Stage { PARK, BOARD, RELEASE, START, APPROACH, CRUISE, WEAK, FAST, BRAKE, STOP, ISOLATE, BATTERY, HALT, REPOWER, DONE }
     private volatile Stage stage = Stage.PARK;
     private long startTime, startTick;
     private double startZ, startKmh, minSpeed, maxSpeed, minVolts, peakKw, peakBattery, peakLine;
@@ -74,6 +76,15 @@ public final class E5Trial implements AutoCloseable {
     }
 
     public E5Trial(ServerLevel level, ServerPlayer owner, BlockPos firstCenter, boolean slab) {
+        this(level, owner, firstCenter, slab, false);
+    }
+
+    public E5Trial(ServerLevel level, ServerPlayer owner, BlockPos firstCenter, boolean slab, boolean j) {
+        this.j = j;
+        cars = j ? 16 : 10;
+        south = j ? 560 : 336;
+        nextRail = -south;
+        nextWire = 1 - south;
         if (System.getProperty("createtraincontrol.docShots") == null || level.getServer().isDedicatedServer()
                 || !"crt-doc-shots".equals(level.getServer().getWorldData().getLevelName())
                 || owner.serverLevel() != level || !owner.isCreative()) {
@@ -85,6 +96,49 @@ public final class E5Trial implements AutoCloseable {
         first = firstCenter.immutable();
         tap = first.north(1100);
         substation = tap.west(6);
+    }
+
+    public void gate(int coach, boolean install, int style) {
+        require(ready && !closed && stage == Stage.PARK, "parked fixture");
+        var car = train.carriages.get(coach - 1).anyAvailableEntity();
+        require(car != null && car.getContraption() != null, "visible car " + coach);
+        var body = car.getContraption();
+        double z = E235Layout.passengerDoorZ(body, j || coach == 10 ? 0 : 1);
+        var door = car.toGlobalVector(E235Layout.point(body, 0, 2, z), 1);
+        var anchor = BlockPos.containing(door.add(3,.5,0));
+        if (install) {
+            require(owner.isCreative(), "need a creative fixture");
+            var floor = anchor.below();
+            for (int dx=0; dx<=5; dx++) for (int dz=-8; dz<=8; dz++) {
+                var pos = floor.offset(dx,0,dz);
+                if (level.isEmptyBlock(pos)) level.setBlockAndUpdate(pos, (dx == 1
+                    ? Blocks.YELLOW_CONCRETE : Blocks.SMOOTH_STONE).defaultBlockState());
+            }
+            var kit = new ItemStack((j ? net.createrealtrain.platform.ShinkansenGates.N700S_ITEM
+                    : net.createrealtrain.platform.ShinkansenGates.E5_ITEM).get());
+            var placed = net.createrealtrain.platform.ShinkansenGates.placeOpening(level, owner, kit, anchor, Direction.WEST);
+            require(placed.consumesAction(), "place at " + anchor);
+        }
+        var gate = (net.createrealtrain.platform.ShinkansenGate)level.getBlockEntity(anchor);
+        require(gate != null, "missing gate at " + anchor);
+        if (j && style >= 0) {
+            gate.setStyle(style);
+            require(gate.style() == style, "gate style " + style);
+            LOG.info("HSR GATE style={}", style);
+        }
+        LOG.info("HSR GATE {} car={} at={} number={} target={} opening={} blocked={}",
+            j ? "J" : "E5", coach, anchor, gate.carNumber(), gate.open(), gate.position(level.getGameTime()), gate.blocked());
+    }
+
+    /** Exercise the real assembly/recovery paths while the test client watches the joint. */
+    public void rescue(boolean join) {
+        require(j && ready && !closed && stage == Stage.PARK && owner.isCreative(), "J rescue fixture");
+        var car = train.carriages.get(15).anyAvailableEntity();
+        require(car != null && train.carriages.size() == (join ? 16 : 17), "J rescue order");
+        var result = join ? E235Formation.couple(car,owner,new ItemStack(N700S.item(1))) : E5Coupling.release(car,owner);
+        require(result.consumesAction() && train.carriages.size() == (join ? 17 : 16)
+                && E5Coupling.linked(car.getCarriage()) == join, "J rescue " + join);
+        LOG.info("N700S TRIAL rescue linked={} length={} speed limit={}",join,train.carriages.size(),TrainTraction.view(train).nominalSpeed()*72);
     }
 
     public boolean build() {
@@ -108,7 +162,7 @@ public final class E5Trial implements AutoCloseable {
                 }
                 // Create publishes edges after placement, including when two graphs are joined.
                 if (nextRail > NORTH) {
-                    LOG.info("E5 TRIAL placed {} rails of {}", NORTH + SOUTH + 1, track.getBlock());
+                    LOG.info("HSR TRIAL placed {} rails of {}", NORTH + south + 1, track.getBlock());
                     waitUntil = level.getGameTime() + 30;
                 }
                 return false;
@@ -125,26 +179,43 @@ public final class E5Trial implements AutoCloseable {
                 waitUntil = level.getGameTime() + 10;
                 return false;
             }
-            if (nextCar <= 10) {
+            if (nextCar <= cars) {
                 var previous = train == null ? null : train.carriages.getLast();
                 var result = E235CarItem.place(level, first.south((nextCar - 1) * E5.PITCH), Direction.NORTH,
-                        owner, new ItemStack(E5.item(nextCar)), previous, 0);
-                require(result.consumesAction(), "placing E5 car " + nextCar);
+                        owner, new ItemStack(j ? N700S.item(nextCar) : E5.item(nextCar)), previous, 0);
+                require(result.consumesAction(), "placing high speed car " + nextCar);
                 if (train == null) {
                     train = Create.RAILWAYS.trains.values().stream()
-                        .filter(t -> E5.is(t) && owner.getUUID().equals(t.owner)).findFirst().orElseThrow();
+                        .filter(t -> (j ? N700S.is(t) : E5.is(t)) && owner.getUUID().equals(t.owner)).findFirst().orElseThrow();
                 }
-                require(train.carriages.size() == nextCar && E5.number(train.carriages.getLast()) == nextCar,
+                require(train.carriages.size() == nextCar && Shinkansen.car(Shinkansen.number(train.carriages.getLast())) == nextCar,
                         "formation order at car " + nextCar);
-                waitUntil = level.getGameTime() + (nextCar++ == 10 ? 40 : 4);
+                waitUntil = level.getGameTime() + (nextCar++ == cars ? 40 : 4);
                 return false;
             }
             if (train.carriages.stream().anyMatch(c -> c.anyAvailableEntity() == null)) return false;
             var state = TrainTraction.state(train);
             var view = TrainTraction.view(train);
-            LOG.info("E5 TRIAL parked doubleEnded={} view={} ratedW={} nominalV={} lineV={}",
+            LOG.info("HSR TRIAL parked doubleEnded={} view={} ratedW={} nominalV={} lineV={}",
                     train.doubleEnded, view, state.ratedElectric, state.nominalVoltage, RailPower.voltage(train));
             require(train.doubleEnded && view.managed() && view.enabled() && state.assembly.valid(), "traction");
+            if (j) {
+                require(view.kilograms() == 700_000 && Math.abs(view.nominalSpeed()*72 - 285) < .1
+                        && Math.abs(state.ratedElectric - 17_080_000) < 1, "Tokaido ratings");
+                require(state.nominalVoltage == 25_000 && E235Power.energized(train), "25 kV 60 Hz");
+                require(E235Power.raised(train,4) && E235Power.raised(train,11), "5 and 12 raised");
+                require(E235Power.setCar(train,owner,5,false) && E235Power.raised(train,11)
+                        && RailPower.voltage(train) > 24_000, "independent TPS305 on 12");
+                require(E235Power.setCar(train,owner,12,false) && !E235Power.energized(train), "no collectors");
+                require(E235Power.setCar(train,owner,5,true) && E235Power.setCar(train,owner,12,true)
+                        && RailPower.voltage(train) > 24_000, "25 kV restored");
+                train.carriages.getFirst().leadingBogey().bogeyData.putBoolean(N700S.SANYO,true);
+                E235Formation.refresh(level,train);
+                require(Math.abs(TrainTraction.view(train).nominalSpeed()*72 - 300) < .1, "Sanyo rating");
+                LOG.info("N700S TRIAL 16 cars, 700t model, 17.08MW, 285/300, 5/12, AC25 kV 60 Hz.");
+                ready = true;
+                return true;
+            }
             require(Math.abs(view.nominalSpeed() * 72 - 320) < .1 && Math.abs(state.ratedElectric - 9_600_000) < 1
                     && view.kilograms() == 453_500,
                     "traction ratings");
@@ -154,7 +225,7 @@ public final class E5Trial implements AutoCloseable {
             require(E235Power.setCar(train, owner, 7, true) && E235Power.raised(train, 6)
                     && !E235Power.raised(train, 2) && RailPower.voltage(train) > 24_000, "collector 7");
             ready = true;
-            LOG.info("E5 TRIAL ready. Cars 1..10, collectors 3 and 7, Shinkansen wire spacing {}, 25 kV AC", SPACING);
+            LOG.info("HSR TRIAL ready. Cars 1..10, collectors 3 and 7, Shinkansen wire spacing {}, 25 kV AC", SPACING);
             return true;
         } catch (RuntimeException ex) {
             close();
@@ -178,7 +249,7 @@ public final class E5Trial implements AutoCloseable {
         boolean sneaking = owner.isShiftKeyDown();
         try {
             owner.setShiftKeyDown(true);
-            for (int i = 0; i < 3; ++i) {
+            for (int i = 0; i < (j ? 4 : 3); ++i) {
                 level.getBlockState(substation).useWithoutItem(level, owner, hit);
             }
         } finally {
@@ -200,7 +271,7 @@ public final class E5Trial implements AutoCloseable {
         try {
             require(ready && !closed && ++driveTicks <= MAX_TICKS, "drive timeout");
             charge();
-            require(!train.derailed && train.carriages.size() == 10 && train.graph != null, "train integrity");
+            require(!train.derailed && train.carriages.size() == cars && train.graph != null, "train integrity");
             long now = level.getGameTime();
             if (stage == Stage.PARK) {
                 owner.stopRiding();
@@ -239,7 +310,7 @@ public final class E5Trial implements AutoCloseable {
                 return false;
             }
             double speed = kmh();
-            sample();
+            if (stage != Stage.ISOLATE && stage != Stage.REPOWER) sample();
             switch (stage) {
                 case START -> {
                     if (speed >= 15) {
@@ -250,13 +321,13 @@ public final class E5Trial implements AutoCloseable {
                     input(5);
                 }
                 case APPROACH -> {
-                    if (speed < 300) {
+                    if (speed < (j ? 299.999 : 300)) {
                         require(travel() < 950, "failed to accelerate through 300");
                         input(5);
                     } else {
                         finish();
                         begin(Stage.CRUISE);
-                        input(4);
+                        input(j ? 5 : 4);
                     }
                 }
                 case CRUISE -> {
@@ -267,24 +338,24 @@ public final class E5Trial implements AutoCloseable {
                         begin(Stage.WEAK);
                         input(1);
                     } else {
-                        input(speed < 300 ? 5 : speed > 300.15 ? 0 : 4);
+                        input(j || speed < 300 ? 5 : speed > 300.15 ? 0 : 4);
                     }
                 }
                 case WEAK -> {
                     if (samples >= 40) {
                         finish();
                         require(speed < startKmh - .35, "P1 cannot hold 300 km/h");
-                        seed(Stage.FAST, 319.7);
+                        seed(Stage.FAST, j ? 299.7 : 319.7);
                         input(5);
                     } else {
                         input(1);
                     }
                 }
                 case FAST -> {
-                    if (speed >= 319.999) ++topTicks;
+                    if (speed >= (j ? 299.999 : 319.999)) ++topTicks;
                     if (topTicks >= 65 || first.getZ() - z() > NORTH - 390) {
                         finish();
-                        require(maxSpeed >= 319.999 && maxSpeed < 320.001, "320 km/h under power");
+                        require(Math.abs(maxSpeed - (j ? 300 : 320)) <= .001, "rated speed under power");
                         begin(Stage.BRAKE);
                         input(-8);
                     } else {
@@ -305,10 +376,48 @@ public final class E5Trial implements AutoCloseable {
                     } else {
                         finish();
                         require(travel() > 1 && Math.abs(speed) <= .001, "low speed service stop");
-                        stage = Stage.DONE;
-                        close();
-                        LOG.info("E5 TRIAL PASS. Separate measured segments with explicit initial speeds.");
-                        return true;
+                        if (!j) return completed();
+                        require(E235Power.setCar(train,owner,5,false) && E235Power.setCar(train,owner,12,false)
+                            && !E235Power.energized(train), "isolate both shoes for evacuation test");
+                        input(0);
+                        stage = Stage.ISOLATE;
+                        waitUntil = now + 30;
+                    }
+                }
+                case ISOLATE -> {
+                    input(0);
+                    if (now >= waitUntil) {
+                        level.getServer().getCommands().performPrefixedCommand(owner.createCommandSourceStack(), "n700s battery on");
+                        require(N700S.batteryRunning(train), "activate the N700S pack using the driver's command");
+                        begin(Stage.BATTERY);
+                        input(5);
+                    }
+                }
+                case BATTERY -> {
+                    require(maxSpeed <= N700S.BATTERY_KMH + .01 && !E235Power.energized(train), "battery envelope");
+                    if (samples >= 310) {
+                        finish();
+                        require(travel() > 20 && maxSpeed > 5 && N700S.batteryCharge(train) < .99999, "battery movement and draw");
+                        begin(Stage.HALT);
+                        input(-8);
+                    } else input(5);
+                }
+                case HALT -> {
+                    if (speed > .001) input(-8);
+                    else {
+                        finish();
+                        input(0);
+                        require(E235Power.setCar(train,owner,5,true) && E235Power.setCar(train,owner,12,true), "raise collectors");
+                        stage = Stage.REPOWER;
+                        waitUntil = now + 20;
+                    }
+                }
+                case REPOWER -> {
+                    input(0);
+                    if (now >= waitUntil) {
+                        require(E235Power.energized(train) && !N700S.batteryRunning(train), "automatic restoration");
+                        LOG.info("N700S TRIAL restoration at {} V, remaining fraction {}", RailPower.voltage(train), N700S.batteryCharge(train));
+                        return completed();
                     }
                 }
                 default -> throw new IllegalStateException("Unexpected E5 trial stage " + stage);
@@ -318,6 +427,13 @@ public final class E5Trial implements AutoCloseable {
             close();
             throw ex;
         }
+    }
+
+    private boolean completed() {
+        stage = Stage.DONE;
+        close();
+        LOG.info("HSR TRIAL PASS. Separate measured segments with explicit initial speeds.");
+        return true;
     }
 
     private void input(int notch) {
@@ -335,7 +451,7 @@ public final class E5Trial implements AutoCloseable {
     private double meanKmh() { return travel() * 72 / samples; }
 
     private void seed(Stage next, double speed) {
-        LOG.info("E5 TRIAL {} separate initial velocity set to {} km/h", next, speed);
+        LOG.info("HSR TRIAL {} separate initial velocity set to {} km/h", next, speed);
         train.speed = speed / 72;
         begin(next);
     }
@@ -362,9 +478,10 @@ public final class E5Trial implements AutoCloseable {
         peakBattery = Math.max(peakBattery, state.brakes.recoveredWatts() / 1000);
         peakLine = Math.max(peakLine, state.brakes.lineReturnWatts() / 1000);
         minVolts = Math.min(minVolts, state.voltage);
-        require(minVolts > 20_000 && state.nominalVoltage == 25_000, "AC supply interrupted");
+        if (stage != Stage.BATTERY && stage != Stage.HALT)
+            require(minVolts > 20_000 && state.nominalVoltage == 25_000, "AC supply interrupted");
         if (samples % 100 == 0) {
-            LOG.info("E5 TRIAL {} tick {} km/h {} travelled {} m", stage, samples, kmh(), travel());
+            LOG.info("HSR TRIAL {} tick {} km/h {} travelled {} m", stage, samples, kmh(), travel());
         }
     }
 
@@ -373,7 +490,7 @@ public final class E5Trial implements AutoCloseable {
         Arrays.sort(tickNanos, 0, samples);
         double p95 = tickNanos[(int)Math.ceil(samples * .95) - 1] / 1e6;
         LOG.info(String.format(Locale.ROOT,
-                "E5 TRIAL %s %.3f->%.3f km/h min=%.3f max=%.3f distance=%.3f m ticks=%d"
+                "HSR TRIAL %s %.3f->%.3f km/h min=%.3f max=%.3f distance=%.3f m ticks=%d"
                 + " sim=%.3f s wall=%.3f s mean=%.3f km/h real=%.3f km/h p95=%.2f ms/t"
                 + " Vmin=%.1f kWpeak=%.1f lineRegenPeak=%.1f kW batteryPeak=%.1f kW",
                 stage, startKmh, kmh(), minSpeed, maxSpeed, travel(), samples, samples / 20d,
@@ -382,7 +499,7 @@ public final class E5Trial implements AutoCloseable {
 
     private void require(boolean value, String condition) {
         if (value) return;
-        LOG.error("E5 TRIAL FAILED {} {} build={} drive={} speed={} waiting={} view={}", stage, condition,
+        LOG.error("HSR TRIAL FAILED {} {} build={} drive={} speed={} waiting={} view={}", stage, condition,
                 buildTicks, driveTicks, train == null ? null : kmh(), train == null ? null : train.carriageWaitingForChunks,
                 train == null ? null : TrainTraction.view(train));
         throw new IllegalStateException("E5 trial " + stage + " failed: " + condition);

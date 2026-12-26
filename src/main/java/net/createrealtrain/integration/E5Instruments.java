@@ -11,7 +11,10 @@ import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import net.createrealtrain.E5;
+import net.createrealtrain.N700S;
+import net.createrealtrain.Shinkansen;
 import net.createrealtrain.E5InteriorLayout;
 import net.createrealtrain.E5Coupling;
 import net.createrealtrain.E5Seats;
@@ -24,23 +27,30 @@ import net.minecraft.world.phys.Vec3;
 import static net.createrealtrain.integration.OnboardDisplay.led;
 import static net.createrealtrain.integration.OnboardDisplay.rect;
 
-/** World-space E523/E514 cab and full-colour indicators, fed by CRT's onboard snapshots. */
+/** World-space E5 and N700S cabs and full-colour indicators, fed by CRT's onboard snapshots. */
 public final class E5Instruments {
     private static final int WHITE = 0xfff2f4ef, AMBER = 0xffffca46, RED = 0xffff5b43;
     private static final int GREEN = 0xff9df492, BLUE = 0xff81c8ff, SILVER = 0xffb4c0c3;
     private static final int INK = 0xff101718, OFF = 0xff283636, JADE = 0xff007959;
+    private static final int YELLOW = 0xffffe42c, CYAN = 0xff70dfff, LIME = 0xffb8f24a;
+    private static final int[] MAIN_MARKS = {0, 75, 110, 160, 210, 240, 320};
+    private static final int[] FINE_MARKS = {300, 310, 320, 330};
     private static final int WIDTH = 320, HEIGHT = 196;
     private static final LinkedHashMap<Integer, E5Instruments> CABS = new LinkedHashMap<>(4, .75f, true);
     private static BufferedImage scratch;
 
     private final TrainVision.Panel glass;
     private OnboardSystems.State previous;
+    private UUID vehicle;
+    private final java.util.ArrayDeque<Sample> history = new java.util.ArrayDeque<>();
+    private record Sample(long tick, float speed, int target) {}
 
     private E5Instruments(int id) {
         glass = TrainVision.Panel.create("e5_cab_" + id, WIDTH * 3, HEIGHT);
     }
 
     static void clear() {
+        ShinkansenSign.clear();
         var textures = Minecraft.getInstance().getTextureManager();
         CABS.values().forEach(cab -> textures.release(cab.glass.id()));
         CABS.clear();
@@ -68,11 +78,21 @@ public final class E5Instruments {
     }
 
     public static void draw(CarriageContraptionEntity entity, Vec3 eye, PoseStack pose, MultiBufferSource buffers) {
-        if (eye.z < -8.93 || eye.distanceToSqr(0, 3.747, -8.845) > 100) {
+        int key = Shinkansen.number(entity.getContraption());
+        boolean j = Shinkansen.n700(key);
+        double y = j ? 3.834 : 3.747, z = j ? -16.92 : -8.845;
+        if (eye.z < z - .085 || eye.distanceToSqr(0, y, z) > 100) {
             return;
         }
         var view = OnboardClient.car(entity);
         var state = view == null ? null : view.state;
+        // The watch is mechanical. It keeps showing the railway clock when traction power drops.
+        if (j && eye.distanceToSqr(0, y, z) < 25) {
+            int minutes = state == null
+                ? (int) (Math.floorMod(entity.level().getDayTime() + 6000, 24000L) * 3 / 50)
+                : state.info().minutes();
+            needles(pose, buffers, minutes, state == null ? null : state.cab());
+        }
         var member = entity.getCarriage();
         if (state == null || state.cab() == null || state.info().supply() == E235Auxiliary.Supply.DARK
                 || member == null || member.train == null || E5Coupling.linked(member)) {
@@ -82,16 +102,28 @@ public final class E5Instruments {
         E5Instruments deck = CABS.get(id);
         if (deck == null) {
             deck = CABS.size() < 3 ? new E5Instruments(CABS.size()) : CABS.pollFirstEntry().getValue();
-            deck.previous = null;
             CABS.put(id, deck);
         }
+        if (!entity.getUUID().equals(deck.vehicle)) {
+            deck.previous = null;
+            deck.vehicle = entity.getUUID();
+            deck.history.clear();
+        }
         if (deck.previous != state) {
-            deck.repaint(state, member.train.carriages.size(), E5.number(entity.getContraption()) == 10);
+            int count = member.train.carriages.size();
+            int limit = E5.MAX_KMH;
+            if (j) {
+                limit = state.cab().has(CabReading.SANYO) ? N700S.SANYO_KMH : N700S.TOKAIDO_KMH;
+                if (state.cab().has(CabReading.LOW_SPEED))
+                    limit = count > E5Coupling.J_UNIT ? E5Coupling.J_RESCUE_KMH : N700S.BATTERY_KMH;
+            }
+            deck.repaint(state, view.lastState, count, Shinkansen.last(key), j, limit);
         }
         // Match the three sloping glass faces in e5_interior.desk.
         for (int i = -1; i <= 1; i++) {
             pose.pushPose();
-            pose.translate(i * 1.156, 3.747, -8.845 + Math.abs(i) * .122);
+            if (j) pose.scale(.81f,1,1);
+            pose.translate(i * 1.156, y, z + Math.abs(i) * .122);
             pose.mulPose(Axis.YP.rotationDegrees(-i * 12f));
             pose.mulPose(Axis.XP.rotationDegrees(-30f));
             TrainVision.quad(pose, buffers, deck.glass, -.485f, -.297f, .485f, .297f,
@@ -100,18 +132,48 @@ public final class E5Instruments {
         }
     }
 
-    private void repaint(OnboardSystems.State state, int count, boolean reversed) {
+    /** Separate hands on the vertical dial planes in n700s_cab.round_gauges, ahead of the decals. */
+    private static void needles(PoseStack pose, MultiBufferSource buffers, int minute, CabReading pressure) {
+        pose.pushPose();
+        pose.scale(.81f, 1, 1);
+        hand(pose, buffers, .557, 3.737, -16.810, .054f, N700SDials.hour(minute), 23, 3, 0xff24292e);
+        hand(pose, buffers, .557, 3.737, -16.809, .054f, N700SDials.minute(minute), 35, 2, 0xff24292e);
+        if (pressure != null) {
+            hand(pose, buffers, -1.735, 3.77, -16.475, .087f, N700SDials.pressure(pressure.mr()), 36, 2, WHITE);
+            hand(pose, buffers, -1.735, 3.77, -16.474, .087f, N700SDials.pressure(pressure.bc()), 29, 2, RED);
+        }
+        pose.popPose();
+    }
+
+    private static void hand(PoseStack pose, MultiBufferSource buffers, double x, double y, double z, float radius,
+                             float degrees, int length, int width, int color) {
+        pose.pushPose();
+        pose.translate(x, y, z);
+        pose.mulPose(Axis.ZN.rotationDegrees(degrees));
+        pose.scale(radius / 48, -radius / 48, 1);
+        rect(pose, buffers, -width, -length, width, 5, color);
+        pose.popPose();
+    }
+
+    private void repaint(OnboardSystems.State state, long tick, int count, boolean reversed, boolean j, int limit) {
         if (scratch == null) {
             scratch = new BufferedImage(6 * WIDTH, 2 * HEIGHT, BufferedImage.TYPE_INT_ARGB);
         }
         Graphics2D g = TrainVision.graphics(scratch);
         try {
             fill(g, 0, 0, WIDTH * 3, HEIGHT, INK);
-            motion(g, state);
+            if (j) {
+                jEquipment(g, state.cab());
+                g.translate(WIDTH, 0);
+                jSpeed(g, state, limit);
+            } else {
+                motion(g, state, limit);
+                g.translate(WIDTH, 0);
+                equipment(g, state.cab());
+            }
             g.translate(WIDTH, 0);
-            equipment(g, state.cab());
-            g.translate(WIDTH, 0);
-            consist(g, state, count, reversed);
+            if (j) graph(g, state, limit, tick);
+            consist(g, state, count, reversed, j, limit);
         } finally {
             g.dispose();
         }
@@ -165,6 +227,10 @@ public final class E5Instruments {
         dial(g, 262, 68, 46, 600, c.bc(), AMBER, 6);
         title(g, c.mr() + " kPa", 109, 102, 96, 15, WHITE);
         title(g, c.bc() + " kPa", 214, 102, 96, 15, AMBER);
+        indicators(g, c);
+    }
+
+    private static void indicators(Graphics2D g, CabReading c) {
         lamp(g, "戸閉", 6, 126, 73, c.has(CabReading.LOCKED), GREEN);
         lamp(g, "停車", 84, 126, 73, c.has(CabReading.BERTH), GREEN);
         lamp(g, "自動", 162, 126, 73, c.has(CabReading.ATO), GREEN);
@@ -175,67 +241,201 @@ public final class E5Instruments {
         lamp(g, "非常", 240, 159, 73, c.notch() == MasconNotch.EMERGENCY, RED);
     }
 
-    // The E5 simulator shows two horizontal tapes. The lower tape magnifies
-    // a 30 km/h window. Both are driven by the same signed-distance telemetry.
-    private static void tape(Graphics2D g, int y, int from, int to, int[] marks, int step,
-                             int speed, int permitted) {
-        int left = from == 0 && to == 330 ? 14 : 76;
-        int width = WIDTH - 2 * left;
-        int actual = Math.clamp(speed - from, 0, to - from) * width / (to - from);
-        int target = Math.clamp(permitted - from, 0, to - from) * width / (to - from);
-        fill(g, left, y, width, 35, WHITE);
-        fill(g, left + 1, y + 1, width - 2, 33, INK);
-        if (target > 1) fill(g, left + 1, y + 1, target - 1, 16, BLUE);
-        if (actual > 1) fill(g, left + 1, y + 18, actual - 1, 16,
-            permitted >= 0 && speed > permitted ? RED : GREEN);
-        for (int kmh = from; kmh < to; kmh += step) {
-            fill(g, left + (kmh - from) * width / (to - from), y + 20, 1, 15, SILVER);
+    private static void jEquipment(Graphics2D g, CabReading c) {
+        fill(g, 0, 0, WIDTH, HEIGHT, 0xff070e15);
+        title(g, "架線電圧", 4, 8, 119, 14, SILVER);
+        title(g, String.format(Locale.ROOT, "%.1f kV", c.voltage() / 1000d), 4, 30, 119, 20, GREEN);
+        title(g, "主回路電流", 4, 66, 119, 14, SILVER);
+        title(g, c.amps() + " A", 4, 89, 119, 20, c.amps() < 0 ? BLUE : WHITE);
+        pressure(g, 130, "MR", c.mr(), 1000, CYAN);
+        pressure(g, 226, "BC", c.bc(), 600, AMBER);
+        indicators(g, c);
+    }
+
+    private static void pressure(Graphics2D g, int x, String name, int value, int maximum, int color) {
+        title(g, name, x, 4, 88, 12, color);
+        fill(g, x + 11, 21, 18, 78, SILVER);
+        fill(g, x + 12, 22, 16, 76, OFF);
+        int n = Math.clamp(value, 0, maximum) * 76 / maximum;
+        fill(g, x + 13, 98 - n, 14, n, color);
+        for (int k = 0; k <= maximum; k += 100) {
+            int y = 98 - k * 76 / maximum;
+            boolean major = k % 200 == 0;
+            fill(g, x + 30, y, major ? 10 : 5, 1, WHITE);
+            if (major) title(g, Integer.toString(k), x + 43, y - 4, 34, 9, SILVER);
         }
-        for (int kmh : marks) {
-            int x = left + (kmh - from) * width / (to - from);
-            fill(g, x - 1, y, 2, 35, WHITE);
-            int labelWidth = to == 330 ? 21 : 25;
-            title(g, Integer.toString(kmh), x - labelWidth / 2, y - 16, labelWidth, 12, WHITE);
+        title(g, value + " kPa", x, 106, 88, 12, color);
+    }
+
+    // The top scale stops at an unlabelled 330. Only the lower, high-speed inset labels that endpoint.
+    private static void tape(Graphics2D g, int y, boolean fine, int speed, int permitted) {
+        int left = fine ? 79 : 14;
+        int width = WIDTH - 2 * left;
+        int from = fine ? 300 : 0;
+        int span = 330 - from;
+        int actual = Math.clamp(speed - from, 0, span) * width / span;
+        int target = Math.clamp(permitted - from, 0, span) * width / span;
+        fill(g, left, y, width + 1, 35, WHITE);
+        fill(g, left + 1, y + 1, width - 1, 33, INK);
+        if (target > 1) fill(g, left + 1, y + 1, target - 1, 16, 0xff3e98f7);
+        if (actual > 1) fill(g, left + 1, y + 18, actual - 1, 16, LIME);
+        fill(g, left, y + 17, width, 1, SILVER);
+        for (int kmh = from; kmh < 330; kmh += fine ? 1 : 5) {
+            int x = left + (kmh - from) * width / span;
+            int length = kmh % 10 == 0 ? 13 : kmh % 5 == 0 ? 8 : 4;
+            fill(g, x, y + 34 - length, 1, length, x < left + actual ? INK : SILVER);
+        }
+        for (int kmh : fine ? FINE_MARKS : MAIN_MARKS) {
+            int x = left + (kmh - from) * width / span;
+            fill(g, x, y, 1, 35, WHITE);
+            title(g, Integer.toString(kmh), x - 12, y - 16, 24, 12, WHITE);
         }
     }
 
-    private static void motion(Graphics2D g, OnboardSystems.State s) {
+    /** J formation, central speed screen. The target marker is separate from the actual speed strip. */
+    private static void jSpeed(Graphics2D g, OnboardSystems.State s, int limit) {
+        var c = s.cab();
+        int speed = Math.round(s.speed() * 3.6f);
+        boolean guard = c.has(CabReading.GUARD);
+        int target = guard && c.pattern() >= 0 ? Math.min(limit, c.pattern()) : limit;
+        int signal = speed > target ? RED : LIME;
+        fill(g, 0, 0, WIDTH, HEIGHT, 0xff050a0f);
+        title(g, "次駅", 4, 6, 40, 12, SILVER);
+        title(g, s.route().next().ja(), 48, 5, 153, 15, WHITE);
+        title(g, "残距離", 4, 29, 40, 11, SILVER);
+        title(g, c.remaining() < 0 ? "—" : c.remaining() + " m", 48, 26, 153, 16, CYAN);
+        title(g, "行先", 4, 51, 40, 12, SILVER);
+        title(g, s.route().terminal().ja(), 48, 49, 153, 15, WHITE);
+        g.setStroke(new BasicStroke(3));
+        g.setColor(new Color(signal));
+        g.drawOval(241, 6, 66, 66);
+        title(g, Integer.toString(target), 246, 26, 56, 26, signal);
+        title(g, guard && c.pattern() >= 0 ? "ATC" : "最高", 202, 32, 36, 13, signal);
+        final int left = 16, width = 288, y = 98;
+        int pointer = left + target * width / 300;
+        g.setColor(new Color(WHITE));
+        g.fillPolygon(new int[]{pointer - 7, pointer + 7, pointer}, new int[]{77, 77, 87}, 3);
+        fill(g, left, y - 8, width, 8, 0xff182433);
+        fill(g, left, y - 8, Math.clamp(speed, 0, 300) * width / 300, 8, speed > target ? RED : YELLOW);
+        fill(g, left, y, width, 3, CYAN);
+        for (int k = 0; k <= 300; k += 5) {
+            int x = left + k * width / 300;
+            fill(g, x, y + 3, 1, k % 50 == 0 ? 12 : k % 10 == 0 ? 8 : 4, WHITE);
+            if (k % 50 == 0) title(g, Integer.toString(k), x - 15, 117, 30, 13, WHITE);
+        }
+        lamp(g, "戸閉", 9, 139, 59, c.has(CabReading.LOCKED), GREEN);
+        lamp(g, "制動", 73, 139, 60, c.has(CabReading.BRAKING), AMBER);
+        title(g, MasconNotch.label(c.notch()), 10, 168, 60, 20, c.notch() < 0 ? AMBER : BLUE);
+        title(g, c.has(CabReading.STOP) ? "信号待ち" : c.has(CabReading.ACTIVE) ? "運転" : "後部",
+            74, 170, 60, 15, c.has(CabReading.STOP) ? RED : SILVER);
+        g.setColor(new Color(WHITE));
+        g.setStroke(new BasicStroke(2));
+        g.drawRect(160, 138, 147, 51);
+        title(g, Integer.toString(speed), 166, 145, 86, 37, speed > target ? RED : YELLOW);
+        title(g, "km/h", 254, 166, 46, 13, WHITE);
+    }
+
+    /** One minute of received samples. Never extrapolate the profile beyond the current time. */
+    private void graph(Graphics2D g, OnboardSystems.State state, int limit, long now) {
+        if (!history.isEmpty() && now < history.getLast().tick()) history.clear();
+        if (!history.isEmpty() && now == history.getLast().tick()) history.removeLast();
+        while (!history.isEmpty() && now - history.getFirst().tick() > 1200) history.removeFirst();
+        int pattern = state.cab().pattern();
+        int target = !state.cab().has(CabReading.GUARD) ? -1 : pattern < 0 ? limit : Math.min(limit, pattern);
+        history.addLast(new Sample(now, state.speed() * 3.6f, target));
+        fill(g, 0, 0, WIDTH, HEIGHT, 0xff060e19);
+        title(g, "速度履歴", 5, 33, 67, 11, WHITE);
+        title(g, "km/h", 81, 33, 42, 11, SILVER);
+        fill(g, 166, 37, 19, 3, CYAN);
+        title(g, "許容", 191, 33, 34, 11, CYAN);
+        fill(g, 245, 37, 19, 3, YELLOW);
+        title(g, "実速", 269, 33, 36, 11, YELLOW);
+        final int left = 35, right = 305, bottom = 114;
+        fill(g, left, 51, right - left, 64, 0xff08203c);
+        for (int i = 0; i <= 6; i++) {
+            int y = bottom - 10 * i;
+            fill(g, left, y, right - left, 1, i % 2 == 0 ? 0xff4074a7 : 0xff254971);
+            if (i % 2 == 0) title(g, Integer.toString(i * 50), 2, y - 5, 28, 10, WHITE);
+        }
+        for (int i = 0; i <= 12; i++) {
+            int x = left + (right - left) * i / 12;
+            fill(g, x, 51, 1, 64, i % 2 == 0 ? 0xff4074a7 : 0xff254971);
+        }
+        title(g, "−60 s", 15, 119, 40, 10, SILVER);
+        title(g, "−30 s", 150, 119, 40, 10, SILVER);
+        title(g, "現在", 286, 119, 32, 10, WHITE);
+        trace(g, now, true, CYAN);
+        trace(g, now, false, YELLOW);
+    }
+
+    private void trace(Graphics2D g, long now, boolean target, int color) {
+        var line = new java.awt.geom.Path2D.Float();
+        long previousTick = now;
+        boolean started = false;
+        float x = 0, y = 0;
+        for (var point : history) {
+            float speed = target ? point.target() : point.speed();
+            if (speed < 0 || !Float.isFinite(speed)) {
+                started = false;
+                continue;
+            }
+            x = 305 - (now - point.tick()) * (270f / 1200f);
+            y = 114 - Math.min(speed, 300) * .2f;
+            if (started && point.tick() - previousTick <= 15) line.lineTo(x, y);
+            else line.moveTo(x, y);
+            previousTick = point.tick();
+            started = true;
+        }
+        g.setStroke(new BasicStroke(target ? 2 : 1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(color));
+        g.draw(line);
+        if (started) g.fillOval(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
+    }
+
+    private static void motion(Graphics2D g, OnboardSystems.State s, int limit) {
         CabReading c = s.cab();
         int speed = Math.round(Math.abs(s.speed()) * 3.6f);
-        boolean guarded = c.has(CabReading.GUARD) && c.pattern() >= 0;
-        int permitted = guarded ? Math.min(E5.MAX_KMH, c.pattern()) : -1;
+        boolean guarded = c.has(CabReading.GUARD);
+        // A live system without a more restrictive pattern is bounded by the train's own limit.
+        int permitted = !guarded ? -1 : c.pattern() < 0 ? limit : Math.min(limit, c.pattern());
         int color = guarded && speed > permitted ? RED : WHITE;
-        tape(g, 26, 0, 330, new int[] {0, 75, 110, 160, 210, 240, 320}, 5, speed, permitted);
+        tape(g, 26, false, speed, permitted);
         title(g, "km/h", 262, 64, 45, 12, SILVER);
-        int lo = Math.clamp((speed / 10 - 1) * 10, 0, 300);
-        tape(g, 94, lo, lo + 30, new int[] {lo, lo + 10, lo + 20, lo + 30}, 1, speed, permitted);
+        if (speed >= 300) tape(g, 94, true, speed, permitted);
         title(g, Integer.toString(speed), 4, 91, 66, 30, color);
         title(g, guarded ? Integer.toString(permitted) : "—", 248, 88, 64, 23, GREEN);
-        title(g, "ATC", 248, 114, 64, 15, GREEN);
+        title(g, guarded && c.pattern() < 0 ? "最高" : "ATC", 248, 114, 64, 15, GREEN);
         lamp(g, "本線 ATC", 8, 148, 74, guarded, GREEN);
         lamp(g, "信号待ち", 88, 148, 78, c.has(CabReading.STOP), RED);
         lamp(g, c.has(CabReading.ACTIVE) ? "運転" : "後部", 172, 148, 63, c.has(CabReading.ACTIVE), GREEN);
         title(g, MasconNotch.label(c.notch()), 240, 147, 71, 25, c.notch() < 0 ? AMBER : BLUE);
     }
 
-    private static void consist(Graphics2D g, OnboardSystems.State s, int count, boolean reversed) {
+    private static void consist(Graphics2D g, OnboardSystems.State s, int count, boolean reversed, boolean j, int limit) {
         CabReading c = s.cab();
         fill(g, 4, 5, 312, 25, 0xff27435e);
-        title(g, "E5   車両モニタ", 8, 10, 168, 15, WHITE);
+        title(g, j ? "N700S   " + limit + " km/h" : "E5   車両モニタ", 8, 10, 168, 15, WHITE);
         int minute = s.info().minutes();
         title(g, String.format(Locale.ROOT, "%02d:%02d", minute / 60, minute % 60), 206, 10, 102, 15, WHITE);
         for (int i = 0; i < count; i++) {
             int vehicle = reversed ? count - i - 1 : i;
-            int span = count > 10 ? 300 : 308;
-            int x = 6 + span * i / count;
-            if (count > 10 && i >= (reversed ? count - 10 : 10)) x += 8;
-            int w = span / count - 2;
+            boolean pair = j && count > 16;
+            int columns = pair ? 16 : count;
+            int span = !j && count > 10 ? 300 : 308;
+            int x = 6 + span * (pair ? (reversed ? 15 - vehicle % 16 : vehicle % 16) : i) / columns;
+            if (!j && count > 10 && i >= (reversed ? count - 10 : 10)) x += 8;
+            int w = span / columns - 2;
             boolean open = (c.open() & (1 << vehicle)) != 0;
             int effort = c.driveAt(vehicle);
-            fill(g, x, 45, w, 29, open ? AMBER : 0xffdbdad0);
-            title(g, Integer.toString(vehicle % 10 + 1), x, 52, w, 14, INK);
-            fill(g, x, 76, w, 6, effort > 0 ? GREEN : effort < 0 ? BLUE : OFF);
+            int y = pair ? 135 + (reversed == (vehicle < 16) ? 28 : 0) : j ? 145 : 45;
+            fill(g, x, y, w, pair ? 20 : 29, open ? AMBER : 0xffdbdad0);
+            if (j) {
+                int height = vehicle % 16 >= 9 ? 10 : 13;
+                title(g, Integer.toString(vehicle%16+1), x+1, y+(pair ? 10 : 14)-height/2, w-2, height, INK);
+            } else title(g, Integer.toString(vehicle % 10 + 1), x, 52, w, 14, INK);
+            fill(g, x, y+(pair ? 21 : 31), w, pair ? 4 : 6, effort > 0 ? GREEN : effort < 0 ? BLUE : OFF);
         }
+        if (j) return; // Its route fields are above the main speed scale.
         title(g, "次駅", 6, 96, 66, 13, SILVER);
         title(g, s.route().next().ja(), 82, 93, 230, 19, WHITE);
         title(g, "残距離", 6, 127, 66, 13, SILVER);
@@ -246,6 +446,18 @@ public final class E5Instruments {
 
     // World-defined station names (including English) always take precedence.
     private static final Map<String, String> STATIONS = Map.ofEntries(
+        Map.entry("東京", "Tokyo"), Map.entry("品川", "Shinagawa"), Map.entry("新横浜", "Shin-Yokohama"),
+        Map.entry("小田原", "Odawara"), Map.entry("熱海", "Atami"), Map.entry("三島", "Mishima"),
+        Map.entry("新富士", "Shin-Fuji"), Map.entry("静岡", "Shizuoka"), Map.entry("掛川", "Kakegawa"),
+        Map.entry("浜松", "Hamamatsu"), Map.entry("豊橋", "Toyohashi"), Map.entry("三河安城", "Mikawa-Anjo"),
+        Map.entry("名古屋", "Nagoya"), Map.entry("岐阜羽島", "Gifu-Hashima"), Map.entry("米原", "Maibara"),
+        Map.entry("京都", "Kyoto"), Map.entry("新大阪", "Shin-Osaka"), Map.entry("新神戸", "Shin-Kobe"),
+        Map.entry("西明石", "Nishi-Akashi"), Map.entry("姫路", "Himeji"), Map.entry("相生", "Aioi"),
+        Map.entry("岡山", "Okayama"), Map.entry("新倉敷", "Shin-Kurashiki"), Map.entry("福山", "Fukuyama"),
+        Map.entry("新尾道", "Shin-Onomichi"), Map.entry("三原", "Mihara"), Map.entry("東広島", "Higashi-Hiroshima"),
+        Map.entry("広島", "Hiroshima"), Map.entry("新岩国", "Shin-Iwakuni"), Map.entry("徳山", "Tokuyama"),
+        Map.entry("新山口", "Shin-Yamaguchi"), Map.entry("厚狭", "Asa"), Map.entry("新下関", "Shin-Shimonoseki"),
+        Map.entry("小倉", "Kokura"), Map.entry("博多", "Hakata"),
         Map.entry("大宮", "Omiya"), Map.entry("小山", "Oyama"), Map.entry("宇都宮", "Utsunomiya"),
         Map.entry("那須塩原", "Nasu-Shiobara"), Map.entry("新白河", "Shin-Shirakawa"),
         Map.entry("郡山", "Koriyama"), Map.entry("福島", "Fukushima"), Map.entry("白石蔵王", "Shiroishi-Zao"),
@@ -264,15 +476,23 @@ public final class E5Instruments {
     }
 
     static String service(String name, boolean english) {
-        String plain = name.startsWith("E5 ") ? name.substring(3) : name;
+        String plain = name.startsWith("N700S ") ? name.substring(6) : name.startsWith("E5 ") ? name.substring(3) : name;
         if (!english) {
             return plain;
         }
-        return plain.replace("はやぶさ", "HAYABUSA ").replace("やまびこ", "YAMABIKO ")
+        return plain.replace("のぞみ", "NOZOMI ").replace("ひかり", "HIKARI ").replace("こだま", "KODAMA ")
+            .replace("はやぶさ", "HAYABUSA ").replace("やまびこ", "YAMABIKO ")
             .replace("なすの", "NASUNO ").replace("はやて", "HAYATE ").replace("号", "").strip();
     }
 
     static String category(String name, int car, boolean english) {
+        if (Shinkansen.n700(car)) {
+            int n = Shinkansen.car(car);
+            if (N700S.green(n)) return english ? "Green Car" : "グリーン車";
+            if (n == 7 && !name.contains("こだま")) return "S Work";
+            boolean free = name.contains("ひかり") ? n <= 5 : name.contains("こだま") ? n <= 7 || n >= 13 : n <= 2;
+            return english ? (free ? "Non-reserved" : "Reserved") : (free ? "自由席" : "指定席");
+        }
         if (car == 10) {
             return english ? "GranClass" : "グランクラス";
         }
@@ -306,42 +526,31 @@ public final class E5Instruments {
         }
         long age = Math.max(0, entity.level().getGameTime() - state.info().displaySince());
         boolean english = age / 65 % 2 != 0;
-        boolean side = kind == 10;
-        int pixels = side ? 160 : 296;
+        if (kind == 10) {
+            var info = state.info();
+            String train = info.service().isBlank() ? info.line() : info.service();
+            outside(train, state.route(), Shinkansen.number(entity.getContraption()), age).render(pose, out, width, height);
+            return;
+        }
         pose.pushPose();
         pose.translate(0, height, 0);
-        pose.scale(width / pixels, -height / 32, 1);
-        rect(pose, out, 0, 0, pixels, 32, 0xff0a1111);
-        if (side) {
-            outside(pose, out, state, E5.number(entity.getContraption()), english, age);
-        } else {
-            saloon(pose, out, state, english, age);
-        }
+        pose.scale(width / 296, -height / 32, 1);
+        rect(pose, out, 0, 0, 296, 32, 0xff0a1111);
+        saloon(pose, out, state, english, age);
         pose.popPose();
     }
 
-    private static void outside(PoseStack pose, MultiBufferSource out, OnboardSystems.State s,
-                                int number, boolean english, long age) {
-        var terminal = s.route().terminal();
-        String route = station(terminal, english);
-        if (DestinationNames.isService(terminal.ja())) {
-            led(pose, out, route, 3, 2, 154, 28, 3f, WHITE);
-            return;
-        }
-        String train = s.info().service().isBlank() ? s.info().line() : s.info().service();
-        String name = service(train, english);
-        String next = station(s.route().next(), english);
-        // Reserve one row for stopping information, just as on the side LED.
-        boolean stops = age / 130 % 2 == 1 && !next.isBlank();
-        rect(pose, out, 1, 1, 67, 16, JADE);
-        led(pose, out, name, 2, 1, 64, 15, 1.55f, WHITE);
-        if (stops) {
-            led(pose, out, english ? "Next" : "次は", 3, 18, 32, 13, 1.33f, AMBER);
-            led(pose, out, next, 36, 18, 121, 13, 1.38f, WHITE);
-        } else {
-            led(pose, out, category(train, number, english), 2, 17, 64, 14, 1.44f, WHITE);
-        }
-        led(pose, out, route, 70, 1, 87, stops ? 15 : 30, stops ? 1.5f : 2.85f, WHITE);
+    static ShinkansenSign outside(String train, DestinationNames.Route stops, int number, long age) {
+        boolean english = age / 65 % 2 != 0;
+        String route = station(stops.terminal(), english);
+        if (DestinationNames.isService(stops.terminal().ja())) return ShinkansenSign.special(route);
+        String next = age / 130 % 2 == 1 ? station(stops.next(), english) : "";
+        String lower = next.isBlank() ? category(train, number, english) : english ? "Next" : "次は";
+        boolean j = Shinkansen.n700(number);
+        boolean nozomi = j && train.contains("のぞみ");
+        int band = nozomi ? 0xffffca16 : j ? (train.contains("ひかり") ? 0xffd32235 : 0xff1666ac) : JADE;
+        int ink = nozomi ? INK : WHITE;
+        return new ShinkansenSign(service(train, english), route, lower, next, band, ink);
     }
 
     private static void saloon(PoseStack pose, MultiBufferSource out, OnboardSystems.State s,

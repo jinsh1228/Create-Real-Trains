@@ -1,0 +1,89 @@
+Create: Real Trains — N700S vehicle recordings
+
+Audio excerpts and edits for net/createrealtrain/audio/n700s/* and
+assets/create_real_trains/sounds/n700s/*, made with tools/n700s_field_audio.py.
+The listed creators retain their rights. The source videos and complete
+soundtracks are not included. No endorsement or affiliation is implied.
+
+Each of the seven numbered videos displayed the YouTube Creative Commons
+Attribution license (reuse allowed) on its own watch page. Where the
+uploader did not specify a version, the original CC BY grant applies.
+CC BY 3.0 Unported https://creativecommons.org/licenses/by/3.0/
+CC BY 4.0 International https://creativecommons.org/licenses/by/4.0/
+YouTube license information https://support.google.com/youtube/answer/2797468
+Our additional edits to these excerpts are offered under CC BY 4.0.
+
+Source times are in seconds from the start of each original video.
+
+1. "N700S博多駅発車"
+   鉄道チャンネル九州•山口 — YouTube CC BY
+   https://www.youtube.com/watch?v=pV3QBd2pilM
+   J1, Hakata. 21.18–22.56 air, 25.05–30.13 departure bed,
+   25.17–26.77 auxiliary noise, 31.36–37.55 rising traction component,
+   51.95–55.95 equipment spectrum and 52.48–56.22 running noise.
+   EQ, speed normalisation, level smoothing and looping. Used in departure,
+   traction, inverter and wheel, also air and switch effects below.
+
+2. "N700S J3編成 のぞみ290号品川駅停車 （2020年7月4日）"
+   Lubricant-石川定治 — YouTube CC BY
+   https://www.youtube.com/watch?v=Qig5x_6az2w
+   J3, Shinagawa. 65.145–65.48 and 66.40–66.68 mechanical contacts,
+   67.985–71.39 brake friction.
+   High-band reduction, transient extraction, EQ, looping for braking,
+   timing edits for door effects.
+
+3. "【開業60周年を迎えた東海道新幹線の1番列車】JR東海 N700S系J29編成 東海道新幹線のぞみ1号 博多行 東京→新横浜 山側車窓 2024/10/1"
+   高井路快速-Takaiji Rapid- — YouTube CC BY
+   https://www.youtube.com/watch?v=sYh5AWYExIU
+   J29, Tokyo. 109.025–111.635 starter whistle recorded inside the train.
+   Harmonic filtering, correlation-aligned loop, attack, hold, decay,
+   two gain settings. 44.1 kHz horn.bin.
+
+4. "東海道新幹線名古屋駅 出発ルーティン"
+   Rin Suigetsu【音鉄】 — YouTube CC BY
+   https://www.youtube.com/watch?v=478W7SRvMMQ
+   J20, Nagoya. 40.973–41.21
+   closure transient, 41.82–42.98 and 41.93–43.54 release bands. Trimmed,
+   equalised and retimed. No announcement or station melody used.
+
+5. "JR東海 N700S  J19編成 到着･発車ｼｰﾝ 新横浜 2026/01/17"
+   © 桜音鉄道 / Sakurane Railway, 桜音テル — CC BY 4.0
+   https://www.youtube.com/watch?v=RPV5J6lbIWI
+   https://creativecommons.org/licenses/by/4.0/
+   J19, Shin-Yokohama. 113.20–118.95 rolling sound, EQ and loop.
+
+6. "N700 Supreme ダイヤ改正で山陽区間営業走行【4K】山陽新幹線 上り のぞみ34号 N700S J8編成 JR東海 幹オサ 東広島 2021.3.13 M3670025"
+   鉄撮ゲリラ映団 鉄道チャンネル — YouTube CC BY
+   https://www.youtube.com/watch?v=iR2xInbh61Q
+   J8, Higashi-Hiroshima. 24.72–26.25 leading-end passage and 26.27–29.70
+   slipstream. Filtered, faded and looped for nose and rush.
+
+7. "【側面展望】Ｎ700S　のぞみ33号　山陽新幹線　新山口　小倉"
+   しのざきしょうま shoma. jp — YouTube CC BY
+   https://www.youtube.com/watch?v=w_YFRSgtIDU
+   J-series Nozomi 33, car 3. 367.30–372.60 cabin rolling noise,
+   low-pass filtering, EQ and loop for floor.
+
+Rescue coupler sound effects — couple.ogg (0.46 s) and uncouple.ogg (0.40 s).
+Both use source 2, J3 contact transients at 65.183–65.394 and 66.435–66.613,
+and source 4, J20 door contact at 41.021–41.197. The edits use band-pass
+filtering, transient envelopes, speed changes, layering and timing offsets.
+No actual N700S rescue coupling or uncoupling operation was recorded.
+
+All clips are downmixed and levelled. Except for horn.bin, recordings use
+24 kHz mono. Interior spatialisation and playback-speed changes are applied
+in the game. The release and auxiliary door effects combine 1, 2 and 4. Crew and
+interior doors, panel travel and power_restore are adaptations of those
+mechanical sounds. They are not recordings of isolated assemblies.
+
+Cab signal effects under sounds/atc are original, non-musical syntheses of
+measured tones and decay envelopes. No sound clips from ATC references,
+train simulators, or the additional J9, U1 and U19 reference videos are
+distributed here. See docs/n700s-audio.md and tools/shinkansen_atc.py.
+
+Release 0.2.17: passenger door and Tokaido barrier sound effects
+(n700s/open.ogg, n700s/close.ogg, platform/n700s_gate_open.ogg and
+platform/n700s_gate_close.ogg) were created from the mechanical CC BY
+layers credited above (sources 1, 2 and 4). Changes include overlap,
+speed envelopes, mixing and timing to the moving panels. See
+tools/n700s_door_recordings.py. The local-only recordings are excluded.

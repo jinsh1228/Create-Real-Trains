@@ -38,7 +38,7 @@ def render(number, eye, aim, size=512, fov=None, open_nose=False, height=None):
     for name,layer,xyz,uv,normals in mesh(number):
         if name == "visor" and abs(eye[0]) < 3 and eye[2] > -9.72:
             continue
-        if name.startswith(("doorlight_","locklight_")):
+        if name == "emblem_hokkaido" or name.startswith(("doorlight_","locklight_")):
             continue
         if open_nose and name.startswith("door_12"):
             side = 1 if name.endswith("b") else -1

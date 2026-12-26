@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": [
+    "WDW",
+    "CSC",
+    "RVR"
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:white_concrete"
+    },
+    "D": {
+      "item": "create:display_board"
+    },
+    "C": {
+      "item": "create:railway_casing"
+    },
+    "S": {
+      "item": "create:blue_seat"
+    },
+    "R": {
+      "item": "minecraft:iron_block"
+    },
+    "V": {
+      "item": "create_real_trains:underfloor_sic_vvvf"
+    }
+  },
+  "result": {
+    "id": "create_real_trains:n700s_motor",
+    "count": 1
+  }
+}

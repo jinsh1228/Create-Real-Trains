@@ -20,6 +20,13 @@ class RailJointsTest {
     }
 
     @Test
+    void weldedSlabHasNoPeriodicJointInEitherDirection() {
+        assertArrayEquals(new double[0], RailJoints.crossed(-260, 470, true), 1e-9);
+        assertArrayEquals(new double[0], RailJoints.crossed(470, -260, true), 1e-9);
+        assertArrayEquals(new double[] {.5}, RailJoints.crossed(24, 25.5, false), 1e-9);
+    }
+
+    @Test
     void noMovementIsNoJoint() {
         assertArrayEquals(new double[0], RailJoints.crossed(10.0, 10.0), 1e-9);
     }

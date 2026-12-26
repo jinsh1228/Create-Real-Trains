@@ -1,0 +1,26 @@
+{
+  "guiScale": 2,
+  "e5Trial": true,
+  "n700sTrial": true,
+  "e5Slab": true,
+  "setup": [
+    "tp @a 8.5 -58 -4 0 0"
+  ],
+  "shots": [
+    {
+      "name": "n700s-start",
+      "camera": [
+        8.1,
+        -58.24,
+        -10.52,
+        180,
+        11
+      ],
+      "wait": 32,
+      "commands": [
+        "gamemode creative @a"
+      ]
+    }
+  ],
+  "fixedView": true
+}

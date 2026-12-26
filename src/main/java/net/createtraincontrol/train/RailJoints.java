@@ -10,6 +10,7 @@ import java.util.Arrays;
 public final class RailJoints {
     /** Standard Japanese 25 m rail. */
     public static final double SPACING = 25;
+    private static final double[] NONE = new double[0];
     private static final int MAX = 4;
 
     private RailJoints() {
@@ -17,8 +18,13 @@ public final class RailJoints {
 
     /** How far past each joint a wheel is after moving from {@code from} to {@code to}; earliest crossing first. */
     public static double[] crossed(double from, double to) {
-        if (from == to) {
-            return new double[0];
+        return crossed(from, to, false);
+    }
+
+    /** Welded Shinkansen slab has no regularly spaced wheel strikes. Turnouts are handled at track nodes. */
+    public static double[] crossed(double from, double to, boolean shinkansenSlab) {
+        if (shinkansenSlab || from == to) {
+            return NONE;
         }
         boolean forward = to > from;
         double[] out = new double[MAX];

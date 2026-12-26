@@ -43,6 +43,7 @@ public final class HeadlightProjection {
     private static TextureTarget scene;
     private final float[] limits=new float[17*9];
     private Vec3 lastOrigin, lastDirection;
+    private HeadlightProjection second;
     private long lastScan;
 
     public static void register(RegisterShadersEvent event) throws IOException {
@@ -111,11 +112,12 @@ public final class HeadlightProjection {
                         || car.getContraption()==null || OnboardClient.cabLights(car)!=CabLights.HEAD
                         || OnboardClient.supply(car)==E235Auxiliary.Supply.DARK || Seibu2071.number(car.getContraption())!=0) continue;
                 var body=car.getContraption();
-                boolean e5 = net.createrealtrain.E5.number(body) != 0;
-                var origin=car.toGlobalVector(e5 ? E235Layout.point(body,0,5.35,-11.89)
+                boolean e5 = net.createrealtrain.Shinkansen.number(body) != 0;
+                boolean j = net.createrealtrain.N700S.number(body) > 0;
+                var origin=car.toGlobalVector(j ? E235Layout.point(body,0,2.801,-23.858) : e5 ? E235Layout.point(body,0,5.4085,-11.816)
                         : E235Layout.point(body,0,5.826,-17.35),partial);
                 if (e5) origin=origin.add(E5Renderer.displayOffset(car, partial));
-                int distance=e5 ? 112 : 60, width=e5 ? 17 : 13;
+                int distance=j ? 120 : e5 ? 112 : 60, width=j ? 12 : e5 ? 17 : 13;
                 if (origin.distanceToSqr(eye)>128*128) continue;
                 var forward=car.applyRotation(new Vec3(0,0,-1),partial).normalize();
                 var right=car.applyRotation(new Vec3(1,0,0),partial).normalize();
@@ -134,12 +136,31 @@ public final class HeadlightProjection {
                     RenderSystem.blendFuncSeparate(GL11.GL_ONE,GL11.GL_ONE,GL11.GL_ZERO,GL11.GL_ONE);
                 }
                 var lamp=CABS.computeIfAbsent(car,k->new HeadlightProjection());
+                shader.safeGetUniform("JProjector").set(j ? 1f : 0f);
+                if (j) {
+                    // The centre of the nose is not a lamp. Trace the two housings independently.
+                    if (lamp.second==null) lamp.second = new HeadlightProjection();
+                    double offset = 1.948*E235Layout.horizontalScale(body);
+                    for (int side : new int[]{-1,1}) {
+                        var at = origin.add(right.scale(offset*side));
+                        var optical = side < 0 ? lamp : lamp.second;
+                        optical.scan(mc.level,at,forward,right,distance);
+                        var rel = at.subtract(eye);
+                        shader.safeGetUniform("Beam").set((float)distance,(float)width,49f);
+                        shader.safeGetUniform("Lamp").set((float)rel.x,(float)rel.y,(float)rel.z,strength);
+                        shader.safeGetUniform("Right").set((float)right.x,(float)right.y,(float)right.z,(float)(offset*side));
+                        shader.safeGetUniform("Forward").set((float)forward.x,(float)forward.y,(float)forward.z);
+                        shader.safeGetUniform("Limits").set(optical.limits);
+                        rectangle(clip,rel,forward,right,distance,width);
+                    }
+                    continue;
+                }
                 lamp.scan(mc.level,origin,forward,right,distance);
                 shader.safeGetUniform("Beam").set((float)distance,(float)width,e5 ? 44f : 16f);
                 var relative=origin.subtract(eye);
                 shader.safeGetUniform("Lamp").set((float)relative.x,(float)relative.y,(float)relative.z,strength);
                 shader.safeGetUniform("Right").set((float)right.x,(float)right.y,(float)right.z,
-                    (float)((e5 ? .35 : 1.66)*E235Layout.horizontalScale(body)));
+                    (float)((e5 ? .353 : 1.66)*E235Layout.horizontalScale(body)));
                 shader.safeGetUniform("Forward").set((float)forward.x,(float)forward.y,(float)forward.z);
                 shader.safeGetUniform("Limits").set(lamp.limits);
                 rectangle(clip,relative,forward,right,distance,width);

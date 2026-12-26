@@ -18,6 +18,8 @@ record CabReading(int notch,int flags,int mr,int bc,int voltage,int amps,int pat
                   int open,int motors,int effort) {
     static final int ACTIVE=1, ATO=2, GUARD=4, BRAKING=8, CUT=16, LOCKED=32, DERAILED=64, STOP=128;
     static final int TASC=256, LINK=512, GATES_CLOSED=1024, BERTH=2048;
+    // Carry the section with the cab snapshot. Create can retain older bogey objects on clients.
+    static final int SANYO=1<<14, LOW_SPEED=1<<15;
     boolean has(int flag) { return (flags&flag)!=0; }
 
     // 11-car presets, including early saves with interchangeable intermediate
@@ -69,19 +71,24 @@ record CabReading(int notch,int flags,int mr,int bc,int voltage,int amps,int pat
             TrainBraking.planned(train)*TrainProtection.MARGIN,nav.distanceToSignal-TrainProtection.OVERLAP));
         int remaining=nav.destination==null ? -1 : (int)Math.max(0,Math.round(nav.distanceToDestination));
         long now=car.level().getGameTime();
+        boolean jRescue = net.createrealtrain.E5Coupling.jRescue(train);
+        boolean lowSpeed = jRescue || net.createrealtrain.N700S.batteryRunning(train);
         int open=0,motors=0;
         boolean locking=false;
         for (int i=0;i<Math.min(train.carriages.size(),32);i++) {
             var unit=train.carriages.get(i);
             int count=train.carriages.size();
-            if (net.createrealtrain.E5.motor(net.createrealtrain.E5.number(unit)) || motorPosition(count-i,count,E235Formation.isE235Motor(unit))) motors|=1<<i;
+            if ((!jRescue || i < net.createrealtrain.E5Coupling.J_UNIT)
+                    && (net.createrealtrain.Shinkansen.motor(net.createrealtrain.Shinkansen.number(unit))
+                    || motorPosition(count-i,count,E235Formation.isE235Motor(unit)))) motors|=1<<i;
             int doors=CabDoors.state(unit,now);
             if (doors==CabDoors.OPEN) open|=1<<i;
             locking|=doors==CabDoors.LOCKING;
         }
         var gates=PlatformDoors.link(train,now);
         boolean locked=!locking && pilotLit(open,gates);
-        int flags=(active?ACTIVE:0)|(auto?ATO:0)|(guarded?GUARD:0)|(intervention?BRAKING:0)
+        boolean sanyo = net.createrealtrain.N700S.limit(train)==net.createrealtrain.N700S.SANYO_KMH;
+        int flags=(lowSpeed?LOW_SPEED:0)|(sanyo?SANYO:0)|(active?ACTIVE:0)|(auto?ATO:0)|(guarded?GUARD:0)|(intervention?BRAKING:0)
             |(CabProtection.sending(train)?CabProtection.SENDING:0)|(CabProtection.receiving(train)?CabProtection.RECEIVING:0)
             |(cut?CUT:0)|(locked?LOCKED:0)|(train.derailed?DERAILED:0)|(stop?STOP:0)
             |(TrainMascon.tascEnabled(car)?TASC:0)|(gates!=PlatformDoors.Link.NONE?LINK:0)

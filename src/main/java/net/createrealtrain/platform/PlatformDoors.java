@@ -86,6 +86,7 @@ public final class PlatformDoors {
     public static void register(IEventBus bus) {
         BLOCKS.register(bus); ITEMS.register(bus); ENTITIES.register(bus);
         E235Sounds.register(bus);
+        ShinkansenGates.register(bus);
         PlatformChimes.register();
         bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
             event.enqueueWork(() -> PassengerDoorBlock.registerBehaviours(DIY_GATE.get())));
@@ -169,6 +170,7 @@ public final class PlatformDoors {
             var deck = context.getClickedPos().above();
             var candidates = server.getEntitiesOfClass(CarriageContraptionEntity.class, new AABB(deck).inflate(22, 7, 22),
                 car -> car.getContraption() != null && E235Layout.isCar(car.getContraption())
+                    && net.createrealtrain.Shinkansen.number(car.getContraption()) == 0
                     && car.getCarriage() != null && Math.abs(car.getCarriage().train.speed) < .001);
             candidates.sort(Comparator.comparingDouble(car -> carPoint(car,0,2,0).distanceToSqr(Vec3.atBottomCenterOf(deck))));
             for (var car : candidates) {

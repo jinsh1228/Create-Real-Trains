@@ -29,7 +29,7 @@ public final class E5PassBy {
     private long playing;
     private int cursor = Integer.MAX_VALUE;
 
-    synchronized int reserve(int frames, int length, boolean inside) {
+    public synchronized int reserve(int frames, int length, boolean inside) {
         long current = sequence;
         if (playing != current) {
             playing = current;

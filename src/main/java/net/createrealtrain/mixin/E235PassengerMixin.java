@@ -42,6 +42,15 @@ abstract class E235PassengerMixin {
             cushion = cushion.add(0, 0, .23 * E235Layout.COMPACT_SCALE * net.createrealtrain.E5Seats.recline(vehicle, seat, partialTicks));
         }
 
+        if (car instanceof com.simibubi.create.content.trains.entity.CarriageContraptionEntity vehicle
+                && net.createrealtrain.N700S.number(contraption) != 0) {
+            int index = contraption.getSeatOf(rider).getY() - 9;
+            int number = net.createrealtrain.N700S.number(contraption);
+            double travel = E235Layout.COMPACT_SCALE * net.createrealtrain.N700SSeats.recline(vehicle,index,partialTicks);
+            boolean green = net.createrealtrain.N700S.green(number);
+            cushion = cushion.add(0, -(green ? .095 : .037)*travel, green ? .063*travel : 0);
+        }
+
         // Virtual E235 seat keys have no block. Resolve them before block-based seat hooks run.
         double height = passenger.getBoundingBox().getYsize();
         double seatOffset = height - passenger.getVehicleAttachmentPoint(car).y

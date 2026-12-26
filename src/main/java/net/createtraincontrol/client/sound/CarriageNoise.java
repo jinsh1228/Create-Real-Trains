@@ -56,7 +56,8 @@ public final class CarriageNoise {
         flange = level(flange, entity, CTTrains.RAIL_FLANGE.get(), curve * clamp(speed / 14) * muffle, 1);
         // Service braking is about 1 m/s2. The deceleration sets the level, but only while the server reports the brakes on:
         // coasting on a grade or a curve can slow a train as much without any shoe touching the wheel.
-        float braking = speed > .2 && brakesApplied(carriage) ? clamp((float) (decel - .3)) : 0;
+        float braking = speed > .2 && !VvvfAudio.e5Active(carriage.train.id)
+            && brakesApplied(carriage) ? clamp((float) (decel - .3)) : 0;
         // Shoes squeal as the wheel slows under about 20 km/h, until it stops.
         squeal = level(squeal, entity, CTTrains.RAIL_BRAKE_SQUEAL.get(),
             braking * clamp((6 - speed) / 3) * clamp(speed / .8) * .6f * muffle

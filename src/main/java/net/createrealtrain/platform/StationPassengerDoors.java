@@ -8,9 +8,11 @@ import com.simibubi.create.content.trains.station.StationBlockEntity;
 import net.createrealtrain.E235Formation;
 import net.createrealtrain.E235Interaction;
 import net.createrealtrain.E235Layout;
+import net.createrealtrain.Shinkansen;
 import net.createtraincontrol.lcd.train.StationDoors;
 import net.createtraincontrol.train.TrainBrakeRelease;
 import net.createtraincontrol.train.dispatch.DispatchPlans;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -29,7 +31,7 @@ public final class StationPassengerDoors {
     public static void tick(Train train, Level level) {
         if (!(level instanceof ServerLevel server) || !E235Formation.isStock(train)) return;
         var station = train.getCurrentStation();
-        if (station == null && !train.derailed && train.speed == 0 && net.createrealtrain.E5.is(train)
+        if (station == null && !train.derailed && train.speed == 0 && net.createrealtrain.Shinkansen.is(train)
                 && TrainBrakeRelease.doors(train) > 0) {
             // The driver's key also operates the prefab doors between stations. Keep checking for
             // carriages becoming visible, without replaying the stroke on an already served car.
@@ -80,16 +82,43 @@ public final class StationPassengerDoors {
             int first = side < 0 ? 0 : 4;
             var outward = PlatformDoors.carPoint(car, side, 2, 0).subtract(mid);
             var direction = Direction.getNearest(outward.x, 0, outward.z);
-            if (mode.matches(direction) && clear(level, car, side, first)) requested |= 15 << first;
+            if (!mode.matches(direction) || !clear(level, car, side, first)) continue;
+            int key = Shinkansen.number(car.getContraption());
+            if (key == 0) requested |= 15 << first;
+            else for (int i = 0; i < Shinkansen.doorPairs(key); i++) {
+                int id = first + i;
+                if (openingClear(level, car, direction, id)) requested |= 1 << id;
+            }
         }
         E235Interaction.setPassengerDoors(car, requested);
+    }
+
+    // This runs only on a new station call or changed door command. An unprotected
+    // doorway remains usable. A gate in the path must align with that exact door.
+    private static boolean openingClear(ServerLevel level, CarriageContraptionEntity car, Direction outward, int id) {
+        var point = PlatformDoors.carPoint(car, 0, 2, E235Layout.passengerDoorZ(car.getContraption(), id));
+        var projected = BlockPos.containing(point.add(0, .5, 0)).relative(outward, 3);
+        for (int offset = -1; offset <= 1; offset++) {
+            var pos = projected.relative(outward.getClockWise(), offset);
+            if (!level.hasChunkAt(pos)) return false;
+            for (int dy = 0; dy <= 1; dy++) {
+                var at = pos.above(dy);
+                var state = level.getBlockState(at);
+                if (!(state.getBlock() instanceof ShinkansenGateBlock)) continue;
+                var gate = ShinkansenGateBlock.controller(level, at, state);
+                if (gate == null) return false;
+                var dock = ShinkansenGateLink.find(level, gate);
+                return dock != null && dock.car() == car && dock.door() == id;
+            }
+        }
+        return true;
     }
 
     private static boolean clear(ServerLevel level, CarriageContraptionEntity car, int side, int first) {
         // Probe the whole bank, including off-centre stops and a one-block height error.
         var center = PlatformDoors.platformAnchor(car, side);
         var along = PlatformDoors.rear(car);
-        int half = net.createrealtrain.E5.number(car.getContraption()) != 0 ? 16
+        int half = net.createrealtrain.Shinkansen.number(car.getContraption()) != 0 ? 16
                 : E235Layout.isUniform(car.getContraption()) ? 12 : 17;
         for (int n = 0; n <= 2 * half; n++) {
             int i = (n % 2 == 0) ? n / 2 : -(n + 1) / 2;

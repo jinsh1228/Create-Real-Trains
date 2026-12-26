@@ -21,7 +21,7 @@ public final class ShinkansenPowerGameTests {
         var player = h.makeMockPlayer(GameType.SURVIVAL);
         player.setShiftKeyDown(true);
         var registry = level.registryAccess();
-        int[] nominal = {1_500, 20_000, 600, 25_000};
+        int[] nominal = {1_500, 20_000, 600, 25_000, 25_000};
         for (boolean relay : new boolean[] {false, true}) {
             var pos = h.absolutePos(new BlockPos(3, 2, 3));
             var state = (relay ? RailBlocks.RELAY : RailBlocks.SUBSTATION).get().defaultBlockState();
@@ -39,14 +39,20 @@ public final class ShinkansenPowerGameTests {
                     if (i == 3) {
                         h.assertTrue(reloaded.label().equals("AC 25 kV 50 Hz"), "Identify the new AC system");
                     }
-                    int impact = relay ? 0 : i == 3 ? 48 : 16;
+                    if (i == 4) {
+                        h.assertTrue(reloaded.label().equals("AC 25 kV 60 Hz"), "Restored N700S frequency");
+                        var feed = RailPower.grid(level).feeds.get(pos);
+                        h.assertTrue(feed.sixtyHz && RailPower.acceptsStockFeed(105, feed)
+                            && !RailPower.acceptsStockFeed(3, feed), "E5 cannot use a 60 Hz plant");
+                    }
+                    int impact = relay ? 0 : i == 4 ? 80 : i == 3 ? 48 : 16;
                     reloaded.setSpeed(-256);
                     h.assertTrue(reloaded.calculateStressApplied() == impact && reloaded.rotaryKW() == 256 * impact,
                         "Shaft output matches the stress consumed at full reverse RPM");
                     state.useWithoutItem(level, player, hit);
                 }
                 h.assertTrue(plant.nominal() == 1_500 && RailPower.grid(level).feeds.get(pos).nominal == 1_500,
-                    "The fourth click returns the live terminal to the original DC mode");
+                    "The fifth click returns the live terminal to the original DC mode");
             } finally {
                 level.removeBlock(pos, false);
             }
@@ -101,6 +107,42 @@ public final class ShinkansenPowerGameTests {
         saved.rebuild();
         h.assertTrue(!saved.feeds.get(relay).on() && restored.feed == null
             && BlockPos.ZERO.equals(saved.feeds.get(parent).manual), "A switched parent retains its tap and isolates the AC relay");
+        h.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void separateFiftyAndSixtyHzOnReload(GameTestHelper h) {
+        var grid = new LineGrid();
+        var a = new BlockPos(3,0,0);
+        var b = new BlockPos(3,0,24);
+        LineGrid.Contact previous = null;
+        for (int z=0; z<=24; z++) {
+            var rail = new BlockPos(0,0,z);
+            var next = grid.put(rail, Vec3.atBottomCenterOf(rail).add(0,.125,0), 6, false, z%12==0);
+            next.shinkansen = true;
+            grid.join(previous,next);
+            previous = next;
+        }
+        grid.publish(a,25_000,false,12_288,false);
+        grid.publish(b,25_000,true,0,true);
+        grid.rebuild();
+        h.assertFalse(grid.feeds.get(b).on(), "60 Hz relay cannot use a 50 Hz plant");
+        grid.publish(b,25_000,false,20_480,true);
+        grid.rebuild(FeedBalance.DEFAULT);
+        h.assertTrue(grid.wires.values().stream().filter(node -> node.neutral).count()==2,
+            "Separate two 25 kV plants with different frequencies");
+        var registry = h.getLevel().registryAccess();
+        var restored = LineGrid.load(grid.save(new CompoundTag(),registry),registry);
+        restored.rebuild(FeedBalance.DEFAULT);
+        var west = restored.feeds.get(b);
+        var east = restored.feeds.get(a);
+        h.assertTrue(!east.sixtyHz && west.sixtyHz && !west.matches(east)
+            && RailPower.acceptsStockFeed(112,west) && !RailPower.acceptsStockFeed(112,east)
+            && RailPower.acceptsStockFeed(7,east) && !RailPower.acceptsStockFeed(7,west),
+            "The two 25 kV systems survive serialization without cross-feeding");
+        restored.publish(a,25_000,false,20_480,true);
+        restored.rebuild(FeedBalance.DEFAULT);
+        h.assertTrue(restored.wires.values().stream().noneMatch(node -> node.neutral), "Matched frequency reconnects");
         h.succeed();
     }
 

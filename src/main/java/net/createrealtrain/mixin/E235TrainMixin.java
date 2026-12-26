@@ -41,10 +41,16 @@ abstract class E235TrainMixin {
         Train train = (Train)(Object)this;
         if (net.createrealtrain.E235Variant.rapid(train))
             train.speed=net.createrealtrain.E235Variant.cap(train,train.speed,createrealtrain$previousTrackSpeed);
-        if (E235Formation.isStock(train) && !E235Power.energized(train) && !net.createrealtrain.E235Variant.running(train)) {
+        if (net.createrealtrain.N700S.batteryRunning(train)) {
+            train.speed = net.createrealtrain.N700S.batteryCap(train.speed);
+        } else if (E235Formation.isStock(train) && !E235Power.energized(train) && !net.createrealtrain.E235Variant.running(train)) {
             double allowed = Math.signum(train.speed) == Math.signum(createrealtrain$previousTrackSpeed)
                 ? Math.abs(createrealtrain$previousTrackSpeed) : 0;
             train.speed = Math.copySign(Math.min(Math.abs(train.speed),allowed),train.speed);
+        }
+        if (net.createrealtrain.E5Coupling.jRescue(train)) {
+            double limit = net.createrealtrain.E5Coupling.J_RESCUE_KMH / 72d;
+            train.speed = Math.clamp(train.speed, -limit, limit);
         }
         E235Interaction.guardDeparture(train,level.getGameTime());
         net.createrealtrain.E235Clearance.guard(train,level);

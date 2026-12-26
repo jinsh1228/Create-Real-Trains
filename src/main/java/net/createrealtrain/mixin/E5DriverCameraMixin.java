@@ -1,13 +1,13 @@
 package net.createrealtrain.mixin;
 
-import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
-import net.createrealtrain.E5;
+import net.createrealtrain.E5Riding;
+import net.createrealtrain.client.E5RiderView;
 import net.createrealtrain.client.E5Shots;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,25 +24,15 @@ abstract class E5DriverCameraMixin {
     @Inject(method = "setup", at = @At("TAIL"))
     private void crt$driverSeat(BlockGetter level, Entity viewer, boolean detached, boolean mirrored,
                                 float partial, CallbackInfo ci) {
-        if (detached || viewer != Minecraft.getInstance().player
+        if (detached || !(viewer instanceof Player player) || player != Minecraft.getInstance().player
                 || !(viewer.getVehicle() instanceof CarriageContraptionEntity car)
                 || car.firstPositionUpdate || !car.validForRender || car.isRemoved()) return;
-        var c = car.getContraption();
-        if (c == null || c.getSeats().isEmpty()) return;
-        int number = E5.number(c);
-        if ((number != 1 && number != 10) || !c.getSeats().getLast().equals(c.getSeatOf(viewer.getUUID()))) return;
-        Vec3 seat = car.getPassengerPosition(viewer, partial);
-        if (seat == null) return;
-        Vec3 actual = getPosition();
-        double eye = actual.y - Mth.lerp(partial, viewer.yo, viewer.getY());
-        // Create rotates the seat at partial tick but translates it by the
-        // CURRENT anchor. The renderer translates by the interpolated anchor.
-        double back = 1.0 - partial;
-        Vec3 target = seat.add((car.xOld - car.getX()) * back, (car.yOld - car.getY()) * back,
-                        (car.zOld - car.getZ()) * back)
-                .add(0, eye - .125 + SeatEntity.getCustomEntitySeatOffset(viewer), 0);
-        double error = actual.distanceToSqr(target);
-        if (error > .0001 && error < 144) setPosition(target);
-        E5Shots.camera(error, getPosition().distanceToSqr(target), car, partial);
+        Vec3 feet = E5RiderView.feet(car, player, partial);
+        if (feet == null) return;
+        Vec3 target = feet.add(0, player.getEyeHeight(), 0);
+        double error = getPosition().distanceToSqr(target);
+        if (!Double.isFinite(error)) return;
+        setPosition(target);
+        if (E5Riding.driver(car, player)) E5Shots.camera(error, getPosition().distanceToSqr(target), car, partial);
     }
 }

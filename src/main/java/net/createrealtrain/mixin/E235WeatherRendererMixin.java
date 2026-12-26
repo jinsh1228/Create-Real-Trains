@@ -1,6 +1,7 @@
 package net.createrealtrain.mixin;
 
 import net.createrealtrain.E235Roof;
+import net.createrealtrain.client.CarriageWeather;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -35,7 +36,7 @@ abstract class E235WeatherRendererMixin {
     private void createrealtrain$collectRoofs(LightTexture light,float partial,double x,double y,double z,CallbackInfo ci) {
         createrealtrain$observer = new Vec3(x,y,z);
         createrealtrain$roof = level == null || level.getRainLevel(partial) <= 0 ? null
-            : E235Roof.near(level,createrealtrain$observer,11,partial);
+            : CarriageWeather.near(level,createrealtrain$observer,partial);
     }
 
     @Redirect(method="renderSnowAndRain",at=@At(value="INVOKE",
@@ -55,7 +56,7 @@ abstract class E235WeatherRendererMixin {
     private void createrealtrain$collectSplashRoofs(Camera camera,CallbackInfo ci) {
         createrealtrain$observer = camera.getPosition();
         createrealtrain$roof = level == null || level.getRainLevel(1) <= 0 ? null
-            : E235Roof.near(level,createrealtrain$observer,11,1);
+            : CarriageWeather.near(level,createrealtrain$observer,1);
     }
 
     @Redirect(method="tickRain",at=@At(value="INVOKE",

@@ -24,7 +24,7 @@ public final class E5Shots {
     private static E5Trial trial;
     private static boolean gotCruise, gotFast;
     private static volatile boolean snow;
-    private static boolean slab;
+    private static boolean slab, j;
     private static volatile double wheelZ;
     private static int rollTicks, photo, samples, frameRateSum;
     private static double maxRawGap, maxDisplayedGap;
@@ -65,9 +65,10 @@ public final class E5Shots {
         maxAngle = Math.max(maxAngle, angle);
     }
 
-    public static boolean ready(boolean slabTrack) {
+    public static boolean ready(boolean slabTrack, boolean n700s) {
         if (phase == Phase.NEW) {
             slab = slabTrack;
+            j = n700s;
             phase = Phase.BUILD;
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, E5Shots::tick);
             E5TrialHud.tick();
@@ -93,6 +94,19 @@ public final class E5Shots {
                 car -> E235Interaction.setDoor(car, 12, open)));
     }
 
+    public static void rescue(boolean join) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        server.execute(() -> {
+            try {
+                trial.rescue(join);
+            } catch (RuntimeException failure) {
+                phase = Phase.ERROR;
+                LogUtils.getLogger().error("J rescue QA stopped", failure);
+                trial.close();
+            }
+        });
+    }
+
     public static void stripe(boolean purple) {
         var server = Minecraft.getInstance().getSingleplayerServer();
         server.execute(() -> {
@@ -111,13 +125,26 @@ public final class E5Shots {
         });
     }
 
+    public static void recline(int coach, int seat, int steps) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        server.execute(() -> {
+            if (phase != Phase.PARKED || trial == null || !j) return;
+            var car = trial.train().carriages.get(coach-1).anyAvailableEntity();
+            var player = server.getPlayerList().getPlayers().getFirst();
+            for (int i=0; i<steps; i++) net.createrealtrain.N700SSeats.adjust(car,seat,player);
+            float target = net.createrealtrain.N700SSeats.recline(car,seat,80);
+            LogUtils.getLogger().info("N700S TRIAL car {} seat {} requested {} steps, target {}",coach,seat,steps,target);
+            if (Math.abs(target-steps/3f)>.001) phase=Phase.ERROR;
+        });
+    }
+
     public static void baggage(String action) {
         var server = Minecraft.getInstance().getSingleplayerServer();
         server.execute(() -> {
             if (phase != Phase.PARKED || trial == null) return;
-            var car = trial.train().carriages.get(1).anyAvailableEntity();
-            if (car == null || E5.number(car.getContraption()) != 2) {
-                LogUtils.getLogger().error("E5 baggage shot requires car 2");
+            var car = trial.train().carriages.get(j ? 2 : 1).anyAvailableEntity();
+            if (car == null || (j ? net.createrealtrain.N700S.number(car.getContraption()) != 3 : E5.number(car.getContraption()) != 2)) {
+                LogUtils.getLogger().error("HSR baggage shot requires car {}", j ? 3 : 2);
                 phase = Phase.ERROR;
                 return;
             }
@@ -142,18 +169,44 @@ public final class E5Shots {
                     occupied++;
                 }
                 storage.setChanged();
-                LogUtils.getLogger().info("E5 baggage filled {} slots on car 2", occupied);
+                LogUtils.getLogger().info("HSR baggage filled {} slots on car {}", occupied, j ? 3 : 2);
             } else if ("open".equals(action) || "openUpper".equals(action)) {
                 E5Baggage.open(car, player, "openUpper".equals(action) ? 1 : 0);
             }
         });
     }
 
-    public static void doors(boolean open) {
+    /** Test the same kit, matching and chime paths used by a player. Fresh trial worlds only. */
+    public static void gate(int coach, int style) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        server.execute(() -> {
+            if (phase != Phase.PARKED || trial == null) return;
+            try {
+                trial.gate(Math.abs(coach), coach > 0, style);
+            } catch (RuntimeException failure) {
+                phase = Phase.ERROR;
+                LogUtils.getLogger().error("Shinkansen gate QA stopped", failure);
+                trial.close();
+            }
+        });
+    }
+
+    public static void doors(boolean open, boolean platformSideOnly) {
         var server = Minecraft.getInstance().getSingleplayerServer();
         server.execute(() -> {
             for (var carriage : trial.train().carriages) {
-                carriage.forEachPresentEntity(car -> E235Interaction.setPassengerDoors(car, open ? 255 : 0));
+                carriage.forEachPresentEntity(car -> {
+                    int requested = open ? 0xff : 0;
+                    if (open && platformSideOnly) {
+                        var body = car.getContraption();
+                        if (body == null) return;
+                        // The disposable platform is east of the track. The rear cab is reversed.
+                        var plus = car.toGlobalVector(E235Layout.point(body, 1, 2, 0), 1);
+                        var minus = car.toGlobalVector(E235Layout.point(body, -1, 2, 0), 1);
+                        requested = plus.x > minus.x ? 0xf0 : 0x0f;
+                    }
+                    E235Interaction.setPassengerDoors(car, requested);
+                });
             }
         });
     }
@@ -163,10 +216,10 @@ public final class E5Shots {
         for (var entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof CarriageContraptionEntity car) || !E5Renderer.aligned(car)) continue;
             var member = car.getCarriage();
-            if (member == null || member.train == null || E5.number(car.getContraption()) == 0) continue;
+            if (member == null || member.train == null || net.createrealtrain.Shinkansen.number(car.getContraption()) == 0) continue;
             int i = member.train.carriages.indexOf(member);
             if (i == 0) {
-                var nose = E235Layout.point(car.getContraption(),0,1.9,-24.45);
+                var nose = E235Layout.point(car.getContraption(),0,1.9,j ? -25.94 : -24.45);
                 noseZ = car.toGlobalVector(nose,.5f).add(E5Renderer.displayOffset(car,.5f)).z;
             }
             if (i < 1) continue;
@@ -208,15 +261,15 @@ public final class E5Shots {
         }
         if (snow && photo < TRIGGERS.length
                 && ((photo < 3 ? noseZ : wheelZ) <= TRIGGERS[photo] || wheelZ < -655)) {
-            Screenshot.grab(mc.gameDirectory, "e5-pass-" + (++photo) + ".png", mc.getMainRenderTarget(), ignored -> {});
+            Screenshot.grab(mc.gameDirectory, (j ? "n700s-pass-" : "e5-pass-") + (++photo) + ".png", mc.getMainRenderTarget(), ignored -> {});
             LogUtils.getLogger().info("E5 snow photo {} at wheel z={}, rendered nose z={}", photo, wheelZ, noseZ);
         }
         if (!gotCruise && cruise >= 70) {
-            Screenshot.grab(mc.gameDirectory, "e5-300.png", mc.getMainRenderTarget(), ignored -> {});
+            Screenshot.grab(mc.gameDirectory, j ? "n700s-300.png" : "e5-300.png", mc.getMainRenderTarget(), ignored -> {});
             gotCruise = true;
         }
         if (!gotFast && fast >= 48) {
-            Screenshot.grab(mc.gameDirectory, "e5-320.png", mc.getMainRenderTarget(), ignored -> {});
+            Screenshot.grab(mc.gameDirectory, j ? "n700s-fast.png" : "e5-320.png", mc.getMainRenderTarget(), ignored -> {});
             gotFast = true;
         }
         if (phase == Phase.ERROR) {
@@ -231,7 +284,7 @@ public final class E5Shots {
             if (phase == Phase.BUILD) {
                 if (trial == null) {
                     trial = new E5Trial(server.overworld(), server.getPlayerList().getPlayers().getFirst(),
-                        new BlockPos(8, -60, 0), slab);
+                        new BlockPos(8, -60, 0), slab, j);
                 }
                 if (trial.build()) {
                     phase = Phase.PARKED;

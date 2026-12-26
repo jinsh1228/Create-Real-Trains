@@ -1,5 +1,8 @@
 package net.createtraincontrol.client.mascon;
 
+import net.createrealtrain.E235Sounds;
+import net.createrealtrain.E5Riding;
+import net.createrealtrain.Shinkansen;
 import net.createtraincontrol.CreateTrainControl;
 
 import java.nio.FloatBuffer;
@@ -70,6 +73,7 @@ public final class MasconClient {
     private static double speedLimit;
     private static double pattern = Double.POSITIVE_INFINITY;
     private static int ats;
+    private static final AtcBell ATC = new AtcBell();
     private static Ahead ahead = Ahead.NONE;
     private static boolean cutOut;
     private static boolean emergencyLatched;
@@ -136,6 +140,7 @@ public final class MasconClient {
         });
         bus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(CreateTrainControl.location("mascon"), MasconHud::render));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(MasconClient::tick);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(MasconClient::emptyDrivingHand);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MasconInputGuard.class);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(MasconClient::commands);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) -> reset());
@@ -247,7 +252,16 @@ public final class MasconClient {
         acknowledged = packet.notch();
         speedLimit = Double.isFinite(packet.speedLimit()) ? Math.max(0, packet.speedLimit()) : 0;
         pattern = Double.isNaN(packet.pattern()) ? Double.POSITIVE_INFINITY : Math.max(0, packet.pattern());
-        if (net.createtraincontrol.train.TrainProtection.bell(ats, packet.ats())) {
+        int key = controlled == null || controlled.getContraption() == null ? 0 : Shinkansen.number(controlled.getContraption());
+        if (Shinkansen.cab(key)) {
+            if (suspended || !packet.active() || packet.failsafe() || cutOut || !seatedDriver(controlled)) {
+                ATC.endManual();
+            } else if (ATC.manual(controlled.level().getGameTime(), controlled.getId(), packet.reverser(),
+                    packet.ats(), packet.signal(), packet.limit(), speedLimit,
+                    Shinkansen.n700(key) ? pattern : Double.POSITIVE_INFINITY, packet.speed())) {
+                playAtc(key);
+            }
+        } else if (net.createtraincontrol.train.TrainProtection.bell(ats, packet.ats())) {
             play(net.createtraincontrol.registry.CTTrains.ATS_BELL.getId(), MasconClientConfig.ATS_VOLUME.get().floatValue());
         }
         ats = packet.ats();
@@ -273,7 +287,38 @@ public final class MasconClient {
         }
     }
 
+    /** The empty first-person arm covers the cab's speed readout. Keep tools and offhand items visible. */
+    private static void emptyDrivingHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
+        var player = Minecraft.getInstance().player;
+        if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && event.getItemStack().isEmpty()
+                && player != null && player.getVehicle() instanceof CarriageContraptionEntity car && seatedDriver(car))
+            event.setCanceled(true);
+    }
+
+    private static boolean seatedDriver(CarriageContraptionEntity car) {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.isAlive() && !player.isSpectator() && car.isAlive()
+            && car.getContraption() != null && E5Riding.driver(car, player);
+    }
+
+    /** Automatic driving suspends the manual lease. Use the active desk's onboard report instead. */
+    public static void automaticAtc(CarriageContraptionEntity car, int key, boolean enabled, boolean stop,
+                                    boolean braking, int pattern, int ceiling) {
+        if (!enabled || !Shinkansen.cab(key) || !seatedDriver(car) || controlled == car && accepted && !suspended) {
+            ATC.endAutomatic();
+            return;
+        }
+        if (ATC.automatic(car.level().getGameTime(), car.getId(), stop, braking, pattern, ceiling)) playAtc(key);
+    }
+
+    private static void playAtc(int key) {
+        var sound = !Shinkansen.n700(key) ? E235Sounds.E5_ATC
+            : ATC.approach() ? E235Sounds.N700S_APPROACH : E235Sounds.N700S_ATC;
+        play(sound.getId(), MasconClientConfig.ATS_VOLUME.get().floatValue());
+    }
+
     private static void reset() {
+        ATC.reset();
         pendingKeys.clear();
         speedReceived = 0;
         previousSpeed = targetSpeed = 0;
@@ -337,6 +382,7 @@ public final class MasconClient {
             }
             return;
         }
+        if (mc.player.getVehicle() == null) ATC.reset();
         var entity = ControlsHandler.getContraption();
         boolean cab = entity instanceof CarriageContraptionEntity && ((CarriageContraptionEntity)entity).getCarriage() != null
             && ControlsHandler.getControlsPos() != null;
@@ -344,6 +390,7 @@ public final class MasconClient {
             nativeCab = null;
         }
         if (!cab || !(entity instanceof CarriageContraptionEntity carriage) || !TrainTraction.managed(carriage.getCarriage().train)) {
+            ATC.endManual();
             // No cab, or a train without this mod's power: Create's own controls and display serve it.
             if (cab) {
                 explain((CarriageContraptionEntity)entity);
@@ -355,6 +402,7 @@ public final class MasconClient {
             accepted = assisted = false;
         } else if (controlled != carriage || !ControlsHandler.getControlsPos().equals(controls)) {
             release();
+            ATC.reset();
             controlled = carriage;
             controls = ControlsHandler.getControlsPos();
             trainId = carriage.getCarriage().train.id;
@@ -363,7 +411,9 @@ public final class MasconClient {
             accepted = assisted = armed = false;
             emergencyLatched = false;
             emergencyReleaseRequested = false;
-            acknowledgedSequence = 0;
+            // Replies from the previous controller lease can still be in flight on
+            // the same train. Do not let an old B8 acknowledgement re-lock the new cab.
+            acknowledgedSequence = sequence + 1;
             speedReceived = 0;
             previousSpeed = targetSpeed = 0;
             pattern = Double.POSITIVE_INFINITY;
@@ -555,6 +605,12 @@ public final class MasconClient {
         if (entity != null && pos != null) {
             int id = entity.getId();
             ControlsHandler.stopControlling();
+            var player = Minecraft.getInstance().player;
+            if (player != null && entity instanceof CarriageContraptionEntity car
+                    && net.createrealtrain.Shinkansen.number(car.getContraption()) != 0
+                    && car.getControllingPlayer().filter(player.getUUID()::equals).isPresent()) {
+                car.setControllingPlayer(null);
+            }
             net.createmod.catnip.platform.CatnipServices.NETWORK.sendToServer(
                 new com.simibubi.create.content.contraptions.actors.trainControls.ControlsInputPacket(java.util.Set.of(), false, id, pos, true));
         }
@@ -589,6 +645,7 @@ public final class MasconClient {
             || ControlsHandler.getControlsPos() == null) {
             return;
         }
+        if (controlled != entity) ATC.reset();
         controlled = entity;
         controls = ControlsHandler.getControlsPos();
         trainId = entity.getCarriage().train.id;

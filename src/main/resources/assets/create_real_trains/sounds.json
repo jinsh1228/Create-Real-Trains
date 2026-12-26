@@ -1080,6 +1080,42 @@
       "create_real_trains:e5/close"
     ]
   },
+  "e5_interior_open": {
+    "subtitle": "subtitle.create_real_trains.e5_interior_open",
+    "sounds": [
+      "create_real_trains:e5/interior_open"
+    ]
+  },
+  "e5_interior_close": {
+    "subtitle": "subtitle.create_real_trains.e5_interior_close",
+    "sounds": [
+      "create_real_trains:e5/interior_close"
+    ]
+  },
+  "e5_crew_open": {
+    "subtitle": "subtitle.create_real_trains.e5_crew_open",
+    "sounds": [
+      "create_real_trains:e5/crew_open"
+    ]
+  },
+  "e5_crew_close": {
+    "subtitle": "subtitle.create_real_trains.e5_crew_close",
+    "sounds": [
+      "create_real_trains:e5/crew_close"
+    ]
+  },
+  "e5_door_opening_pa": {
+    "subtitle": "subtitle.create_real_trains.e5_door_opening_pa",
+    "sounds": [
+      "create_real_trains:e5/door_opening_pa"
+    ]
+  },
+  "e5_door_closing_pa": {
+    "subtitle": "subtitle.create_real_trains.e5_door_closing_pa",
+    "sounds": [
+      "create_real_trains:e5/door_closing_pa"
+    ]
+  },
   "e5_release": {
     "subtitle": "subtitle.create_real_trains.e5_release",
     "sounds": [
@@ -1090,6 +1126,114 @@
     "subtitle": "subtitle.create_real_trains.e5_couple",
     "sounds": [
       "create_real_trains:e5/couple"
+    ]
+  },
+  "e5_power_restore": {
+    "subtitle": "subtitle.create_real_trains.e5_power_restore",
+    "sounds": [
+      "create_real_trains:e5/power_restore"
+    ]
+  },
+  "n700s_open": {
+    "subtitle": "subtitle.create_real_trains.n700s_open",
+    "sounds": [
+      "create_real_trains:n700s/open"
+    ]
+  },
+  "n700s_close": {
+    "subtitle": "subtitle.create_real_trains.n700s_close",
+    "sounds": [
+      "create_real_trains:n700s/close"
+    ]
+  },
+  "n700s_interior_open": {
+    "subtitle": "subtitle.create_real_trains.n700s_interior_open",
+    "sounds": [
+      "create_real_trains:n700s/interior_open"
+    ]
+  },
+  "n700s_interior_close": {
+    "subtitle": "subtitle.create_real_trains.n700s_interior_close",
+    "sounds": [
+      "create_real_trains:n700s/interior_close"
+    ]
+  },
+  "n700s_crew_open": {
+    "subtitle": "subtitle.create_real_trains.n700s_crew_open",
+    "sounds": [
+      "create_real_trains:n700s/crew_open"
+    ]
+  },
+  "n700s_crew_close": {
+    "subtitle": "subtitle.create_real_trains.n700s_crew_close",
+    "sounds": [
+      "create_real_trains:n700s/crew_close"
+    ]
+  },
+  "n700s_release": {
+    "subtitle": "subtitle.create_real_trains.n700s_release",
+    "sounds": [
+      "create_real_trains:n700s/release"
+    ]
+  },
+  "n700s_power_restore": {
+    "subtitle": "subtitle.create_real_trains.n700s_power_restore",
+    "sounds": [
+      "create_real_trains:n700s/power_restore"
+    ]
+  },
+  "n700s_couple": {
+    "subtitle": "subtitle.create_real_trains.n700s_couple",
+    "sounds": [
+      "create_real_trains:n700s/couple"
+    ]
+  },
+  "n700s_uncouple": {
+    "subtitle": "subtitle.create_real_trains.n700s_uncouple",
+    "sounds": [
+      "create_real_trains:n700s/uncouple"
+    ]
+  },
+  "n700s_gate_open": {
+    "subtitle": "subtitles.create_real_trains.platform_open",
+    "sounds": [
+      "create_real_trains:platform/n700s_gate_open"
+    ]
+  },
+  "n700s_gate_close": {
+    "subtitle": "subtitles.create_real_trains.platform_close",
+    "sounds": [
+      "create_real_trains:platform/n700s_gate_close"
+    ]
+  },
+  "e5_gate_open": {
+    "subtitle": "subtitles.create_real_trains.platform_open",
+    "sounds": [
+      "create_real_trains:platform/e5_gate_open"
+    ]
+  },
+  "e5_gate_close": {
+    "subtitle": "subtitles.create_real_trains.platform_close",
+    "sounds": [
+      "create_real_trains:platform/e5_gate_close"
+    ]
+  },
+  "e5_atc": {
+    "subtitle": "subtitle.create_real_trains.e5_atc",
+    "sounds": [
+      "create_real_trains:atc/e5_atc"
+    ]
+  },
+  "n700s_atc": {
+    "subtitle": "subtitle.create_real_trains.n700s_atc",
+    "sounds": [
+      "create_real_trains:atc/n700s_atc"
+    ]
+  },
+  "n700s_approach": {
+    "subtitle": "subtitle.create_real_trains.n700s_approach",
+    "sounds": [
+      "create_real_trains:atc/n700s_approach"
     ]
   }
 }

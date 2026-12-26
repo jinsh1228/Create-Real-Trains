@@ -26,7 +26,7 @@ public final class OnboardDisplay {
                               @Nullable CarriageContraptionEntity carriage, int kind, boolean negative) {
         var mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        if ((kind == 9 || kind == 10) && carriage != null && net.createrealtrain.E5.number(carriage.getContraption()) > 0) {
+        if ((kind == 9 || kind == 10) && carriage != null && net.createrealtrain.Shinkansen.number(carriage.getContraption()) > 0) {
             E5Instruments.render(pose, buffers, width, height, carriage, kind);
             return;
         }
@@ -202,29 +202,23 @@ public final class OnboardDisplay {
 
     static String destinationText(OnboardSystems.State state, long time, boolean side) {
         int page = (int)(time / 80 % (side ? 3 : 2));
-        if (state == null || state.route().terminal().ja().isBlank())
-            return state==null ? "" : state.info().line();
-        if (page == 0 && !state.info().line().isBlank() && !DestinationNames.isService(state.route().terminal().ja()))
-            return state.info().line();
-        return state.route().terminal().text(page == 2);
+        return E235Destination.of(state).text(page);
     }
 
     private static void destinationPanel(PoseStack pose, MultiBufferSource buffers, OnboardSystems.State state,
                                          long time, int width, boolean side) {
         int pages = side ? 3 : 2;
         int page = (int)(time/80 % pages);
-        String message = destinationText(state,time,side);
+        var sign = E235Destination.of(state);
+        String message = sign.text(page);
         rect(pose,buffers,0,0,width,32,0xFF0A0C15);
         int rgb=state==null ? net.createrealtrain.E235Variant.YAMANOTE : state.info().color();
         for (int row=0;row<3;row++) {
             int shade=net.minecraft.util.FastColor.ARGB32.multiply(rgb|0xff000000,0xff000000|(0x303030+row*0x303030));
             rect(pose,buffers,1,23+row*3,width-1,Math.min(31,26+row*3),shade,.001f);
         }
-        if (state == null || state.route().terminal().ja().isBlank() || DestinationNames.isLine(state.route().terminal())
-                || page == 0 && !state.info().line().isBlank() && !DestinationNames.isService(state.route().terminal().ja())) {
-            if (state==null) return;
-            var line=state.info().line().isBlank() ? state.route().terminal() : state.info().lineName();
-            if (line.ja().isBlank()) return;
+        if (sign.linePage(page)) {
+            var line = sign.line();
             if (!line.en().isBlank() && !line.ja().equals(line.en())) {
                 int split=width*55/100;
                 led(pose,buffers,line.ja(),3,1,split-5,30,3.3f,LED_TEXT);
@@ -237,16 +231,17 @@ public final class OnboardDisplay {
             return;
         }
 
-        var destination = state.route().terminal();
-        boolean service = DestinationNames.isService(destination.ja());
+        var destination = sign.terminal();
+        boolean caption = !DestinationNames.isService(destination.ja()) && !sign.heading();
+        String prefix = sign.rapid() ? "Rapid for" : "Bound for";
         if (!side) {
             boolean bilingual = !destination.en().isBlank() && !destination.en().equals(destination.ja());
             int split = bilingual ? width/2 : width-2;
             led(pose,buffers,message,2,1,split-4,30,3f,LED_TEXT);
             if (bilingual) {
                 int available = width-split-2;
-                int top = service ? 1 : 9;
-                if (!service) led(pose,buffers,"Bound for",split,0,available,9,1f,LED_GOLD);
+                int top = caption ? 9 : 1;
+                if (caption) led(pose,buffers,prefix,split,0,available,9,1f,LED_GOLD);
                 String en = destination.en();
                 int space = en.indexOf(" & ");
                 if (space < 0 && Minecraft.getInstance().font.width(en)*1.3 > available) {
@@ -265,11 +260,11 @@ public final class OnboardDisplay {
             }
             return;
         }
-        boolean en = page == 2;
-        var next = state.route().next();
-        int topHeight = next.ja().isBlank() || service ? 30 : 16;
-        boolean bound = en && !service;
-        if (bound) led(pose,buffers,"Bound for",3,0,width/3,8,1f,LED_GOLD);
+        boolean en = page == 2 && !destination.en().isBlank();
+        var next = sign.next();
+        int topHeight = next.ja().isBlank() ? 30 : 16;
+        boolean bound = en && caption;
+        if (bound) led(pose,buffers,prefix,3,0,width/3,8,1f,LED_GOLD);
         int top = bound ? 8 : 1;
         int bottom = topHeight == 30 ? 31 : bound ? 19 : 17;
         led(pose,buffers,message,3,top,width-6,bottom-top,2.25f,LED_TEXT);

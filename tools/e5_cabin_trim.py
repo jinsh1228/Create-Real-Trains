@@ -51,6 +51,7 @@ def finish(m, kind):
 
 
 def saloon_trim(m,n,first,last,aisle,pitch,count):
+    from e5_vestibule import tile
     # Repeat one panel per seat bay. Keep the yarn and the grain in the
     # existing car atlas instead of tessellating carpet or adding draw calls.
     carpet=finish(m,"gran" if n==10 else "green" if n==9 else "ordinary")
@@ -61,6 +62,9 @@ def saloon_trim(m,n,first,last,aisle,pitch,count):
         m.quad((aisle-.532,2.018,b),(aisle+.532,2.018,b),
                (aisle+.532,2.018,a),(aisle-.532,2.018,a),carpet)
         for s in (-1,1):
+            for bottom,top in ((2.077,3.396),(4.385,4.81)):
+                m.quad((s*2.857,bottom,a),(s*2.857,bottom,b),(s*2.857,top,b),(s*2.857,top,a),tile(m,"paint"))
+            m.quad((s*2.838,3.334,a),(s*2.838,3.334,b),(s*2.838,3.376,b),(s*2.838,3.376,a),0xb2a895)
             # Bottom of shelf, fine return grille, and overhead seat-bay joint.
             m.quad((s*1.92,4.905,a),(s*2.83,4.905,a),
                    (s*2.83,4.905,b),(s*1.92,4.905,b),timber)

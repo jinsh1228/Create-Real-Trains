@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createrealtrain_railway",
+  "pattern": ["IGI", "RPR", "IDI"],
+  "key": {
+    "I": {"item": "create:iron_sheet"},
+    "G": {"item": "minecraft:glass_pane"},
+    "R": {"item": "minecraft:redstone"},
+    "P": {"item": "minecraft:piston"},
+    "D": {"item": "minecraft:blue_dye"}
+  },
+  "result": {"id": "create_real_trains:n700s_platform_gate", "count": 1}
+}

@@ -53,9 +53,11 @@ public final class E235Power {
         if (bogey == null || bogey.bogeyData == null) {
             return false;
         }
-        int e5 = E5.number(car);
+        int e5 = Shinkansen.number(car);
         if (e5 != 0) {
-            return E5.collector(e5);
+            // A failed J set cannot bridge two live sections while being towed.
+            if (index >= E5Coupling.J_UNIT && E5Coupling.jRescue(train)) return false;
+            return Shinkansen.collector(e5);
         }
         int number = Seibu2071.number(car);
         return hasCollector(bogey.bogeyData.getBoolean("E235MotorCoach"), number)
@@ -106,13 +108,19 @@ public final class E235Power {
             && !player.isSpectator() && (player.isCreative() || player.hasPermissions(2) || player.getUUID().equals(train.owner));
     }
 
+    private static boolean allLowered(Train train) {
+        for (int i = 0; i < train.carriages.size(); i++) if (raised(train,i)) return false;
+        return true;
+    }
+
     static boolean setCar(Train train, Player player, int number, boolean up) {
-        int index = E5.is(train) ? number - 1 : train.carriages.size() - number;
+        int index = Shinkansen.is(train) ? number - 1 : train.carriages.size() - number;
         if (!canSwitch(train, player) || index < 0 || index >= train.carriages.size() || !installed(train, index)) {
             return false;
         }
         if (E5.is(train)) {
             // Persist explicit commands even when the requested shoe was already selected automatically.
+            if (up && allLowered(train)) net.createrealtrain.audio.e5.E5RestoreSignal.armStartup(train);
             int unitStart = index / E5Coupling.UNIT * E5Coupling.UNIT;
             int other = unitStart + (index - unitStart == 2 ? 6 : 2);
             int selected = up ? index : raised(train, other) ? other : -1;
@@ -123,6 +131,8 @@ public final class E235Power {
             Create.RAILWAYS.markTracksDirty();
             return true;
         }
+        if (N700S.is(train) && up && allLowered(train))
+            net.createrealtrain.audio.e5.E5RestoreSignal.armStartup(train);
         if (set(train, index, up, true)) {
             Create.RAILWAYS.markTracksDirty();
         }
@@ -169,13 +179,7 @@ public final class E235Power {
         if (!canSwitch(train, player)) {
             return;
         }
-        boolean raise = true;
-        for (int i = 0; i < train.carriages.size(); i++) {
-            if (raised(train, i)) {
-                raise = false;
-                break;
-            }
-        }
+        boolean raise = allLowered(train);
         boolean changed = false;
         for (int i = 0; i < train.carriages.size(); i++) {
             if (!E5.is(train)) {
@@ -189,6 +193,7 @@ public final class E235Power {
             }
         }
         if (changed) {
+            if (raise && Shinkansen.is(train)) net.createrealtrain.audio.e5.E5RestoreSignal.armStartup(train);
             Create.RAILWAYS.markTracksDirty();
         }
         String key = !changed ? "collector_missing" : raise ? "collector_up" : "collector_down";

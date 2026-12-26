@@ -31,7 +31,8 @@ final class DestinationNames {
     // The timetable exposes a single line label. Explicit bilingual names and the
     // world's CTCS spellings take precedence over these common JR line names.
     private static final Map<String,String> LINES = Map.ofEntries(
-        Map.entry("山手線","Yamanote Line"), Map.entry("中央線","Chuo Line"),
+        Map.entry("山手線","Yamanote Line"), Map.entry("山手快速線","Yamanote Rapid Line"),
+        Map.entry("中央線","Chuo Line"),
         Map.entry("中央線快速","Chuo Line (Rapid)"), Map.entry("中央線快速電車","Chuo Line (Rapid)"),
         Map.entry("中央・総武線各駅停車","Chuo-Sobu Line (Local)"), Map.entry("中央・総武線","Chuo-Sobu Line"),
         Map.entry("横須賀線","Yokosuka Line"), Map.entry("総武快速線","Sobu Line (Rapid)"),
@@ -85,10 +86,19 @@ final class DestinationNames {
         return value.substring(0,end);
     }
 
+    private static final java.util.regex.Pattern RAPID_PLATFORM =
+        java.util.regex.Pattern.compile("(駒込|西日暮里)（快速[0-9]+）");
+
+    static String stationBase(String key) {
+        if (key.equals("田端（駒込方面）") || key.equals("田端（西日暮里方面）")) return "田端";
+        var rapid=RAPID_PLATFORM.matcher(key);
+        return rapid.matches() ? rapid.group(1) : key;
+    }
+
     static Name station(StationNames names, String key) {
         var spelling = names.of(key);
-        // The original distributed test world has two Create stops on the same Tabata platform.
-        String base = key.equals("田端（駒込方面）") || key.equals("田端（西日暮里方面）") ? "田端" : key;
+        // Retain the unique Create key for routing and prefer a player's spelling over the base name.
+        String base = stationBase(key);
         var common = key.equals(base) ? spelling : names.of(base);
         String ja = spelling.kanji().isBlank() ? common.kanji() : spelling.kanji();
         if (ja.isBlank()) {

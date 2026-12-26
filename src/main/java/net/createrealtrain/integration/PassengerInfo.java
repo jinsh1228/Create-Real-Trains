@@ -70,6 +70,14 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         return value.matches("#[a-fA-F0-9]{6}([a-fA-F0-9]{2})?") ? Integer.parseInt(value.substring(1,7),16) : fallback;
     }
 
+    static int routeColor(int override,String configured,Integer section,String line,int paint) {
+        if (override>=0) return override;
+        // A train may be borrowed from another line or repainted. Its livery is the last resort.
+        int fallback=section!=null ? section & 0xffffff :
+            line.equals("山手線") || line.equals("山手快速線") ? net.createrealtrain.E235Variant.YAMANOTE : paint;
+        return rgb(configured,fallback);
+    }
+
     // Cyclic is also how Create repeats A-B-C-B. The return journey must never
     // be advertised as an onward connection on the outbound train.
     static boolean journey(ArrayList<Stop> stops,boolean requestLoop,DestinationNames.Name previous) {
@@ -149,12 +157,15 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         var focus=standing ? current : dest;
         var control=focus==null ? null : doors.at(focus,train.graph);
         String side=text(control,"side");
-        String kana=limit(known.of(focus==null ? nextKey : focus.name).kana());
+        String focusKey=focus==null ? nextKey : focus.name;
+        String kana=limit(known.of(focusKey).kana());
+        if (kana.isBlank()) kana=limit(known.of(DestinationNames.stationBase(focusKey)).kana());
         var stops=new ArrayList<Stop>();
         if (standing) stops.add(new Stop(route.current(),0,code(current.name)));
         if (!route.next().ja().isBlank() && !Timetable.station(nextKey).hidden() && (!standing || !route.current().equals(route.next())))
             stops.add(new Stop(route.next(),-1,code(nextKey)));
         var schedule=train.runtime.getSchedule();
+        int departure=standing ? train.runtime.currentEntry : -1;
         boolean loop=settings.getBoolean(LOOP) && schedule!=null && schedule.cyclic && !train.runtime.completed;
         if (schedule!=null && !train.runtime.completed) {
             var journey = Timetable.journey(train.id).orElse(null);
@@ -163,11 +174,13 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
             int size=schedule.entries.size();
             if (size>256) loop=false;
             DestinationNames.Name previous=null;
+            // The colour of a running leg belongs to its departure, not the next station.
             if (!standing) for (int k=1;k<=Math.min(size,256);k++) {
                 int raw=train.runtime.currentEntry-k;
                 if (raw<0 && !schedule.cyclic) break;
                 if (DispatchPlans.technicalStop(train,Math.floorMod(raw,size))) continue;
                 if (schedule.entries.get(Math.floorMod(raw,size)).instruction instanceof DestinationInstruction prior) {
+                    departure=Math.floorMod(raw,size);
                     previous=DestinationNames.station(known,prior.getFilter());
                     break;
                 }
@@ -240,7 +253,8 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         int finish=net.createrealtrain.E235Variant.finish(train);
         // A timetable can run a shuttle or be absent on either series.
         boolean e235=net.createrealtrain.E235Formation.isE235(train);
-        int color=ring.color>=0 ? ring.color : rgb(rgb,e235 ? net.createrealtrain.E235Variant.lineColor(finish) : loop ? 0x5bb947 : 0x1956ac);
+        Integer section=e235 && departure>=0 && schedule!=null && !train.runtime.completed
+            ? net.createtraincontrol.train.dispatch.RailServices.outgoingColor(train,departure) : null;
         var supply=E235Auxiliary.supply(train);
         var status=train.derailed ? ServiceInformation.Kind.INTERRUPTED
             : supply==E235Auxiliary.Supply.RESERVE ? ServiceInformation.Kind.POWER
@@ -249,6 +263,16 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         boolean emergency=E235Emergency.shown(train);
         if (title.isBlank() && DestinationNames.isLine(route.terminal())) title=route.terminal().ja();
         var lineName=custom ? ring.line : DestinationNames.line(known,title);
+        int color=e235 ? routeColor(ring.color,rgb,section,lineName.ja(),net.createrealtrain.E235Variant.lineColor(finish))
+            : ring.color>=0 ? ring.color : rgb(rgb,loop ? 0x5bb947 : 0x1956ac);
+        if (e235 && lineName.ja().equals("山手線")) {
+            for (int j=0;j<stops.size();j++) {
+                Stop stop=stops.get(j);
+                if (!stop.code().isBlank()) continue;
+                String jy=YamanotePa.code(stop.name().ja());
+                if (jy.length()==2) stops.set(j,new Stop(stop.name(),stop.eta(),"JY"+jy));
+            }
+        }
         changes.remove(lineName);
         String stationKey=focus==null ? nextKey : focus.name;
         String stationName=(standing ? route.current() : route.next()).ja();
@@ -258,7 +282,7 @@ public record PassengerInfo(DestinationNames.Name lineName,int color,String serv
         cycle.update(tick,focus==null ? null : focus.id,standing,train.navigation.distanceToDestination,Math.abs(train.speed));
         var information=e235 ? ServiceInformation.tick(train,tick,status,
             !emergency && supply!=E235Auxiliary.Supply.DARK,
-            ServiceDelays.forTrain(server,train,lineName,changes),known) : ServiceInformation.OFF;
+            ServiceDelays.forTrain(server,train,lineName,changes),known,cycle.approaching()) : ServiceInformation.OFF;
         return new PassengerInfo(lineName,color,text(category,"name"),rgb(text(category,"color"),color),minutes,
             backwards,cycle.approaching(),cycle.since(),
             emergency,loop,information,side,kana,List.copyOf(stops),List.copyOf(changes),connections,ring.heading,

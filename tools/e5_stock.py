@@ -846,6 +846,16 @@ def equipment_labels(m,n,side):
                 v = y+.048 if y<2.3 else y-.037
                 panel(m,side,x+.005,center+dz-.013,center+dz+.013,v,v+.019,JOINT,0,"skirt")
         panel(m,side,x+.006,center+.187,center+.254,2.311,2.332,JOINT,0,"skirt")
+    if n == 1:
+        # Separate service entrance ahead of the equipment room on the E523.
+        # As in the E523-38 side view there is no passenger car number here.
+        for edge in (-.15,1.17):
+            panel(m,side,3.007,edge-.009,edge+.009,2.03,5.26,JOINT,0)
+        for y in (2.04,5.241):
+            panel(m,side,3.008,-.15,1.17,y,y+.018,JOINT,0)
+        panel(m,side,3.011,.214,.806,3.81,4.865,SEAL,0)
+        panel(m,side,3.017,.25,.77,3.85,4.825,DARK,0)
+        panel(m,side,3.013,-.12,1.14,2.025,2.06,BRUSH,0)
     if n == 10:
         # A narrow galley hatch behind the GranClass saloon is not a passenger entrance.
         for edge in (17.78,18.71):
@@ -875,7 +885,9 @@ def falcon(m,side,n):
     d.polygon([(98,183),(188,196),(126,201),(106,228),(105,202),(74,207)],shadow)
     d.polygon([(46,152),(73,155),(60,161)],"#34536b")
     d.polygon([(90,196),(129,178),(221,206),(144,196),(128,216)],silver)
-    label(m,side,1.84 if n == 1 else 19.84,4.47,3.61,1.62,"falcon",emblem)
+    # Both cab meshes face -Z. The falcon sits at the gangway end on both
+    # E523 and E514, clear of the tourism plate and the passenger door.
+    label(m,side,19.82 if n==1 else 19.84,4.47,3.82 if n==1 else 3.61,1.62,"falcon",emblem)
 
 
 
